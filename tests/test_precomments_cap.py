@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """事前のコメント（AI の問い）の数の上限：書き起こした本文の長さで決まる（precomments.py の PER_LINES・CAP_MAX）。
-1行は、日本語・中国語・韓国語で 40 字、ほかで 80 字（lang.line_chars）。図の説明・式は数えない。越えたら ✘"""
+1行は、日本語・中国語・韓国語で 40 字、ほかで 80 字（lang.line_chars）。図の説明・式・参考文献・小さい字は数えない。越えたら ✘"""
 import json
 import sys
 
@@ -27,8 +27,10 @@ def test_length_japanese_and_english():
 
 def test_length_ignores_tags_spaces_figures_and_equations():
     text = "<i>m</i> <sub>1</sub>\n" + "x " * 100           # タグと空白は数えない → 102 字
-    extra = [{"id": "b002", "type": "eq", "html": "y" * 5000}, {"id": "b003", "type": "caption", "html": "z" * 5000}]
-    assert precomments.length(paper(text, "en", extra))[0] == 102
+    extra = [{"id": "b002", "type": "eq", "html": "y" * 5000}, {"id": "b003", "type": "caption", "html": "z" * 5000},
+             {"id": "b004", "type": "ref", "html": "[1] A. Author, Journal 1, 2 (2000)." * 50},
+             {"id": "b005", "type": "small", "html": "Published by the publisher." * 50}]
+    assert precomments.length(paper(text, "en", extra))[0] == 102          # 参考文献・小さい字（出版社の注記）も数えない
 
 
 def test_cap_ceiling_and_floor():

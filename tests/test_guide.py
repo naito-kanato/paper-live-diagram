@@ -121,3 +121,20 @@ def test_answers_are_written_by_the_answerer():
     assert "**答えを書くのは回答の担当**" in skill and "`回答の担当`" in skill
     src = (SCRIPTS / "next_step.py").read_text(encoding="utf-8")
     assert src.count("回答の担当") >= 3
+
+
+def test_briefs_for_holes_roots_and_translation():
+    """穴探し：上限は穴と根の問いの合計で、根の数は読めないので目安を言う・同じブロックに重なる問いは判断でまとめる・
+    PYTHONUTF8=1。根：1つの穴を2つの根に入れてよい場合と理由・芯の言い切りは ⚠。訳：⚠式 の意味と、説明文の頭の線引き"""
+    briefs = ROOT / "assets" / "briefs"
+    holes = (briefs / "穴探しの担当.md").read_text(encoding="utf-8")
+    assert "**合計**" in holes and "上限から3を引いた数" in holes and "上限より1つ以上少なく" not in holes
+    assert "同じブロックに問いが重なったら" in holes and "件数の線は無い" in holes
+    assert holes.count("PYTHONUTF8=1 python") >= 3
+    roots = (briefs / "根の担当.md").read_text(encoding="utf-8")
+    assert "1つの穴を2つの根に入れてよいのは" in roots and "理由：" in roots
+    assert "範囲を限る言い切りに気をつける" in roots and "⚠ で知らせる" in roots
+    tr = (briefs / "訳の担当.md").read_text(encoding="utf-8")
+    assert "`⚠式` は" in tr and "図の説明文の頭の形" in tr
+    rule = guide.section("steps", "訳し方")
+    assert "「図1｜題。」" in rule and "`FIG. 1.`" in rule and "「図1．」" in rule

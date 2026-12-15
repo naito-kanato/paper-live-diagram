@@ -24,10 +24,11 @@ roots.json（根の担当。guide.py 根の担当）:
     ✘ 場所が当たらない：block が本文にない ／ quote がそのブロックの文（訳の側か原文の側）に見つからない
     ✘ 中身がない：comment・gap（穴）・core・ladder（根）が空 ／ key が重なる ／ 根の holes が無い穴を指す
     ✘ holes.json の level が、設定の詳しさ（settings.json）と違う（担当が別の物差しで穴を決めた）
-    ✘ 根の芯に、範囲を限る言い切り（だけ・のみ・必ず・いつも・常に・決して・しか）がある
-      （本文を読まない段で規則を作ると、論文に無い主張になる。同じ考えの姉妹のスキルで、そう書いた芯が言い過ぎとされた）
     ✘ 問いの数（穴と根の問いを合わせて）が上限を越える（--holes では、根の問いの分を1つ残して、穴が上限より少ないか）
     ⚠ 1つの穴しか通らない根（根は、いくつもの穴が同じ像を通る所）
+    ⚠ 根の芯に、範囲を限る言い切り（だけ・のみ・必ず・いつも・常に・決して・しか）がある
+      （本文を読まない段で規則を作ると、論文に無い主張になる。ただ、語だけでは範囲を限るかが決まらない：
+       「雑音だけで偶然そろう」のように範囲を限らない「だけ」でも当たり、✘ で止めると2回とも誤りだった。だから並べて、書いた担当が読み直す）
 入れる先: 作業フォルダ/comments/<ID>_ai_precomments.json（いちばん新しい書き出しに足した形。読む人のコメントも残る）。
 ライブのコメント（comments/live.json）があれば、そこにも足す（開いているページに出る）。
 入れたコメントには "by": "ai"（根の問いは "root": true も）が付き、ページでは「AI の問い」の印が出る。
@@ -55,17 +56,18 @@ import livelib  # noqa: E402
 HOLES, ROOTS = "holes.json", "roots.json"
 # 事前のコメント（穴の問い＋根の問い）の数の上限。読む人が読み切れる量なので（目的そのもの）、越えたら ✘。
 # 本文の長さで決める。PDF の組み方（字の大きさ・段組み・余白）に左右されないよう、書き起こした本文（paper.json）で数える：
-# 図の説明・式のブロックを除き、タグと空白を除いた字数を、1行の字数（lang.line_chars：論文の言語で 40 か 80）で割って行にし、
+# 図の説明・式・参考文献・小さい字（出版社の注記など。訳さず原文のまま出す物）のブロックを除き、タグと空白を除いた字数を、1行の字数（lang.line_chars：論文の言語で 40 か 80）で割って行にし、
 # PER_LINES 行ごとに1件、多くても CAP_MAX 件（2026-12-15 に決めた線。教科書の節 2,860 字 → 72 行 → 5 件、長い論文は 20 件）。
 # 上限で、目標ではない（担当の依頼文にもそう書く。数を埋めに行かせない）。下限は置かない。
 PER_LINES = 15
 CAP_MAX = 20
 CAP_MIN = 2      # 根の問いは必須で、根は穴を1つ以上通り、その穴も問いとして入るので、2件より少なくはできない（短い頁だけに効く）
-NOT_BODY = ("eq", "caption")
+NOT_BODY = ("eq", "caption", "ref", "small")   # 読む人が問いを読む本文ではない物。参考文献は長い論文で本文と同じくらいあり、
+                                              # 数えると行が本文の倍ほどになる（見本の論文：本文 27,010 字・参考文献と小さい字 29,556 字）
 
 
 def length(data):
-    """→ (字数, 1行の字数, 行数, 論文の言語)。字数は、図の説明・式を除く本文の、タグと空白を除いた字数"""
+    """→ (字数, 1行の字数, 行数, 論文の言語)。字数は、図の説明・式・参考文献・小さい字を除く本文の、タグと空白を除いた字数"""
     code = lang.paper_lang(data)
     n = sum(len(re.sub(r"\s", "", re.sub(r"<[^>]+>", "", b.get("html") or "")))
             for b in data.get("blocks") or [] if b.get("type") not in NOT_BODY)
@@ -77,7 +79,7 @@ def cap_of(data):
     """事前のコメントの数の上限（穴と根の問いを合わせて）"""
     lines = length(data)[2]
     return min(CAP_MAX, max(CAP_MIN, -(-lines // PER_LINES)))
-LIMIT = re.compile(r"だけ|のみ|必ず|いつも|常に|決して|しか")      # 根の芯に入れない言い切り（芯は日本語で書く）
+LIMIT = re.compile(r"だけ|のみ|必ず|いつも|常に|決して|しか")      # 根の芯で気をつける言い切り（芯は日本語で書く。⚠ で並べるだけ）
 
 
 def plain(s):
@@ -181,7 +183,8 @@ def build(work, holes_only=False):
             if not str(r.get(f) or "").strip():
                 err.append("%s：%s が空" % (k, f))
         if LIMIT.search(str(r.get("core") or "")):
-            err.append("%s：芯に範囲を限る言い切り「%s」がある（像を言う。規則にしない）" % (k, LIMIT.search(r["core"]).group(0)))
+            warn.append("%s：芯に「%s」がある。範囲を限る言い切り（規則）になっていたら、像の言い方に直す（範囲を限らない言い方なら、そのまま）"
+                        % (k, LIMIT.search(r["core"]).group(0)))
         hs = r.get("holes") or []
         unknown = [x for x in hs if x not in keys]
         if not hs or unknown:
@@ -231,7 +234,7 @@ def main(argv=None):
     if a.cap:
         data = json.loads((work / "paper.json").read_text(encoding="utf-8"))
         n, per, lines, code = length(data)
-        print("上限 %d 件（穴と根の問いを合わせて。上限で、目標ではない）：本文 %d 字（図の説明・式を除く。論文の言語 %s で1行 %d 字）"
+        print("上限 %d 件（穴と根の問いを合わせて。上限で、目標ではない）：本文 %d 字（図の説明・式・参考文献・小さい字を除く。論文の言語 %s で1行 %d 字）"
               "→ %d 行 → %d 行ごとに1件・多くても %d 件" % (cap_of(data), n, code, per, lines, PER_LINES, CAP_MAX))
         return 0
     ai, err, warn = build(work, holes_only=a.holes)

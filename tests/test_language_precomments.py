@@ -241,7 +241,6 @@ def test_precomments_put_in_like_user_comments(copy_full):
     (lambda h, r: h["holes"][0].update(quote="どこにもない語句"), "に見つからない"),
     (lambda h, r: h["holes"][0].update(block="b999"), "block b999 が本文にない"),
     (lambda h, r: h.update(level="かなり"), "設定の詳しさ「多少」と違う"),
-    (lambda h, r: r["roots"][0].update(core="毎回同じ割合だけ失う"), "範囲を限る言い切り「だけ」"),
     (lambda h, r: r["roots"][0].update(holes=["H9"]), "無い穴を指す"),
     (lambda h, r: h["holes"][1].update(comment=""), "H2：comment が空"),
 ])
@@ -256,6 +255,19 @@ def test_precomments_stop(copy_built, change, msg):
     out = run("precomments.py", work, check=False)
     assert out.returncode == 1 and msg in out.out, out.out
     assert not (work / "comments" / ("%s_ai_precomments.json" % SHORT)).exists()
+
+
+def test_limiting_words_in_core_are_listed_not_stopped(copy_built):
+    """根の芯の「だけ・必ず…」は ⚠ で並べるだけ（語だけでは範囲を限るかが決まらない。「雑音だけで偶然そろう」でも当たり、
+    ✘ で止めると2回とも誤りだった）。事前のコメントは入る"""
+    work = copy_built["work"]
+    fake_precomments(work)
+    r = json.loads((work / "roots.json").read_text(encoding="utf-8"))
+    r["roots"][0]["core"] = "雑音だけで偶然そろう見込みが小さいので、信号とみなせる"
+    write_json(work / "roots.json", r)
+    out = run("precomments.py", work)
+    assert "⚠ R1：芯に「だけ」がある" in out.out and "✘ 0" in out.out, out.out
+    assert (work / "comments" / ("%s_ai_precomments.json" % SHORT)).exists()
 
 
 def test_precomments_keep_user_comments_and_numbers(copy_built):
