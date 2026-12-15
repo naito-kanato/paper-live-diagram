@@ -1,0 +1,1325 @@
+<!doctype html>
+<html lang="ja" data-lang="ja"%%ROOTATTR%%>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>%%TITLE%%</title>
+<style>
+/* 色は意味のある所だけ：濃い青＝見出し・目次・切り替え、黄＝コメントを付けた所。 */
+:root{
+  --bg:#F4F5F7; --surface:#FFFFFF; --surface-2:#F8F9FA;
+  --border:#DADCE0; --border-strong:#9AA0A6;
+  --text:#1B1D21; --text-2:#45484D; --text-3:#5E6166;
+  --key:#1D5791; --key-pale:#E2ECF6; --label:#3F6E9C;
+  --accent:#B04A12; --mark:#FFE9A8; --mark-on:#FFCF5C; --ans:#EEF5EC; --ans-line:#4E8A4A;
+  --shadow:0 1px 2px rgba(20,30,40,.08),0 4px 16px rgba(20,30,40,.10);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#16191D; --surface:#1E2227; --surface-2:#262B31;
+  --border:#3A424A; --border-strong:#6B747C;
+  --text:#F2F3F5; --text-2:#D0D3D7; --text-3:#9AA0A8;
+  --key:#7FB3E6; --key-pale:#1B2C3F; --label:#8FB8DF;
+  --accent:#F08B55; --mark:#5C4A10; --mark-on:#806816; --ans:#1F2B1F; --ans-line:#7DB878;
+  --shadow:0 1px 2px rgba(0,0,0,.5),0 4px 16px rgba(0,0,0,.4);
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#16191D; --surface:#1E2227; --surface-2:#262B31;
+  --border:#3A424A; --border-strong:#6B747C;
+  --text:#F2F3F5; --text-2:#D0D3D7; --text-3:#9AA0A8;
+  --key:#7FB3E6; --key-pale:#1B2C3F; --label:#8FB8DF;
+  --accent:#F08B55; --mark:#5C4A10; --mark-on:#806816; --ans:#1F2B1F; --ans-line:#7DB878;
+  --shadow:0 1px 2px rgba(0,0,0,.5),0 4px 16px rgba(0,0,0,.4);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--surface);color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;
+  font-size:16px;line-height:1.85}
+a{color:var(--key);text-underline-offset:2px}
+button{font:inherit;color:inherit}
+sub,sup{line-height:0;font-size:.72em}
+
+/* ---- 骨組み：左の欄（切り替え・目次）＋本文 ---- */
+.app{display:flex;min-height:100vh}
+nav.side{width:var(--sidew);flex:none;background:var(--bg);border-right:1px solid var(--border);
+  position:sticky;top:0;z-index:36;height:100vh;padding:22px 12px 14px;display:flex;flex-direction:column;gap:4px;overflow:hidden}
+.brand{padding:2px 6px 14px;margin:0 0 14px;border-bottom:1px solid var(--border)}
+.brand b{display:block;font-size:.9375rem;line-height:1.4}
+.brand span{display:block;font-size:.75rem;color:var(--text-3);line-height:1.5;margin-top:3px}
+/* 原文／日本語訳の切り替え：どこを押しても反対側へ。選んだ側の濃い地がすっと滑る */
+.mode{position:relative;display:flex;background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:3px;margin:0 0 14px;cursor:pointer;user-select:none;flex:none}
+.mode::before{content:"";position:absolute;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:6px;background:var(--key);
+  box-shadow:0 1px 2px rgba(0,0,0,.12);transition:transform .32s cubic-bezier(.22,.61,.36,1)}
+:root[data-lang="ja"] .mode::before{transform:translateX(100%)}
+.mode button{position:relative;z-index:1;flex:1;border:0;background:none;font-size:.8125rem;color:var(--text-2);padding:6px 4px;border-radius:6px;cursor:pointer;white-space:nowrap;transition:color .32s}
+.mode button[aria-checked="true"]{color:var(--surface);font-weight:700}
+/* 目次は欄の中で自分だけスクロールする（下のボタンに重ならない） */
+.toc{display:flex;flex-direction:column;gap:1px;flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-width:thin;margin-right:-6px;padding-right:6px}
+.toc a{flex:none}
+.toc a{position:relative;display:block;padding:5px 10px 5px 14px;border-radius:0 6px 6px 0;font-size:.8125rem;line-height:1.5;color:var(--text-2);text-decoration:none}
+.toc a.l3{padding-left:26px;font-size:.78rem;color:var(--text-3)}
+.toc a:hover{background:var(--surface);color:var(--text)}
+.toc a[aria-current="true"]{color:var(--text);font-weight:700;background:var(--key-pale)}
+.toc a[aria-current="true"]::before{content:"";position:absolute;left:0;top:5px;bottom:5px;width:3px;border-radius:2px;background:var(--key)}
+/* コメントの目次：一覧を開いているあいだ、節の目次の代わりに出す（節ごとに、番号と選んだ文の頭を並べる） */
+.toc.off{display:none}
+.tocsw{flex:none;align-self:flex-start;border:0;background:none;color:var(--key);font-size:.72rem;padding:0 10px 6px 14px;cursor:pointer}
+.tocsw:hover{text-decoration:underline}
+.tocsw[hidden]{display:none}
+/* 絞り込みのボタン（コメントの目次の上）。押すと、一覧もコメントの目次も、当てはまるものだけになる */
+.filt{display:flex;flex-wrap:wrap;gap:4px;flex:none;padding:0 4px 8px 12px}
+.filt.off{display:none}
+.filt button{border:1px solid var(--border-strong);background:var(--surface);color:var(--text-2);border-radius:999px;padding:1px 9px;font-size:.72rem;line-height:1.6;cursor:pointer}
+.filt button b{margin-left:4px;color:var(--text-3)}
+.filt button:hover{color:var(--text)}
+.filt button[aria-pressed="true"]{background:var(--key);border-color:var(--key);color:var(--surface);font-weight:700}
+.filt button[aria-pressed="true"] b{color:inherit}
+#list .fnote{display:flex;align-items:center;gap:8px;margin:6px 8px;padding:5px 10px;border-radius:6px;background:var(--key-pale);font-size:.78rem;color:var(--text-2)}
+#list .fnote .btn{margin-left:auto;padding:1px 10px}
+#ctoc a.g{font-size:.72rem;font-weight:700;color:var(--text-3);padding-top:9px;padding-bottom:2px}
+#ctoc a.g.cur{color:var(--key)}
+#ctoc a.c{font-size:.78rem;padding:3px 8px 3px 14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ctoc a.c b{color:var(--ans-line);margin-right:5px}
+#ctoc a.c.todo b{color:var(--accent)}
+#ctoc a.c .rn{color:var(--text-3);font-size:.7rem;margin-left:4px}
+.side .row{display:flex;gap:8px;flex-wrap:wrap;flex:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}
+.pill{white-space:nowrap;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border-strong);background:var(--surface);
+  color:var(--text-2);border-radius:999px;padding:4px 12px;font-size:.8125rem;cursor:pointer}
+.pill:hover{background:var(--surface-2);color:var(--text)}
+.pill b{color:var(--key)}
+.hint{font-size:.72rem;color:var(--text-3);line-height:1.7;margin:8px 2px 0;flex:none}
+kbd{font-family:ui-monospace,Consolas,monospace;font-size:.85em;border:1px solid var(--border-strong);border-radius:4px;padding:0 4px;background:var(--surface)}
+
+main{flex:1;min-width:0;padding:44px 56px 120px}
+article{max-width:740px;margin:0 auto}
+:root[data-lang="en"] .ja,:root[data-lang="ja"] .en{display:none}
+/* 日本語の論文（訳なし）：切り替えのボタンと、その案内を出さない */
+:root[data-mono] #lang,:root[data-mono] .bi{display:none}
+.t[lang="en"]{line-height:1.7}
+
+header.top{margin:0 0 30px;padding:0 0 22px;border-bottom:1px solid var(--border)}
+header.top .eyebrow{font-size:.75rem;font-weight:700;color:var(--text-3);letter-spacing:.04em;margin:0 0 4px}
+header.top h1{font-size:1.6rem;line-height:1.4;margin:0 0 10px}
+header.top .sub{font-size:.9rem;color:var(--text-3);margin:0 0 10px;line-height:1.6}
+header.top .authors{font-size:.875rem;color:var(--text-2);margin:0 0 4px;line-height:1.7}
+header.top .src{font-size:.8125rem;color:var(--text-3);margin:0;line-height:1.7}
+
+.blk{position:relative;margin:0 0 1.05em;scroll-margin-top:72px}
+.blk p{margin:0}
+h2.blk{font-size:1.2rem;line-height:1.5;margin:2.2em 0 .7em;color:var(--key)}
+h3.blk{font-size:1rem;line-height:1.5;margin:1.7em 0 .5em}
+.blk.abstract{font-size:1.02rem;background:var(--surface-2);border-radius:10px;padding:16px 20px;margin-bottom:1.6em}
+.blk.small,.blk.ref{font-size:.8125rem;line-height:1.65;color:var(--text-2);margin-bottom:.5em}
+.blk.ref{padding-left:2.2em;text-indent:-2.2em}
+.blk.eq{text-align:center;margin:1.2em 0}
+.blk.eq img{max-width:min(100%,460px);height:auto;background:#fff;border-radius:4px;padding:4px 8px}
+.untranslated{color:var(--text-3)}
+figure.blk{margin:1.8em 0 2em;padding:16px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+figure.blk img{display:block;max-width:100%;height:auto;margin:0 auto 12px;background:#fff;border-radius:4px;cursor:zoom-in}
+figure.blk.narrow img{max-width:min(100%,460px)}
+figcaption{font-size:.84rem;line-height:1.7;color:var(--text-2)}
+figcaption .t[lang="en"]{line-height:1.6}
+a.figref{text-decoration:none;border-bottom:1px dotted var(--key);cursor:pointer}
+sup.cite{color:var(--key);cursor:pointer}
+a.cite{color:var(--key);text-decoration:none;cursor:pointer}
+a.cite:hover{text-decoration:underline}
+/* その段落だけ、もう片方の文も見る */
+.blk.peek > .en,.blk.peek > .ja,.blk.peek > figcaption > .en,.blk.peek > figcaption > .ja{display:block}
+:root[data-lang="ja"] .blk.peek .en,:root[data-lang="en"] .blk.peek .ja{margin-top:.5em;padding:8px 12px;border-left:3px solid var(--border-strong);background:var(--surface-2);font-size:.9em;color:var(--text-2)}
+h2.blk.peek .en,h2.blk.peek .ja,h3.blk.peek .en,h3.blk.peek .ja{display:block}
+/* 段落の右の小さなボタン（もう片方を見る・段落にコメント） */
+.tools{position:absolute;top:0;right:-46px;display:flex;flex-direction:column;gap:4px;opacity:0;transition:opacity .15s}
+.blk:hover > .tools,.tools:focus-within{opacity:1}
+.tools button{width:28px;height:26px;border:1px solid var(--border);background:var(--surface);color:var(--text-3);border-radius:6px;cursor:pointer;font-size:.8rem;line-height:1;padding:0}
+.tools button:hover{color:var(--key);border-color:var(--key)}
+@media (hover:none){.tools{opacity:.55}}
+/* コメント */
+mark.cm{background:var(--mark);color:inherit;border-radius:2px;cursor:pointer;padding:1px 0}
+mark.cm.on,mark.cm:hover{background:var(--mark-on)}
+.cm-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+/* 図の範囲へのコメント：コメントモードで図をドラッグして囲む（スライドの原稿 HTML と同じ操作）。
+   図を .shot で包み、その中に重ねた層（.cm-layer。図とぴったり同じ大きさ）に、枠を図に対する割合で置く */
+figure.blk .shot{position:relative;display:block;width:fit-content;max-width:100%;margin:0 auto 12px}
+figure.blk .shot img{margin:0}
+figure.blk.narrow .shot{max-width:min(100%,460px)}
+figure.blk.narrow .shot img{max-width:100%}
+.cm-layer{position:absolute;inset:0;pointer-events:none}
+.cm-rect{position:absolute;box-sizing:border-box;border:2px solid var(--accent);background:rgba(176,74,18,.08);border-radius:2px;cursor:pointer;pointer-events:auto}
+.cm-rect.tmp{border-style:dashed;pointer-events:none}
+.cm-rect::after{content:attr(data-n);position:absolute;top:-11px;left:-11px;box-sizing:border-box;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--accent);color:#fff;font-size:11px;font-weight:700;line-height:20px;text-align:center}
+.cm-rect.tmp::after{content:none}
+.cm-rect.on,.cm-rect:hover{background:rgba(255,207,92,.32);box-shadow:0 0 0 2px var(--mark-on)}
+body.cm-on figure.blk img{cursor:crosshair}
+/* 式の画像にも、図と同じ層を重ねる（コメントモードで、押すと式全体に、ドラッグすると式の一部にコメント）。層は、画像の余白の内側に合わせる */
+.blk.eq .shot{position:relative;display:inline-block;max-width:min(100%,460px);vertical-align:top}
+.blk.eq .shot img{display:block;max-width:100%}
+.blk.eq .shot .cm-layer{inset:4px 8px}
+body.cm-on .blk.eq img{cursor:crosshair}
+/* 答えの図にも層を重ねる（コメントモードで、囲んだ範囲に追加のコメント） */
+.ansbox .shot{position:relative;display:block;width:100%;max-width:min(400px,calc(300px*var(--ar,10)));margin:8px auto 2px}
+.ansbox .shot img.ansfig{max-width:none;margin:0}
+/* 一覧の答えの図の最大の大きさ（一覧を広げると、図が大きくなりすぎて見にくい）。
+   幅 400px まで。縦長の図は、高さ 300px まで（--ar は 幅÷高さ。高さから幅の上限を決める）。
+   一覧の文字の大きさ（A− A＋）に合わせて伸び縮みする。もっと大きく見るときは、図を押す */
+#list .ansbox .shot{max-width:min(calc(400px*var(--ls)),calc(300px*var(--ls)*var(--ar,10)))}
+body.cm-on #list-items img.ansfig,body.cm-on #list-items canvas.ansfig{cursor:crosshair}
+/* 動かせる図（つまみつき。スクリプトが描く）：図は canvas、その下につまみの列 */
+.ansbox canvas.ansfig{display:block;width:100%;height:auto;background:#fff;border-radius:6px;cursor:zoom-in}
+.jsctl{max-width:400px;margin:4px auto 4px;font-size:.74rem;color:var(--text-2);white-space:normal}
+#list .jsctl{max-width:calc(400px*var(--ls))}
+.jsrow{display:flex;align-items:center;gap:8px;margin:2px 0;cursor:default}
+.jsrow .jsplay{flex:none;width:26px;height:22px;padding:0;border:1px solid var(--border-strong);border-radius:4px;background:var(--surface);color:var(--text);font-size:.72rem;line-height:1;cursor:pointer}
+.jsrow .jsplay.none{border:0;background:none}
+.jsrow .jsl{flex:none;max-width:46%}
+.jsrow input[type=range]{flex:1;min-width:60px;accent-color:var(--key);cursor:pointer}
+.jsrow output{flex:none;min-width:2.6em;text-align:right;font-variant-numeric:tabular-nums}
+.jsrow output:empty{display:none}
+body.cm-on #list-items .ansbox,body.cm-on #list-items .it .c{cursor:text}
+#list .it .rgn{position:relative;overflow:hidden;width:100%;max-width:240px;margin:4px 0;border:1px solid var(--border-strong);border-radius:4px;background:#fff}
+#list .it .rgn img{position:absolute;max-width:none;height:auto}
+.chip{border:0;background:var(--mark);color:var(--text);border-radius:999px;padding:0 9px;font-size:.72rem;line-height:1.7;cursor:pointer;font-weight:700}
+.chip.ans{box-shadow:inset 0 0 0 1.5px var(--ans-line)}
+/* 未読の答え（前に見たときから増えた・変わった答え）と、未回答（まだ答えのないコメント）の印 */
+.chip.new{box-shadow:inset 0 0 0 2px var(--key)}
+.tag{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;font-size:.66rem;font-weight:700;line-height:1.65;vertical-align:1px}
+.tag.new{background:var(--key);color:var(--surface)}
+/* 選んで「見た」になったあとも、印は残す（白抜き）。このページを開いているあいだだけ */
+.tag.new.seen{background:none;color:var(--key);box-shadow:inset 0 0 0 1px var(--key)}
+.tag.todo{color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+/* ライブ：AI がそのコメントを読んで、答えを書いているあいだの印（読みこみ中と分かる印）。
+   「未回答」の代わりに「回答中」を出し、答えの出る場所に、点が順に光る1行を置く。答えが届くと消える */
+.tag.work{color:var(--ans-line);box-shadow:inset 0 0 0 1px var(--ans-line)}
+.tag.wait{color:var(--ans-line);box-shadow:inset 0 0 0 1px var(--border-strong)}
+/* 読みこみ中の動き（小さな点では気づきにくいので、はっきり動くもの）：回る輪と、光が流れる3本の帯。答えの出る場所に置く */
+.ansload{margin:6px 0 0;padding:8px 10px 10px;border-left:3px solid var(--ans-line);border-radius:0 6px 6px 0;font-size:.8rem;font-weight:700;color:var(--ans-line)}
+.ansload .sp{display:inline-block;width:13px;height:13px;margin-right:8px;vertical-align:-2px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:ansspin .8s linear infinite}
+.ansload .sk{height:9px;margin-top:8px;border-radius:5px;background:linear-gradient(90deg,var(--border) 25%,var(--border-strong) 50%,var(--border) 75%);background-size:200% 100%;animation:ansshim 1.3s linear infinite}
+.ansload .sk:nth-of-type(2){width:92%}
+.ansload .sk:nth-of-type(3){width:64%}
+@keyframes ansspin{to{transform:rotate(360deg)}}
+@keyframes ansshim{from{background-position:200% 0}to{background-position:0 0}}
+@media (prefers-reduced-motion:reduce){.ansload .sp,.ansload .sk{animation:none}}
+#ctoc a.c.new b::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--key);margin-right:4px;vertical-align:middle}
+#list .hd .st{display:flex;gap:14px;margin-top:7px}
+#list .hd .st[hidden]{display:none}
+#list .hd .st button{border:0;background:none;padding:0;font-size:.75rem;font-weight:700;cursor:pointer}
+#list .hd .st button:hover{text-decoration:underline}
+#list .hd .st button[hidden]{display:none}
+/* ライブ（live_server.py で開いているとき）の知らせ：一覧の上の欄に1行 */
+#live-st{margin-top:7px;font-size:.72rem;line-height:1.5;color:var(--ans-line)}
+#live-st[hidden]{display:none}
+#live-st.bad{color:var(--accent);font-weight:700}
+#live-st .btn{padding:0 8px;margin:3px 0 0 8px;font-size:.72rem}
+.ansbox .figwait{display:block;font-size:.68rem;color:var(--text-3);text-align:center;margin:2px 0 4px}
+#cm-new{color:var(--key)}
+#cm-todo{color:var(--accent)}
+.blk.flash{animation:flash 1.4s ease-out}
+/* 画面が切り替わるとき（遠くのコメントへ飛ぶ・原文と訳の切り替え・絞り込み・目次の切り替え）に、短くふわっと出す */
+.swap{animation:swapIn .2s ease-out}
+@keyframes swapIn{from{opacity:.15;transform:translateY(8px)}to{opacity:1;transform:none}}
+#list .it.sel{animation:selIn .35s ease-out}
+@keyframes selIn{from{background:var(--mark)}to{background:var(--key-pale)}}
+@media (prefers-reduced-motion:reduce){.swap,#list .it.sel,#list .it .rp.sel,.blk.flash{animation:none}}
+#list .hd .nav{padding:1px 8px;font-weight:700}
+#list .hd .nav:disabled{opacity:.35;cursor:default}
+@keyframes flash{0%,40%{background:var(--key-pale)}100%{background:transparent}}
+/* コメントモード：ボタンが橙になり、本文の上に案内が出る。文を選ぶとその場で小窓が開く */
+.pill.on{background:var(--accent);border-color:var(--accent);color:var(--surface);font-weight:700}
+.pill.on kbd{background:transparent;border-color:currentColor}
+#cm-banner{position:fixed;z-index:30;top:10px;left:calc(var(--sidew) + (100vw - var(--sidew))/2);transform:translateX(-50%);display:none;white-space:nowrap;max-width:calc(100vw - 24px);
+  background:var(--accent);color:var(--surface);border-radius:999px;padding:4px 16px;font-size:.8125rem;box-shadow:var(--shadow)}
+#cm-banner kbd{background:transparent;border-color:currentColor}
+body.cm-on #cm-banner{display:block}
+body.cm-on article .t{cursor:text}
+body.cm-on article ::selection{background:var(--mark-on)}
+#pop,#tip{position:fixed;z-index:40;display:none;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow)}
+#pop{width:min(380px,calc(100vw - 24px));padding:12px 14px;max-height:calc(100vh - 16px);overflow-y:auto}
+#pop .lab{font-size:.72rem;font-weight:700;color:var(--text-3);margin:0 0 6px}
+#pop .q{font-size:.8125rem;line-height:1.6;color:var(--text-2);border-left:3px solid var(--mark-on);padding:0 0 0 10px;margin:0 0 8px;max-height:6.4em;overflow:auto}
+#pop textarea{width:100%;min-height:92px;resize:vertical;font:inherit;font-size:.9rem;line-height:1.6;color:var(--text);background:var(--surface-2);border:1px solid var(--border);border-radius:6px;padding:8px 10px}
+#pop textarea:focus{outline:2px solid var(--key);outline-offset:-1px}
+.ansbox{font-size:.8125rem;line-height:1.7;background:var(--ans);border-left:3px solid var(--ans-line);border-radius:0 6px 6px 0;padding:6px 10px;margin:8px 0 0;white-space:pre-wrap}
+.ansbox b{display:block;font-size:.72rem;color:var(--text-3)}
+/* 答えの文の見た目（ただの文字の並びは読みにくいので、見出し・階層を付ける）。
+   答えの文の中の軽い記法を、ansRich が部品に直す：【見出し】／〈小見出し〉／・箇条（字下げで2段目）／1. 手順／
+   [要点] [式] [例] [注]／| 表 |／**太字**／#12-3（押すと、そのコメントへ行く）。記法のない昔の答えは、段落に分けて出すだけ。
+   書き方と型（テンプレ）は references/answer-forms.md。大きさは em（一覧の A− A＋ に付いて伸び縮みする） */
+.ansbox .at{white-space:normal}
+.ansbox .at>:first-child{margin-top:2px}
+.ansbox .at>:last-child{margin-bottom:2px}
+/* 飾りは控えめに（見出しの下線・丸で囲んだ番号・枠の囲みはくどく、何もないと区切りが見えない）。いまの形：見出しに緑の小さい印、箇条と手順の印を緑、要点は左に緑の線、式は白い帯。枠・下線・丸は使わない */
+.ansbox .at p{margin:.6em 0}
+.ansbox .at strong{font-weight:700;color:var(--text)}
+.ansbox .at .h{margin:1.1em 0 .3em;font-weight:700;line-height:1.5;color:var(--text)}
+.ansbox .at .h::before{content:'';display:inline-block;width:.5em;height:.5em;margin-right:.45em;border-radius:1px;background:var(--ans-line);vertical-align:.06em}
+.ansbox .at .h2{margin:.8em 0 .2em;font-weight:700;font-size:.95em;line-height:1.5;color:var(--text-2)}
+.ansbox .at .h+p,.ansbox .at .h2+p,.ansbox .at .h+ul,.ansbox .at .h+ol,.ansbox .at .h2+ul,.ansbox .at .h2+ol{margin-top:.2em}
+.ansbox .at ul,.ansbox .at ol{margin:.45em 0;padding:0;list-style:none}
+.ansbox .at li{position:relative;margin:.25em 0;padding-left:1.1em}
+.ansbox .at ul>li::before{content:'';position:absolute;left:.3em;top:.72em;width:.3em;height:.3em;border-radius:50%;background:var(--ans-line)}
+.ansbox .at li ul{margin:.1em 0 .2em}
+.ansbox .at li ul>li{margin:.1em 0;color:var(--text-2)}
+.ansbox .at li ul>li::before{background:var(--border-strong)}
+.ansbox .at ol{counter-reset:st}
+.ansbox .at ol>li{counter-increment:st;padding-left:1.5em}
+.ansbox .at ol>li::before{content:counter(st) '.';position:absolute;left:.1em;font-weight:700;color:var(--ans-line)}
+.ansbox .at .cb{margin:.6em 0}
+.ansbox .at .cb.pt{padding:.1em 0 .1em .7em;border-left:3px solid var(--ans-line);font-weight:700;color:var(--text)}
+.ansbox .at .cb.pt .cl{display:none}
+.ansbox .at .cb .cl,.ansbox .at .nt .cl{margin-right:.5em;font-size:.9em;font-weight:700;color:var(--ans-line)}
+.ansbox .at .nt{margin:.7em 0 .2em;font-size:.92em;line-height:1.6;color:var(--text-2)}
+.ansbox .at .nt .cl{font-weight:400;color:var(--text-2)}
+/* 式：文字の並びではなく、組んだ式で出す。ansMath が、TeX に近い書き方を MathML に直す（ブラウザがそのまま組む。外の部品は要らない） */
+.ansbox .at .fx{margin:.65em 0;padding:.55em .6em;text-align:center;color:var(--text);background:var(--surface);border-radius:6px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+.ansbox .at .fx .fxl+.fxl{margin-top:.45em}
+.ansbox .at math{font-family:"Cambria Math","STIX Two Math","Latin Modern Math",math;font-size:1.12em}
+.ansbox .at .fx math{font-size:1.22em}
+.ansbox .at math mtext{font-family:system-ui,-apple-system,"Segoe UI","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;font-size:.86em}
+.ansbox .at .tbw{margin:.6em 0;overflow-x:auto}
+.ansbox .at table{width:100%;border-collapse:collapse;font-size:.94em;line-height:1.5}
+.ansbox .at th,.ansbox .at td{padding:.32em .5em .32em 0;text-align:left;vertical-align:top;border-bottom:1px solid var(--border)}
+.ansbox .at th{font-weight:700;color:var(--text-2);border-bottom:1px solid var(--ans-line)}
+.ansbox .at tr:last-child td{border-bottom:0}
+.ansbox .at td:first-child{font-weight:700;color:var(--text-2);white-space:nowrap}
+.ansbox .at a.rf,#list .w a.rf{color:inherit;text-decoration:underline dotted;text-underline-offset:2px;cursor:pointer;white-space:nowrap}
+.ansbox .at a.rf:hover,#list .w a.rf:hover{color:var(--ans-line)}
+/* 一覧の答えは、たたみ式。見出しを押すと開く・たたむ。たたんだ見出しには、答えの頭を1行だけ見せる */
+.ansbox .ah{display:flex;align-items:center;gap:6px;width:100%;margin:0;padding:1px 0;border:0;background:none;font:inherit;font-size:.72rem;font-weight:700;color:var(--text-3);cursor:pointer;text-align:left;white-space:nowrap;-webkit-user-select:none;user-select:none}
+.ansbox .ah:hover{color:var(--text)}
+.ansbox .ah .tw{flex:none;display:inline-block;transition:transform .15s}
+.ansbox:not(.shut) .ah .tw{transform:rotate(90deg)}
+.ansbox .ah .hf{flex:none;font-weight:400;font-size:.66rem;border:1px solid var(--ans-line);border-radius:3px;padding:0 4px;line-height:1.4}
+.ansbox .ah .pv{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:400}
+.ansbox:not(.shut) .ah .pv{display:none}
+.ansbox.shut .ab{display:none}
+@media (prefers-reduced-motion:reduce){.ansbox .ah .tw{transition:none}}
+/* 答えの図は、答えの文のすぐ下。押すと大きく見られる */
+.ansbox img.ansfig{display:block;width:100%;max-width:400px;height:auto;margin:8px auto 2px;background:#fff;border-radius:6px;cursor:zoom-in}
+.btns{display:flex;gap:8px;margin-top:10px;align-items:center}
+.btn{border:1px solid var(--border-strong);background:var(--surface);color:var(--text-2);border-radius:6px;padding:3px 12px;font-size:.8125rem;cursor:pointer}
+.btn:hover{background:var(--surface-2);color:var(--text)}
+.btn.pri{background:var(--key);border-color:var(--key);color:var(--surface);font-weight:700}
+.btn.del{margin-left:auto;border-color:transparent;color:var(--accent)}
+#tip{max-width:min(460px,calc(100vw - 24px));padding:10px 14px;font-size:.8125rem;line-height:1.65;color:var(--text-2)}
+#tip p{margin:0 0 6px}#tip p:last-child{margin:0}
+/* コメント一覧。パソコンの幅では、左の欄の右の縁から出て、左の欄と本文のあいだに入る（下の @media）。
+   スマホ幅では、右から出て上に重なる（ここの書き方） */
+#list{position:fixed;z-index:35;top:0;right:0;bottom:0;width:min(var(--listw),100vw);background:var(--surface);border-left:1px solid var(--border);box-shadow:var(--shadow);
+  transform:translateX(105%);transition:transform .28s cubic-bezier(.22,.61,.36,1);display:flex;flex-direction:column}
+#list.open{transform:none}
+/* 一覧を開くボタンは、画面の右上に置く。一覧を開いているあいだは、同じ場所で「閉じる」になる（開け閉めを、同じ所で押せる）。
+   パソコンの幅では、一覧の上の欄の「閉じる」は出さない。スマホ幅では、一覧がこのボタンの上に重なるので、上の欄の「閉じる」で閉じる */
+#cm-open{position:fixed;z-index:30;top:12px;right:16px;box-shadow:var(--shadow);min-width:5.4em;justify-content:center}
+#cm-open .c{display:none}
+body.list-open #cm-open .o{display:none}
+body.list-open #cm-open .c{display:inline}
+/* 上の欄に、件数・閉じる・書き出しなどのボタンをまとめる（下に欄を作らず、コメントを縦に広く見せる） */
+#list .hd{padding:7px 12px;border-bottom:1px solid var(--border)}
+#list .hd .r1{display:flex;align-items:center;gap:8px}
+#list .hd b{flex:1;font-size:.9375rem}
+#list .hd .btns{flex-wrap:wrap;margin:6px 0 0;gap:6px}
+#cm-extra[hidden]{display:none}
+/* ライブの印：件数の横に小さく出す（くわしい文は、マウスを載せると出る。止まった・保存できないときだけ、下に文を出す） */
+#live-dot{margin-left:10px;font-size:.72rem;font-weight:700;color:var(--ans-line);white-space:nowrap}
+#live-dot[hidden]{display:none}
+#live-dot.bad{color:var(--accent)}
+#list .hd .btns .btn{padding:2px 10px}
+#list .items{flex:1;overflow-y:auto;padding:8px 8px}
+#list .it{padding:10px 8px;border-bottom:1px solid var(--border);cursor:pointer;font-size:.875rem;line-height:1.65}
+/* 本文の印（か一覧）で選んだコメント：色を付け、引用を全部見せ、「直す・消す」を出す */
+#list .it.sel{background:var(--key-pale);box-shadow:inset 3px 0 0 var(--key)}
+#list .it.sel .q{display:block;overflow:visible}
+#list .it .act{display:none;gap:6px;margin-top:6px;align-items:center;flex-wrap:wrap}
+#list .it.sel .act{display:flex}
+#list .it.ed .act,#list .it .editing{display:none}
+/* コメントへのコメント（追加の質問）：もとのコメントと答えの下に、字下げして並べる */
+/* 追加のコメントは、もとのコメントと答えより右へ下げて、左に線を引く（この字下げは残す。
+   6px では答えの箱とほぼ同じ位置に見えて区別がつかないので、ひと目で分かる 18px） */
+#list .it .rp{margin:6px 0 0 18px;padding:4px 6px 4px 10px;border-left:2px solid var(--border-strong)}
+/* 追加のコメントだけを選んだとき：その追加のコメントに色を付け、もとのコメントの地の色は外す（左の線は残して、どの項目の中かを示す） */
+#list .it.sel.sub{background:none;animation:none}
+#list .it .rp.sel{background:var(--key-pale);border-left-color:var(--key);border-radius:0 4px 4px 0;animation:selIn .35s ease-out}
+#list .it .more{display:none;margin-top:8px}
+#list .it:hover>.more,#list .it.sel>.more{display:flex}
+#list .it.ed>.more{display:none}
+#list .it .more .btn{border-style:dashed}
+#list .it textarea{box-sizing:border-box;width:100%;min-height:92px;margin-top:4px;border:1px solid var(--border-strong);border-radius:6px;padding:6px 8px;font:inherit;line-height:1.6;background:var(--surface);color:var(--text);resize:vertical}
+#list .it textarea:focus{outline:2px solid var(--key);outline-offset:-1px}
+#list .it .edbox .btns{margin-top:6px}
+#list .it .w{font-size:.72rem;color:var(--text-3);font-weight:700}
+#list .it .q{font-size:.8rem;color:var(--text-2);border-left:3px solid var(--mark-on);padding-left:8px;margin:3px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#list .it .c{white-space:pre-wrap}
+#list .empty{color:var(--text-3);font-size:.875rem;padding:16px 0}
+/* 一覧の幅（左の縁をドラッグ。ダブルクリックで元の幅）と、一覧の文字の大きさ（A− A＋）。どちらもブラウザが覚え、ほかの論文の HTML でも同じになる */
+:root{--ls:1}
+#list-grip{position:absolute;top:0;bottom:0;left:-5px;width:11px;cursor:ew-resize;z-index:2;touch-action:none}
+#list-grip::after{content:"";position:absolute;top:0;bottom:0;left:4px;width:3px;background:var(--key);opacity:0;transition:opacity .15s}
+#list-grip:hover::after,body.list-drag #list-grip::after{opacity:.55}
+body.list-drag{cursor:ew-resize;-webkit-user-select:none;user-select:none}
+body.list-drag main{transition:none}
+#list .it{font-size:calc(.875rem*var(--ls))}
+#list .it .w{font-size:calc(.72rem*var(--ls))}
+#list .it .q{font-size:calc(.8rem*var(--ls))}
+#list .ansbox{font-size:calc(.8125rem*var(--ls))}
+#list .ansbox b,#list .ansbox .ah{font-size:calc(.72rem*var(--ls))}
+#list .ansbox img.ansfig{max-width:calc(400px*var(--ls))}
+#list .it .rgn{max-width:min(calc(240px*var(--ls)),calc(300px*var(--ls)*var(--ar,10)))}
+#list .hd .fs{margin-left:auto;display:flex;gap:4px}
+#list .hd .fs .btn{padding:2px 8px;font-weight:700}
+#list .hd .fs .btn:disabled{opacity:.35;cursor:default}
+#list .note{font-size:.72rem;color:var(--text-3);margin:12px 8px 8px;line-height:1.6}
+/* 図を大きく見る */
+#lb{position:fixed;inset:0;z-index:50;display:none;background:rgba(10,12,15,.88);overflow:auto;padding:24px;cursor:zoom-out}
+#lb .in{max-width:1200px;margin:0 auto}
+#lb img{display:block;max-width:100%;height:auto;margin:0 auto;background:#fff;border-radius:6px}
+#lb .cap{color:#E8EAED;font-size:.84rem;line-height:1.7;max-width:820px;margin:14px auto 0}
+#lb .cap a{color:#9CC7F2}
+/* 大きく見るとき：答えの図は、画面の高さに収める（図とつまみが、スクロールなしで一緒に見えるように）。--ar は図の横÷縦 */
+#lb .jsbig{display:none;max-width:min(1100px,calc((100vh - 210px)*var(--ar,1.5)));margin:0 auto;cursor:default}
+#lb img.fit{max-height:calc(100vh - 140px)}
+#lb .jsbig canvas{display:block;width:100%;height:auto;background:#fff;border-radius:6px}
+#lb .jsbig .jsctl{max-width:none;margin:10px 0 0;padding:8px 12px;border-radius:6px;background:var(--surface);color:var(--text);font-size:.86rem}
+#toast{position:fixed;z-index:60;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:var(--surface);border-radius:8px;padding:8px 16px;font-size:.8125rem;display:none;max-width:calc(100vw - 24px)}
+footer.end{margin-top:56px;padding-top:18px;border-top:1px solid var(--border);font-size:.78rem;color:var(--text-3);line-height:1.75}
+footer.end p{margin:0 0 6px}
+
+@media (max-width:1060px){main{padding:36px 54px 100px 28px}}
+/* コメントの一覧を開いたら、本文をその分だけ左へ寄せる（一覧が本文にかぶらない）。
+   画面が狭めのときは、一覧を細くし、本文の左右の余白も詰める。スマホ幅では場所がないので上に重ねる */
+:root{--listw:400px;--sidew:264px}
+@media (min-width:861px) and (max-width:1060px){:root{--sidew:224px}}
+@media (min-width:861px) and (max-width:1280px){:root{--listw:340px}
+  body.list-open main{padding-left:24px;padding-right:52px}}
+/* 一覧を開いているあいだ、右上の「閉じる」が本文の行の端に重ならないよう、右の余白を広げる（場所のある広い画面だけ） */
+@media (min-width:1281px){body.list-open main{padding-right:96px}}
+@media (min-width:861px){
+  body.list-open main{margin-left:var(--listw)}
+  #list-close{display:none}
+  body.list-open #cm-banner{left:calc(var(--sidew) + var(--listw) + 12px);right:120px;transform:none;width:fit-content;margin:0 auto;max-width:none;white-space:normal;text-align:center;border-radius:12px}
+  /* 閉じているあいだは、左の欄の後ろ（と画面の外）に隠れている。開くと、左の欄の右の縁から滑り出る */
+  #list{box-shadow:none;left:var(--sidew);right:auto;width:min(var(--listw),calc(100vw - var(--sidew)));border-left:0;border-right:1px solid var(--border);transform:translateX(-100%)}
+  #list-grip{left:auto;right:-5px}
+  #list:not(.open) #list-grip{display:none}}
+@media (max-width:860px){
+  .app{display:block}
+  nav.side{position:sticky;top:0;z-index:20;width:auto;height:auto;flex-direction:row;align-items:center;gap:10px;padding:8px 96px 8px 12px;border-right:0;border-bottom:1px solid var(--border);overflow:visible}
+  #cm-open{top:8px;right:12px;box-shadow:none}
+  body.list-open #cm-open{visibility:hidden}      /* スマホ幅では、一覧の上の欄の「閉じる」を使う（右上のボタンは一覧と重なる） */
+  .brand,.toc,.tocsw,.filt,.hint,#theme{display:none}
+  .side .row{margin:0;padding:0;border:0;flex-wrap:nowrap}
+  #cm-banner{left:50%;top:auto;bottom:14px;white-space:normal;text-align:center;border-radius:12px}
+  .mode{margin:0;flex:1;max-width:260px}
+  main{padding:24px 16px 96px}
+  .tools{position:static;flex-direction:row;justify-content:flex-end;margin-top:4px}
+  .blk{scroll-margin-top:64px}
+}
+@media print{
+  nav.side,.tools,.cm-row,#cm-banner,#cm-open,#pop,#tip,#list,#lb,#toast{display:none!important}
+  main{padding:0}article{max-width:none}
+  body.list-open main{margin-left:0!important}
+  figure.blk{break-inside:avoid}
+  mark.cm{background:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<nav class="side" aria-label="目次と表示の切り替え">
+  <div class="brand"><b>%%SHORT%%</b><span>%%SOURCE_SHORT%%</span></div>
+  <div class="mode" id="lang" role="radiogroup" aria-label="表示する文">
+    <button type="button" role="radio" data-lang="en" aria-checked="false">原文</button>
+    <button type="button" role="radio" data-lang="ja" aria-checked="true">日本語訳</button>
+  </div>
+  <button class="tocsw" id="tocsw" type="button" hidden></button>
+  <div class="filt off" id="filt" role="group" aria-label="コメントの絞り込み"></div>
+  <div class="toc" id="toc">
+%%TOC%%
+  </div>
+  <div class="toc off" id="ctoc" aria-label="コメントの目次"></div>
+  <div class="row">
+    <button class="pill" id="cm-mode" type="button" aria-pressed="false" title="コメントモードの切り替え（C キー）">コメント <kbd>C</kbd></button>
+    <button class="pill" id="theme" type="button">明るさ：自動</button>
+  </div>
+  <p class="hint"><span class="bi"><kbd>T</kbd> 原文／訳　</span><kbd>C</kbd> コメントモード　<kbd>L</kbd> 一覧　<kbd>[</kbd> <kbd>]</kbd> 前・次に選んだコメント<br>コメントモードで文を選ぶ・図や式を囲むと、そこにコメント（式は押すだけでも。一覧の答えの図も囲める）<br>一覧は、右の縁をドラッグで幅、A− A＋ で文字の大きさ</p>
+</nav>
+<main>
+<article>
+%%BODY%%
+</article>
+</main>
+</div>
+
+<button class="pill" id="cm-open" type="button" title="コメントの一覧を開く・閉じる（L キー）" aria-controls="list" aria-expanded="false"><span class="o">一覧 <b id="cm-count">0</b></span><span class="c">閉じる</span></button>
+<div id="cm-banner" role="status">コメントモード：文を選ぶ・図をドラッグで囲む・一覧の答えの文を選ぶと、そこにコメントできます（<kbd>C</kbd> か <kbd>Esc</kbd> で終了）</div>
+<div id="pop" role="dialog" aria-label="コメント">
+  <p class="lab"></p>
+  <div class="q"></div>
+  <textarea placeholder="疑問点・コメント（Ctrl+Enter で保存）"></textarea>
+  <div class="ansbox" hidden></div>
+  <div class="btns"><button class="btn pri" data-a="save" type="button">保存</button><button class="btn" data-a="close" type="button">閉じる</button><button class="btn del" data-a="del" type="button">消す</button></div>
+</div>
+<div id="tip"></div>
+<aside id="list" aria-label="コメントの一覧">
+  <div id="list-grip" title="ドラッグで一覧の幅を変える（ダブルクリックで元の幅に戻す）"></div>
+  <div class="hd">
+    <!-- 上の欄は2行に詰める（一覧は幅が狭いので、高さをコメントに使う）。
+         1行目：件数・ライブの印・戻る進む・閉じる。2行目：書き出し・全部たたむ・全部開く・文字の大きさ・「⋯」。
+         コピーと読み込みは「⋯」の中。ライブ中は書き出しも「⋯」の中へ移す（押さなくてよいので） -->
+    <div class="r1"><b>コメント <span id="cm-count2">0</span> 件<span id="live-dot" hidden></span></b>
+      <button class="btn nav" id="cm-back" type="button" title="ひとつ前に選んでいたコメントへ戻る（[ キー）" disabled>←</button><button class="btn nav" id="cm-fwd" type="button" title="戻る前に選んでいたコメントへ進む（] キー）" disabled>→</button>
+      <button class="btn" id="list-close" type="button" title="一覧を閉じる（L キー）">閉じる</button></div>
+    <!-- 答えの開け閉めは、「全部たたむ」「全部開く」の2つ -->
+    <div class="btns">
+      <button class="btn pri" id="cm-export" type="button" title="JSON ファイルに書き出す（AI に渡す用）。書き終えたら押して、AI に「コメントの回答を再開して」と伝える">書き出し</button>
+      <button class="btn" id="cm-fold" type="button" title="AI の答えを、全部たたむ">全部たたむ</button>
+      <button class="btn" id="cm-unfold" type="button" title="AI の答えを、全部開く">全部開く</button>
+      <span class="fs"><button class="btn" id="list-fs-dn" type="button" title="一覧の文字を小さく">A−</button><button class="btn" id="list-fs-up" type="button" title="一覧の文字を大きく">A＋</button><button class="btn" id="cm-more" type="button" title="そのほか（コピー・読み込み）" aria-expanded="false" aria-controls="cm-extra">⋯</button></span>
+    </div>
+    <div class="btns" id="cm-extra" hidden>
+      <button class="btn" id="cm-copy" type="button" title="文章にしてクリップボードへ（チャットに貼る用）">コピー</button>
+      <button class="btn" id="cm-import" type="button" title="書き出した JSON を読み込む">読み込み</button>
+    </div>
+    <div class="st" id="cm-st" hidden>
+      <button id="cm-new" type="button" title="未読の答えのあるコメントへ、順に移る">● 未読の答え <span></span> 件 →</button>
+      <button id="cm-todo" type="button" title="まだ答えのないコメントへ、順に移る">未回答 <span></span> 件 →</button>
+    </div>
+    <div id="live-st" role="status" hidden></div>
+    <input type="file" id="cm-file" accept="application/json,.json" hidden>
+  </div>
+  <div class="items" id="list-items"></div>
+</aside>
+<div id="lb"><div class="in"><img alt=""><div class="jsbig"></div><div class="cap"></div></div></div>
+<div id="toast" role="status"></div>
+
+<script>
+const DOC=%%DOC%%;
+const ANS=%%ANSWERS%%;
+const FIGS=%%FIGS%%;
+const ANST=%%ANST%%;
+const FIGWH=%%FIGWH%%;
+const REFS=%%REFS%%;
+const SEED=%%SEED%%;   /* 最初から入れておくコメント（見本。build_html.py --comments）。このブラウザに保存がまだないときだけ使う */
+</script>
+%%JSFIG%%
+<script>
+(function(){
+  'use strict';
+  const root=document.documentElement;
+  const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
+  const K='paper:'+DOC.id+':';
+  const mem={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+  const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  let toastT;
+  let cmOn=false,openedAt=0,selId=null,selR=null,restoring=false;   /* selR：追加のコメントだけを選んでいるとき、その id（selId はもとのコメント） */
+  /* ライブ：live_server.py が出しているページ（http://localhost:…）のときだけ on になる。ファイルをじかに開いたときは、今までどおり */
+  const LIVE={on:false,v:'',cv:null,files:{},jsT:{},fresh:'',got:new Set(),working:new Set(),wk:'',attend:false};
+  function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',3200)}
+
+  /* ---- 原文／日本語訳の切り替え。読んでいた段落が動かないように、切り替えの前後で位置を合わせる ---- */
+  const side=$('nav.side');
+  function topOff(){return getComputedStyle(side).position==='sticky'&&innerWidth<=860?side.offsetHeight:0}
+  /* 目印にする段落：画面の上のほうで始まる最初の段落（なければ、画面の上端をまたいでいる段落） */
+  function anchor(){const y=topOff()+4;let span=null;for(const b of $$('article .blk')){const r=b.getBoundingClientRect();if(!r.height||r.bottom<=y+24)continue;
+      if(r.top>=y-2){return r.top<innerHeight*0.6||!span?{b,top:r.top}:span}if(!span)span={b,top:r.top}}return span}
+  function setLang(l,keep){const a=keep?anchor():null;root.dataset.lang=l;mem.set(K+'lang',l);
+    $$('#lang button').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.lang===l)));
+    if(a){const r=a.b.getBoundingClientRect();scrollBy(0,r.top-a.top)}
+    if(keep)anim($('article'))}
+  /* 切り替わりの短いアニメーション：その要素を、ふわっと出し直す */
+  function anim(el){if(!el)return;el.classList.remove('swap');void el.offsetWidth;el.classList.add('swap')}
+  /* 日本語の論文（DOC.mono）は訳がないので、切り替えない（表示は ja のまま） */
+  const MONO=!!DOC.mono;
+  const flip=()=>{if(!MONO)setLang(root.dataset.lang==='ja'?'en':'ja',true)};
+  $('#lang').addEventListener('click',flip);
+  setLang(!MONO&&mem.get(K+'lang','ja')==='en'?'en':'ja',false);
+
+  /* ---- 明るさ ---- */
+  const TH=['auto','light','dark'],THN={auto:'自動',light:'明るい',dark:'暗い'};
+  function setTheme(t){if(t==='auto')root.removeAttribute('data-theme');else root.dataset.theme=t;$('#theme').textContent='明るさ：'+THN[t];mem.set('paper:theme',t)}
+  let th=mem.get('paper:theme','auto');if(!TH.includes(th))th='auto';setTheme(th);
+  $('#theme').onclick=()=>{th=TH[(TH.indexOf(th)+1)%3];setTheme(th)};
+
+  /* ---- 目次：いま読んでいる節に印 ---- */
+  const heads=$$('article h2.blk, article h3.blk');let tick=false;
+  function spy(){tick=false;let cur=null;const y=topOff()+110;for(const h of heads){if(h.getBoundingClientRect().top<y)cur=h;else break}
+    const toc=$('#toc');$$('#toc a').forEach(a=>{const on=!!cur&&a.getAttribute('href')==='#'+cur.id;a.setAttribute('aria-current',String(on));
+      /* いまの節が目次の見える範囲から出たら、目次のほうを送る */
+      if(on){const t=a.offsetTop-toc.offsetTop;if(t<toc.scrollTop)toc.scrollTop=t-8;else if(t+a.offsetHeight>toc.scrollTop+toc.clientHeight)toc.scrollTop=t+a.offsetHeight-toc.clientHeight+8}});
+    /* コメントの目次でも、いま読んでいる節の見出しに印を付け、見える所まで送る */
+    const ct=$('#ctoc');$$('#ctoc a.g').forEach(a=>{const on=!!cur&&a.dataset.h===cur.id,was=a.classList.contains('cur');a.classList.toggle('cur',on);
+      if(on&&!was)keepIn(ct,a)})}
+  function keepIn(box,a){const t=a.offsetTop-box.offsetTop;if(t<box.scrollTop)box.scrollTop=t-8;else if(t+a.offsetHeight>box.scrollTop+box.clientHeight)box.scrollTop=t+a.offsetHeight-box.clientHeight+8}
+  addEventListener('scroll',()=>{if(!tick){tick=true;requestAnimationFrame(spy)}hide(tip)},{passive:true});spy();
+
+  /* ---- その段落だけ、もう片方の文も見る ---- */
+  document.addEventListener('click',e=>{const b=e.target.closest('.tools [data-a="peek"]');if(b){b.closest('.blk').classList.toggle('peek')}});
+
+  /* ---- コメント：ブラウザ（localStorage）に保存。一覧の「書き出し」で JSON にして AI に渡す ---- */
+  const KEY='paper-comments:'+DOC.id;let C=[];
+  function load(){let s=null;try{s=localStorage.getItem(KEY)}catch(e){}
+    if(s===null&&SEED.length){C=SEED.map(c=>JSON.parse(JSON.stringify(c)));return}
+    try{C=JSON.parse(s||'[]')}catch(e){C=[]}if(!Array.isArray(C))C=[]}
+  function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(C.map(({lost,...c})=>c)))}catch(e){if(!LIVE.on)toast('ブラウザに保存できませんでした。「書き出し」でファイルに残してください。')}}
+  /* ライブ中は、作業フォルダのファイル（comments/live.json）にも自動で保存する */
+  function save(){saveLocal();livePush()}
+  const uid=()=>'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  /* AI の答え：answers.json のキーは、コメントの id か、番号（"#3"。文章でコピーして渡されたときは番号しか分からない） */
+  /* 答えは、文だけ（文字列）か、{text, fig, alt}（fig は答えの文の下に出す図の名前） */
+  const ansNorm=a=>!a?null:(typeof a==='string'?{text:a}:a);
+  const ansOf=c=>c?ansNorm(ANS[c.id]||ANS['#'+c.n]):null;
+  /* コメントへのコメント（c.replies）の答え：キーは、その id か "#3-1"（もとの番号-追加の番号） */
+  const ansOfR=(c,r)=>ansNorm(ANS[r.id]||ANS['#'+c.n+'-'+r.n]);
+  /* 図には幅と高さを書いておく（読みこむ前から場所を取るので、一覧の中の位置があとからずれない） */
+  /* 動かせる図（a.js＝ans/名前.js）：まず止まった図（a.fig）を出し、スクリプトの図が描けたら mountJs で置きかえる。描けなければ止まった図のまま */
+  const jsName=a=>a&&a.js&&window.PF&&PF.has(a.js.replace(/^.*\//,'').replace(/\.js$/,''))?a.js.replace(/^.*\//,'').replace(/\.js$/,''):'';
+  /* jsOnly：止まった図がまだない動かせる図（ライブで、jsfig_check.py で確かめる前に出したもの）。スクリプトの図だけを出し、「確かめる前の図」と添える */
+  const hasFig=a=>!!(a&&a.fig&&FIGS[a.fig]),jsOnly=a=>!hasFig(a)&&!!jsName(a);
+  const BLANK='data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+  /* 答えの文を、見出し・箇条・手順・囲み・表のある HTML に直す（記法は上の CSS の所と references/answer-forms.md）。行ごとに見る */
+  /* 数式：`[式] …` の行と、文の中の `$…$` を、MathML に直す。書き方は TeX に近い：_ ^ { }、\frac{a}{b}、\sqrt{a}、\Delta・\varphi などのギリシャ文字、
+     \propto \approx \times \le \ge \to \langle \rangle \odot、\sin \cos \exp、\mathrm{GHz}（単位）、\text{言葉}、\overline{a}、\left( \right)、
+     アクセント \hat \bar \tilde \dot \ddot \vec、筆記体 \mathcal{M}（ℳ）。
+     かな・漢字はそのまま書ける（言葉として出る）。I₀・A²・√(…) のような Unicode の書き方も受ける */
+  const MSYM={alpha:'α',beta:'β',gamma:'γ',delta:'δ',epsilon:'ε',varepsilon:'ε',zeta:'ζ',eta:'η',theta:'θ',kappa:'κ',lambda:'λ',mu:'μ',nu:'ν',xi:'ξ',pi:'π',rho:'ρ',sigma:'σ',tau:'τ',phi:'ϕ',varphi:'φ',chi:'χ',psi:'ψ',omega:'ω',
+    Gamma:'Γ',Delta:'Δ',Theta:'Θ',Lambda:'Λ',Sigma:'Σ',Phi:'Φ',Psi:'Ψ',Omega:'Ω',hbar:'ℏ',infty:'∞',partial:'∂',ell:'ℓ'};
+  const MOP={propto:'∝',approx:'≈',simeq:'≃',sim:'∼',times:'×',cdot:'⋅',pm:'±',mp:'∓',le:'≤',leq:'≤',ge:'≥',geq:'≥',ll:'≪',gg:'≫',neq:'≠',ne:'≠',to:'→',rightarrow:'→',leftarrow:'←',Rightarrow:'⇒',
+    cdots:'⋯',ldots:'…',langle:'⟨',rangle:'⟩',equiv:'≡',sum:'∑',int:'∫',prod:'∏',mid:'|',lvert:'|',rvert:'|',odot:'⊙'};
+  /* アクセント（文字の上の印）と、筆記体の大文字（\mathcal{M} → ℳ。Unicode の数学用の字。B E F H I L M R は古い場所にある） */
+  const MACC={bar:'¯',hat:'ˆ',widehat:'ˆ',tilde:'˜',widetilde:'˜',dot:'˙',ddot:'¨',vec:'→'};
+  const MCALX={B:0x212C,E:0x2130,F:0x2131,H:0x210B,I:0x2110,L:0x2112,M:0x2133,R:0x211B};
+  const mcal=s=>[...s].map(c=>/[A-Z]/.test(c)?String.fromCodePoint(MCALX[c]||0x1D49C+c.charCodeAt(0)-65):c).join('');
+  const MFN=new Set(['sin','cos','tan','exp','log','ln','sinh','cosh','tanh','max','min','lim','arcsin','arccos','arctan']);
+  const MSUB='₀₁₂₃₄₅₆₇₈₉₊₋ₙₓₐₑₒ',MSUBT='0123456789+-nxaeo',MSUP='⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ',MSUPT='0123456789+-n';
+  function ansMathPre(t){let o='';
+    for(let i=0;i<t.length;i++){const c=t[i];let j;
+      if((j=MSUB.indexOf(c))>=0){let r='';while(i<t.length&&(j=MSUB.indexOf(t[i]))>=0){r+=MSUBT[j];i++}i--;o+='_{'+r+'}';continue}
+      if((j=MSUP.indexOf(c))>=0){let r='';while(i<t.length&&(j=MSUP.indexOf(t[i]))>=0){r+=MSUPT[j];i++}i--;o+='^{'+r+'}';continue}
+      if(c==='√'){if(t[i+1]==='('){let d=0,k=i+1;for(;k<t.length;k++){if(t[k]==='(')d++;else if(t[k]===')'&&--d===0)break}
+          if(k<t.length){o+='\\sqrt{'+ansMathPre(t.slice(i+2,k))+'}';i=k;continue}}
+        const m=t.slice(i+1).match(/^[A-Za-z0-9α-ωΑ-Ω]+/);if(m){o+='\\sqrt{'+m[0]+'}';i+=m[0].length;continue}}
+      o+=c}
+    return o}
+  function ansMath(src,block){const t=ansMathPre(String(src)),T=[];let i=0,m;
+    const CJK=/^[\u3000-\u30FF\u3400-\u9FFF\uFF00-\uFFEF]+/;
+    while(i<t.length){const r=t.slice(i),c=t[i];
+      if(/\s/.test(c)){i++;continue}
+      if(m=r.match(/^\\(?:mathcal|mathscr)\s*(?:\{([A-Za-z\s]*)\}|([A-Za-z]))/)){T.push({k:'mi',v:mcal((m[1]||m[2]||'').replace(/\s/g,''))});i+=m[0].length;continue}
+      if(m=r.match(/^[\uD800-\uDBFF][\uDC00-\uDFFF]/)){T.push({k:'mi',v:m[0]});i+=2;continue}   /* 𝒜 のような、2つの単位でできた字 */
+      if(m=r.match(/^\\(text|mathrm|mathit|mathbf|operatorname)\s*\{/)){let d=0,k=i+m[0].length-1;for(;k<t.length;k++){if(t[k]==='{')d++;else if(t[k]==='}'&&--d===0)break}
+        T.push({k:m[1]==='text'?'text':'rm',v:t.slice(i+m[0].length,k)});i=k+1;continue}
+      if(m=r.match(/^\\([A-Za-z]+)/)){T.push({k:'cmd',v:m[1]});i+=m[0].length;continue}
+      if(m=r.match(/^\\([,;:! ])/)){T.push({k:'sp',v:m[1]===';'?.28:m[1]===':'?.22:m[1]==='!'?0:.17});i+=2;continue}
+      if(m=r.match(/^\\(.)/)){T.push({k:'mo',v:m[1]});i+=2;continue}
+      if('{}_^'.includes(c)){T.push({k:c});i++;continue}
+      if(m=r.match(/^\d+(?:\.\d+)?/)){T.push({k:'mn',v:m[0]});i+=m[0].length;continue}
+      if(m=r.match(CJK)){T.push({k:'text',v:m[0]});i+=m[0].length;continue}
+      if(m=r.match(/^[A-Za-z]+/)){if(MFN.has(m[0])){T.push({k:'cmd',v:m[0]});i+=m[0].length;continue}T.push({k:'mi',v:c});i++;continue}
+      if(/\p{L}/u.test(c)){T.push({k:'mi',v:c,up:/[Α-Ωℏ∂]/.test(c)});i++;continue}
+      T.push({k:'mo',v:c==='-'?'−':c==="'"?'′':c});i++}
+    let p=0;const pk=()=>T[p],row=n=>n.length===1?n[0]:'<mrow>'+n.join('')+'</mrow>';
+    const mo=(v,st)=>'<mo'+(st?' stretchy="false"':'')+'>'+esc(v)+'</mo>';
+    function group(){const x=pk();if(!x)return '<mrow></mrow>';if(x.k==='{'){p++;const n=list('}');if(pk()&&pk().k==='}')p++;return row(n)}return atom()}
+    function atom(){const x=T[p++];if(!x)return '';
+      if(x.k==='{'){p--;return group()}
+      if(x.k==='mn')return '<mn>'+x.v+'</mn>';
+      if(x.k==='mi')return '<mi'+(x.up?' mathvariant="normal"':'')+'>'+esc(x.v)+'</mi>';
+      if(x.k==='text')return '<mtext>'+esc(x.v)+'</mtext>';
+      if(x.k==='rm')return '<mi mathvariant="normal">'+esc(x.v)+'</mi>';
+      if(x.k==='sp')return '<mspace width="'+x.v+'em"></mspace>';
+      if(x.k==='mo')return mo(x.v,/[()\[\]|⟨⟩]/.test(x.v));
+      if(x.k==='cmd'){const v=x.v;
+        if(v==='frac'||v==='dfrac'||v==='tfrac'){const a=group(),b=group();return '<mfrac>'+a+b+'</mfrac>'}
+        if(v==='sqrt')return '<msqrt>'+group()+'</msqrt>';
+        if(v==='overline')return '<mover>'+group()+'<mo stretchy="true">‾</mo></mover>';
+        if(MACC[v])return '<mover accent="true">'+group()+'<mo stretchy="false">'+MACC[v]+'</mo></mover>';
+        if(v==='left'||v==='right'){const y=T[p++];if(!y||y.v==='.')return '';const s2=y.k==='cmd'?(MOP[y.v]||''):y.v;return '<mo stretchy="true">'+esc(s2)+'</mo>'}
+        if(v==='quad')return '<mspace width="1em"></mspace>';if(v==='qquad')return '<mspace width="2em"></mspace>';
+        if(MSYM[v])return '<mi'+(/[Α-Ωℏ∞∂]/.test(MSYM[v])?' mathvariant="normal"':'')+'>'+MSYM[v]+'</mi>';
+        if(MOP[v])return mo(MOP[v],/[|⟨⟩]/.test(MOP[v]));
+        if(MFN.has(v))return '<mi>'+v+'</mi><mo>&#x2061;</mo>';
+        return '<mtext>\\'+esc(v)+'</mtext>'}
+      return ''}
+    function list(stop){const n=[];while(p<T.length&&pk().k!==stop){if(pk().k==='}'){p++;continue}
+        let b;if(pk().k==='_'||pk().k==='^')b='<mrow></mrow>';else b=atom();let sub=null,sup=null;
+        while(pk()&&(pk().k==='_'||pk().k==='^')){const w=T[p++].k,g=group();if(w==='_')sub=g;else sup=g}
+        n.push(sub&&sup?'<msubsup>'+b+sub+sup+'</msubsup>':sub?'<msub>'+b+sub+'</msub>':sup?'<msup>'+b+sup+'</msup>':b)}
+      return n}
+    let out;try{out=list(null).join('')}catch(e){return esc(src)}
+    return '<math'+(block?' display="block"':'')+'>'+out+'</math>'}
+  const ansTxt=t=>esc(t).replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')
+    .replace(/#(\d+)(?:-(\d+))?(?![\d-])/g,(m,a,b)=>'<a class="rf" data-ref="'+a+(b?'-'+b:'')+'" title="このコメントへ行く（一覧の ← で戻る）">'+m+'</a>');
+  /* 式の行が欄より広いときは、字を少し縮めて収める（78% まで。それでも入らなければ横に送れる）。欄の幅が変わるたびに合わせ直す */
+  const fxFit=el=>{const w=el.clientWidth;if(!w||el._w===w)return;el._w=w;el.style.fontSize='';
+    let n=el.scrollWidth;
+    if(n>(w-4)/.78&&!el._cut){el._cut=1;   /* 縮めても入らない式は、= ∝ ≈ の前で2行に分ける */
+      el.querySelectorAll('.fxl').forEach(l=>{const m=l.querySelector('math');if(!m)return;const ks=[...m.children],j=ks.findIndex((x,q)=>q>0&&x.localName==='mo'&&/^[=∝≈≃→≤≥]$/.test(x.textContent));
+        if(j<1)return;const l2=l.cloneNode(false),m2=m.cloneNode(false);ks.slice(j).forEach(x=>m2.appendChild(x));l2.appendChild(m2);l.after(l2)});
+      n=el.scrollWidth}
+    if(n>w+1)el.style.fontSize=Math.max(78,Math.floor((w-4)/n*100))+'%'};
+  const fxRO=new ResizeObserver(es=>es.forEach(e=>fxFit(e.target)));
+  new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType===1)(n.matches('.fx')?[n]:n.querySelectorAll('.at .fx')).forEach(e=>fxRO.observe(e))})))
+    .observe(document.documentElement,{childList:true,subtree:true});
+  /* 文の中の $…$ は式。ほかは、太字（**…**）と、コメントの番号（#12-3） */
+  const ansInl=t=>String(t).split(/(\$[^$\n]+\$)/).map(x=>/^\$[^$\n]+\$$/.test(x)?ansMath(x.slice(1,-1),false):ansTxt(x)).join('');
+  const ANSTAG={'要点':'pt','例':'ex','注':'nt','式':'fx'};
+  function ansRich(text){const L=String(text||'').replace(/\r/g,'').split('\n'),B=[];let m;
+    const last=()=>B[B.length-1];
+    L.forEach(raw=>{const ln=raw.replace(/\s+$/,''),t=ln.trim();
+      if(!t){B.push({k:'gap'});return}
+      if(m=t.match(/^【(.+)】$/)){B.push({k:'h',t:m[1]});return}
+      if(m=t.match(/^〈(.+)〉$/)){B.push({k:'h2',t:m[1]});return}
+      if(m=ln.match(/^(\s*)・\s*(.*)$/)){const sub=m[1].length>0,l=last();
+        if(sub&&l&&(l.k==='ul'||l.k==='ol')&&l.it.length){l.it[l.it.length-1].kids.push(m[2]);return}
+        if(l&&l.k==='ul')l.it.push({t:m[2],kids:[]});else B.push({k:'ul',it:[{t:m[2],kids:[]}]});return}
+      if(m=t.match(/^(?:(\d{1,2})[.．]\s+|([①-⑳])\s*)(.+)$/)){const l=last();
+        if(l&&l.k==='ol')l.it.push({t:m[3],kids:[]});else B.push({k:'ol',it:[{t:m[3],kids:[]}]});return}
+      if(m=t.match(/^[\[［](要点|例|注|式)[\]］]\s*(.+)$/)){B.push({k:ANSTAG[m[1]],lab:m[1],t:m[2]});return}
+      if(/^\|.*\|$/.test(t)){if(/^\|[\s:|-]+\|$/.test(t))return;const cells=t.slice(1,-1).split('|').map(x=>x.trim()),l=last();
+        if(l&&l.k==='tb')l.rows.push(cells);else B.push({k:'tb',rows:[cells]});return}
+      const l=last();if(l&&l.k==='p')l.t.push(t);else B.push({k:'p',t:[t]})});
+    const li=it=>'<li>'+ansInl(it.t)+(it.kids.length?'<ul>'+it.kids.map(x=>'<li>'+ansInl(x)+'</li>').join('')+'</ul>':'')+'</li>';
+    const blocks=B.filter(b=>b.k!=='gap');
+    return blocks.map((b,i)=>{
+      if(b.k==='p'){ /* 1つ目の段落は結論。その1文目だけを太字にする（段落まるごとの太字は、3行をこえると読みにくい） */
+        if(i===0&&blocks.length>1){const t=b.t.join('\n'),k=t.indexOf('。'),h=t.slice(0,k+1);
+          if(k>0&&k<60&&!h.includes('\n')&&h.split('$').length%2===1&&!h.includes('**'))
+            return '<p class="ld"><strong>'+ansInl(h)+'</strong>'+t.slice(k+1).split('\n').map(ansInl).join('<br>')+'</p>'}
+        return '<p>'+b.t.map(ansInl).join('<br>')+'</p>'}
+      if(b.k==='h')return '<div class="h">'+ansInl(b.t)+'</div>';
+      if(b.k==='h2')return '<div class="h2">'+ansInl(b.t)+'</div>';
+      if(b.k==='ul'||b.k==='ol')return '<'+b.k+'>'+b.it.map(li).join('')+'</'+b.k+'>';
+      if(b.k==='fx')return '<div class="fx">'+b.t.replace(/^\$+|\$+$/g,'').split(/\\\\/).filter(x=>x.trim()).map(x=>'<div class="fxl">'+ansMath(x,true)+'</div>').join('')+'</div>';
+      if(b.k==='nt')return '<div class="nt"><span class="cl">注</span>'+ansInl(b.t)+'</div>';
+      if(b.k==='pt'||b.k==='ex')return '<div class="cb '+b.k+'"><span class="cl">'+b.lab+'</span>'+ansInl(b.t)+'</div>';
+      if(b.k==='tb')return '<div class="tbw"><table><thead><tr>'+b.rows[0].map(c=>'<th>'+ansInl(c)+'</th>').join('')+'</tr></thead><tbody>'
+        +b.rows.slice(1).map(r=>'<tr>'+r.map(c=>'<td>'+ansInl(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+      return ''}).join('')}
+  /* たたんだ答えの頭に見せる1行：記法の印を取る */
+  const ansPlain=t=>String(t||'').replace(/^[ \t　]*(?:【|〈|・|[\[［](?:要点|例|注|式)[\]］]\s*|\d{1,2}[.．]\s+)/gm,'').replace(/[】〉]$/gm,'：').replace(/\*\*/g,'').replace(/^\|.*\|$/gm,'').replace(/\$/g,'').replace(/\\(?:text|mathrm)\{([^}]*)\}/g,'$1').replace(/\\[A-Za-z]+/g,' ').replace(/\s+/g,' ').trim();
+  const ansBody=a=>{const has=hasFig(a),only=jsOnly(a);
+    return '<div class="at">'+ansRich(a.text||'')+'</div>'+(has||only?'<span class="shot"'+(has&&FIGWH[a.fig]&&FIGWH[a.fig][1]?' style="--ar:'+(FIGWH[a.fig][0]/FIGWH[a.fig][1]).toFixed(4)+'"':'')+'><img class="ansfig" draggable="false" src="'+(has?FIGS[a.fig]:BLANK)+'"'+(has&&FIGWH[a.fig]?' width="'+FIGWH[a.fig][0]+'" height="'+FIGWH[a.fig][1]+'"':'')+(jsName(a)?' data-js="'+esc(jsName(a))+'" data-fig="'+esc(a.fig||'')+'"':'')+(only?' data-only="1"':'')+' alt="'+esc(a.alt||'答えの図')+'" title="押すと大きく見る（コメントモードでは、囲んだ範囲にコメント）"><span class="cm-layer"></span></span>'+(only?'<span class="figwait">確かめる前の図です（あとで直ることがあります）</span>':''):'')};
+  function mountJs(rootEl,key){if(!window.PF)return;rootEl.querySelectorAll('img.ansfig[data-js]').forEach(im=>{const bx=im.closest('.ansbox');
+    try{PF.mount(im,(key||(bx&&bx.dataset.ak)||'x')+'|'+im.dataset.js)}catch(e){}});
+    /* 止まった図のない動かせる図が描けなかったら、空の枠を残さない */
+    rootEl.querySelectorAll('img.ansfig[data-only]').forEach(im=>{const sh=im.closest('.shot'),w=sh&&sh.nextElementSibling;if(w&&w.classList.contains('figwait'))w.textContent='（図は、まだ描けていません）';if(sh)sh.remove()})}
+  const ansHtml=a=>'<b>AI の答え</b>'+ansBody(a);
+  /* 一覧の答えは、たたんで出す（アコーディオン）。見出しの「AI の答え」を押すと開く・たたむ。たたんだ見出しには、答えの頭を1行だけ見せる。
+     開いているもの（コメントか追加のコメントの id）は覚えておき、読み込み直しても開いたまま。未読の答えのあるひと続き（もとのコメント＋追加のコメント）は、
+     その答えを全部、はじめから開いておく（読みに来たものなので。nw＝そのひと続きが未読）。見たあとも、このページを開いているあいだは開いたまま（KEEPA。作り直しで急にたたまない）。
+     コメントを選ぶと、そのコメントの答えは開く。追加のコメントの答えは、その追加のコメントを選んだとき（中を押す・履歴で戻る）に開く */
+  const OPENA=new Set((()=>{try{return JSON.parse(mem.get(K+'opena','[]'))}catch(e){return[]}})()),SHUTA=new Set(),KEEPA=new Set();
+  const saveOpenA=()=>mem.set(K+'opena',JSON.stringify([...OPENA].slice(-300)));
+  const isOpenA=(key,nw)=>OPENA.has(key)||KEEPA.has(key)||(!!nw&&!SHUTA.has(key));
+  const ansBox=(key,a,nw)=>{const open=isOpenA(key,nw);
+    return '<div class="ansbox'+(open?'':' shut')+'" data-ak="'+esc(key)+'"><button class="ah" data-a="atog" type="button" aria-expanded="'+open+'" title="押すと、答えを開く・たたむ"><span class="tw">▸</span><span>AI の答え</span>'
+      +(hasFig(a)||jsOnly(a)?'<span class="hf">'+(jsName(a)?'動かせる図':'図')+'</span>':'')+'<span class="pv">'+esc(ansPlain(a.text).slice(0,60))+'</span></button><div class="ab">'+ansBody(a)+'</div></div>'};
+  function setAns(b,open){if(!b)return;const k=b.dataset.ak;b.classList.toggle('shut',!open);b.querySelector('.ah').setAttribute('aria-expanded',String(open));
+    if(open){OPENA.add(k);SHUTA.delete(k);anim(b.querySelector('.ab'))}else{OPENA.delete(k);KEEPA.delete(k);SHUTA.add(k)}saveOpenA()}
+  /* 未読の答え：前に見たときから増えた（か、文が変わった）答え。見た印は、このブラウザに覚える
+     （コメント・追加のコメントの id → そのとき見た答えの指紋）。はじめて開いたときは、いまある答えを全部「見た」にする */
+  const SKEY='paper-seen:'+DOC.id;let SEEN={};
+  const fp=a=>{const s=(a.text||'')+'|'+(a.fig||(a.js?a.js.replace(/\.js$/,'.png'):''));let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return String(h)};
+  /* pfp：形だけ書き直した答えに付ける、前の版の指紋の並び（answers.json の "pfp"）。前の版を見ていれば、書き直した版も「見た」と数える */
+  const isNewA=(id,a)=>!!a&&SEEN[id]!==fp(a)&&!(Array.isArray(a.pfp)&&a.pfp.includes(SEEN[id]));
+  const newOf=c=>isNewA(c.id,ansOf(c))||(c.replies||[]).some(r=>isNewA(r.id,ansOfR(c,r)));
+  const todoOf=c=>!ansOf(c)||(c.replies||[]).some(r=>!ansOfR(c,r));
+  function saveSeen(){try{localStorage.setItem(SKEY,JSON.stringify(SEEN))}catch(e){}}
+  function markSeen(c){let ch=false;const a=ansOf(c);if(a&&SEEN[c.id]!==fp(a)){SEEN[c.id]=fp(a);ch=true}
+    (c.replies||[]).forEach(r=>{const ra=ansOfR(c,r);if(ra&&SEEN[r.id]!==fp(ra)){SEEN[r.id]=fp(ra);ch=true}});return ch}
+  function loadSeen(){let s=null;try{s=JSON.parse(localStorage.getItem(SKEY)||'null')}catch(e){}
+    if(s&&typeof s==='object'){SEEN=s;return}SEEN={};C.forEach(markSeen);saveSeen()}
+  const chipText=c=>'#'+c.n+(ansOf(c)?(newOf(c)?' 未読の答え':' 答えあり'):'')+((c.replies||[]).length?'・追加 '+c.replies.length:'');
+  /* 未読は、ひと続き（もとのコメント＋追加のコメント）でまとめて決める：どれか1つでも未読なら、そのひと続きが未読。
+     印は頭に1つだけ。ひと続きのどれかを選ぶ・答えを開くと、その場で全部「見た」にする（一覧は作り直さない。開いていた答えは開いたまま）。
+     件数・目次・本文の札からは外すが、一覧の印は白抜きにして残す（どれが新しかったかを、読んだあとも見分けられるように）。
+     残すのは、このページを開いているあいだだけ（WASNEW）。読み込み直すと消える */
+  const WASNEW=new Set();
+  function seenNow(c){if(!markSeen(c))return;saveSeen();WASNEW.add(c.id);
+    $$('#list-items .it').forEach(it=>{if(it.dataset.id!==c.id)return;it.querySelectorAll('.tag.new').forEach(x=>{x.classList.add('seen');x.title='読んだ答え（このページを開いているあいだは、印を残す）'});
+      it.querySelectorAll('.ansbox:not(.shut)').forEach(b=>KEEPA.add(b.dataset.ak))});
+    $$('#ctoc a.c').forEach(a=>{if(a.dataset.id===c.id)a.classList.remove('new')});
+    $$('.chip').forEach(p=>{if(p.dataset.id===c.id){p.classList.remove('new');p.textContent=chipText(c)}});counts();renderFilt(false)}
+  /* 一覧の上の「未読の答え N 件」「未回答 N 件」。押すと、いま選んでいる所の次の該当コメントへ移る */
+  function counts(){const n=C.filter(newOf).length,t=C.filter(todoOf).length;const a=$('#cm-new'),b=$('#cm-todo');
+    a.hidden=!n;b.hidden=!t;a.querySelector('span').textContent=n;b.querySelector('span').textContent=t;$('#cm-st').hidden=!n&&!t}
+  /* 当てはまるのが追加のコメントのほうなら、その追加のコメントを選ぶ（もとのコメントの頭ではなく、そこへ一覧を送る） */
+  const newR=c=>isNewA(c.id,ansOf(c))?null:((c.replies||[]).find(r=>isNewA(r.id,ansOfR(c,r)))||{}).id||null;
+  const todoR=c=>!ansOf(c)?null:((c.replies||[]).find(r=>!ansOfR(c,r))||{}).id||null;
+  function goNext(pred,rof){const L=[...C].sort(byPos),i=L.findIndex(c=>c.id===selId);
+    for(let k=1;k<=L.length;k++){const c=L[(i+k+L.length)%L.length];if(pred(c)){select(c.id,true,rof(c));jump(c);return}}}
+  $('#cm-new').onclick=()=>goNext(newOf,newR);$('#cm-todo').onclick=()=>goNext(todoOf,todoR);
+  /* 絞り込み（左の欄のボタン）：押すと、一覧とコメントの目次が、当てはまるコメントだけになる。
+     「今回の回答」は、いちばん最近の作り直しで AI が答えを足した・直したコメント（ANST＝答えごとの時刻）。
+     「未読の答え」は、まだ開いていない答え。「未回答」は、まだ答えのないコメント */
+  let ANST_MAX=Object.values(ANST).reduce((m,t)=>t>m?t:m,'');   /* ライブでは、前の作り直しのあとに届いた答えが「今回の回答」になる（liveApply が書きかえる） */
+  const tOf=(id,key)=>ANST[id]||ANST[key]||'';
+  const lastOf=c=>!!ANST_MAX&&((!!ansOf(c)&&tOf(c.id,'#'+c.n)===ANST_MAX)||(c.replies||[]).some(r=>!!ansOfR(c,r)&&tOf(r.id,'#'+c.n+'-'+r.n)===ANST_MAX));
+  const FILT=[['all','すべて',()=>true,'全部のコメントを出す'],['last','今回の回答',lastOf,'いちばん最近に AI が答えを足した・直したコメント'],
+    ['new','未読の答え',newOf,'まだ開いていない答えのあるコメント'],['todo','未回答',todoOf,'まだ答えのないコメント']];
+  let filt='all';
+  const fdef=()=>FILT.find(f=>f[0]===filt)||FILT[0];
+  const shown=()=>[...C].sort(byPos).filter(fdef()[2]);
+  /* reset=true：当てはまるものが無くなった絞り込みは「すべて」に戻す（一覧を作り直すときだけ。途中では、押し直せるようボタンを残す） */
+  function renderFilt(reset){const ns=FILT.map(f=>C.filter(f[2]).length);
+    if(reset&&filt!=='all'&&!ns[FILT.indexOf(fdef())])filt='all';
+    $('#filt').innerHTML=FILT.map((f,i)=>(i&&!ns[i]&&filt!==f[0])?'':'<button type="button" data-f="'+f[0]+'" aria-pressed="'+(filt===f[0])+'" title="'+f[3]+'">'+f[1]+'<b>'+ns[i]+'</b></button>').join('')}
+  /* 絞り込みを切り替えても、一覧の位置を上に戻さない。目印のコメント（選んでいるものが見えていればそれ、なければいちばん上に
+     見えているもの）が、切り替えたあとも同じ高さに来るように送る。目印が絞り込みで消えたら、選んでいるコメント、それも無ければ
+     本文の順でいちばん近い次のコメントの頭へ */
+  function setFilt(f){const box=$('#list-items'),top=box.getBoundingClientRect().top,bot=top+box.clientHeight,its=[...box.querySelectorAll('.it')];
+    let an=null;const s=selId&&its.find(x=>x.dataset.id===selId);
+    if(s){const r=s.getBoundingClientRect();if(r.bottom>top+4&&r.top<bot-4)an={id:selId,off:r.top-top}}
+    if(!an)for(const it of its){const r=it.getBoundingClientRect();if(r.bottom>top+4){an={id:it.dataset.id,off:r.top-top};break}}
+    filt=f;renderFilt(false);renderList();renderCtoc();$('#ctoc').scrollTop=0;paintSel();
+    const L=shown();let id=an&&L.some(c=>c.id===an.id)?an.id:null,off=id?an.off:8;
+    if(!id){if(selId&&L.some(c=>c.id===selId))id=selId;
+      else if(an){const a=C.find(c=>c.id===an.id),nx=a&&L.find(c=>byPos(c,a)>=0);id=nx?nx.id:(L.length?L[L.length-1].id:null)}}
+    const it=id&&[...box.querySelectorAll('.it')].find(x=>x.dataset.id===id);
+    if(it)box.scrollTop+=it.getBoundingClientRect().top-top-off;else box.scrollTop=0;
+    if(!an||id!==an.id)anim(box);anim($('#ctoc'))}
+  $('#filt').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setFilt(b.dataset.f===filt?'all':b.dataset.f)});
+  /* 新しい番号：いまあるコメントと、答えの記録（"#12" など）のどちらよりも大きい番号にする。
+     消したコメントの番号を使い回すと、前のコメントへの答えが新しいコメントに付いてしまうため */
+  const ANS_MAXN=Object.keys(ANS).reduce((m,k)=>{const x=/^#(\d+)/.exec(k);return x?Math.max(m,+x[1]):m},0);
+  const nextN=()=>C.reduce((m,c)=>Math.max(m,c.n||0),ANS_MAXN)+1;
+  const LN=DOC.mono?{}:{en:'原文',ja:'日本語訳'};   /* 訳なしのときは、どちらの文かを書かない */
+  const order=$$('article .blk').map(b=>b.id);
+  const pos=c=>[order.indexOf(c.block),c.start||0,c.n];
+  const byPos=(a,b)=>{const p=pos(a),q=pos(b);return p[0]-q[0]||p[1]-q[1]||p[2]-q[2]};
+  function tEl(block,lang){const b=document.getElementById(block);if(!b)return null;return b.querySelector('.t[data-l="'+lang+'"]')||b.querySelector('.t')}
+  function where(c){const b=document.getElementById(c.block);const p=b&&b.dataset.page?'p.'+b.dataset.page:'';const f=b&&b.dataset.label?b.dataset.label:'';
+    const q=b&&b.classList.contains('eq');
+    return [f,p,c.kind==='text'?LN[c.lang]||'':(c.kind==='region'?(q?'式の範囲':'図の範囲'):(q?'式全体':'段落全体'))].filter(Boolean).join('・')}
+  /* 図を .shot で包み、範囲の枠を置く層を重ねる（層は .shot いっぱい＝図と同じ大きさなので、図が伸び縮みしても合わせ直しは要らない） */
+  const layers={};
+  $$('article figure.blk').forEach(f=>{const im=f.querySelector('img');if(!im)return;im.draggable=false;
+    const s=document.createElement('span');s.className='shot';im.replaceWith(s);s.appendChild(im);
+    const l=document.createElement('span');l.className='cm-layer';s.appendChild(l);layers[f.id]=l});
+  /* 式の画像も同じように包む（式のブロックの id で層を引く） */
+  $$('article .blk.eq').forEach(b=>{const im=b.querySelector('img');if(!im)return;im.draggable=false;
+    const s=document.createElement('span');s.className='shot';im.replaceWith(s);s.appendChild(im);
+    const l=document.createElement('span');l.className='cm-layer';s.appendChild(l);layers[b.id]=l});
+  const pct=v=>(v*100)+'%';
+  function putRect(d,r){d.style.left=pct(r[0]);d.style.top=pct(r[1]);d.style.width=pct(r[2]);d.style.height=pct(r[3])}
+  function unwrap(sel){$$(sel).forEach(m=>{const p=m.parentNode;while(m.firstChild)p.insertBefore(m.firstChild,m);p.removeChild(m);p.normalize()})}
+  function unmark(){unwrap('mark.cm')}
+  function wrap(el,start,end,c){const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let at=0,n;const todo=[];
+    while((n=w.nextNode())){const len=n.nodeValue.length,s=Math.max(start,at),e=Math.min(end,at+len);if(s<e)todo.push([n,s-at,e-at]);at+=len;if(at>=end)break}
+    todo.forEach(([n,s,e])=>{const r=document.createRange();r.setStart(n,s);r.setEnd(n,e);const m=document.createElement('mark');m.className='cm';m.dataset.id=c.id;m.title='#'+c.n+' '+c.comment;r.surroundContents(m)})}
+  function render(){unmark();$$('.cm-row').forEach(e=>e.remove());Object.values(layers).forEach(l=>{l.innerHTML=''});
+    [...C].sort(byPos).forEach(c=>{c.lost=false;const b=document.getElementById(c.block);if(!b){c.lost=true;return}
+      if(c.kind==='region'){const l=layers[c.block];if(l&&c.rect){const d=document.createElement('div');d.className='cm-rect';d.dataset.id=c.id;d.dataset.n=c.n;d.title='#'+c.n+' '+c.comment;putRect(d,c.rect);l.appendChild(d)}else c.lost=true}
+      if(c.kind==='text'){const el=tEl(c.block,c.lang),tx=el?el.textContent:'';let s=c.start,e=c.end;
+        if(tx.slice(s,e)!==c.quote){const i=tx.indexOf(c.quote);if(i>=0){s=i;e=i+c.quote.length}else s=-1}
+        if(s>=0)wrap(el,s,e,c);else c.lost=true}
+      let row=b.querySelector(':scope > .cm-row');if(!row){row=document.createElement('div');row.className='cm-row';b.appendChild(row)}
+      const chip=document.createElement('button');chip.type='button';chip.className='chip'+(ansOf(c)?' ans':'')+(newOf(c)?' new':'');chip.dataset.id=c.id;
+      chip.textContent=chipText(c);chip.title=c.comment;row.appendChild(chip)});
+    $('#cm-count').textContent=C.length;$('#cm-count2').textContent=C.length;counts();
+    if(selId&&!C.some(c=>c.id===selId))selId=null;if(selR&&!(selId&&(C.find(c=>c.id===selId).replies||[]).some(r=>r.id===selR)))selR=null;renderFilt(true);renderList();renderCtoc();updateToc();paintSel()}
+  /* コメントの目次（左の欄）：節ごとに、番号と、選んだ文の頭（段落全体のコメントは、コメントの頭）を並べる。
+     番号の色は、答えがそろっていれば緑、まだ答えのないものがあれば橙。＋N は追加のコメントの数 */
+  const secOf={};(()=>{let h='';$$('article .blk').forEach(b=>{if(b.matches('h2,h3'))h=b.id;secOf[b.id]=h})})();
+  function renderCtoc(){let last=null,html='';
+    shown().forEach(c=>{const h=secOf[c.block]||'';
+      if(h!==last){last=h;const a=h&&$('#toc a[href="#'+h+'"]'),hd=h&&document.getElementById(h);
+        html+='<a class="g" href="#'+h+'" data-h="'+h+'">'+(a?a.innerHTML:(hd?esc(hd.textContent):'はじめの部分'))+'</a>'}
+      const rs=c.replies||[],todo=!ansOf(c)||rs.some(r=>!ansOfR(c,r));
+      html+='<a class="c'+(todo?' todo':'')+(newOf(c)?' new':'')+'" href="#'+c.block+'" data-id="'+c.id+'" title="'+esc('#'+c.n+' '+c.comment)+'"><b>#'+c.n+'</b>'
+        +esc(c.kind==='text'?c.quote:(c.kind==='region'?'［図］':'')+c.comment)+(rs.length?'<span class="rn">＋'+rs.length+'</span>':'')+'</a>'});
+    $('#ctoc').innerHTML=html}
+  /* 左の欄に出す目次を選ぶ：一覧を開いていて、コメントがあれば、コメントの目次（上の小さなボタンで節の目次に戻せる） */
+  function updateToc(){const can=listOpen()&&C.length>0,on=can&&mem.get('paper:toc','c')==='c';
+    $('#toc').classList.toggle('off',on);$('#ctoc').classList.toggle('off',!on);$('#filt').classList.toggle('off',!on);
+    const sw=$('#tocsw');sw.hidden=!can;sw.textContent=on?'節の目次に切り替える':'コメントの目次に切り替える';if(!on)spy();else syncCtoc()}
+  $('#tocsw').onclick=()=>{mem.set('paper:toc',mem.get('paper:toc','c')==='c'?'s':'c');updateToc();anim($('#toc'));anim($('#ctoc'))};
+  $('#ctoc').addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;e.preventDefault();
+    if(a.classList.contains('g')){const h=a.dataset.h&&document.getElementById(a.dataset.h);if(h)h.scrollIntoView({block:'start',behavior:'smooth'});else scrollTo({top:0,behavior:'smooth'});return}
+    const c=C.find(x=>x.id===a.dataset.id);if(c){select(c.id,true);jump(c)}});
+  /* 本文の、そのコメントの段落へ行く */
+  function jump(c){if(c.kind==='text'&&c.lang!==root.dataset.lang&&tEl(c.block,c.lang)&&tEl(c.block,c.lang).dataset.l===c.lang)setLang(c.lang,false);
+    const b=document.getElementById(c.block);if(!b)return;if(innerWidth<=860)setList(false);
+    /* 遠い所（画面2枚分より先）へは、滑らせずにすぐ飛ぶ。コメントが多いと、遠くへ行くたびに待たされるため */
+    const r=b.getBoundingClientRect(),far=r.bottom<-innerHeight*2||r.top>innerHeight*3;
+    b.scrollIntoView({block:'center',behavior:far?'auto':'smooth'});if(far)anim($('article'));b.classList.remove('flash');void b.offsetWidth;b.classList.add('flash')}
+  /* 選んだコメントの履歴：ひとつ前に選んでいたコメントへ戻る・進む（一覧の上の ← →、[ ] キー） */
+  const HIST=[];let hi=-1,histMove=false;
+  /* 履歴の1件は「コメントの id」か「コメントの id|追加のコメントの id」 */
+  const hOk=k=>{const i=k.split('|')[0];return C.some(c=>c.id===i)};
+  function histBtns(){const ok=d=>{for(let j=hi+d;j>=0&&j<HIST.length;j+=d)if(hOk(HIST[j]))return true;return false};
+    $('#cm-back').disabled=!(ok(-1)||(!selId&&hi>=0&&hOk(HIST[hi])));$('#cm-fwd').disabled=!ok(1)}
+  function pushHist(id){if(histMove||!id||HIST[hi]===id)return;HIST.splice(hi+1);HIST.push(id);if(HIST.length>60)HIST.shift();hi=HIST.length-1}
+  function goHist(d){let j=hi+d;
+    if(d<0&&!selId&&hi>=0&&hOk(HIST[hi]))j=hi;        /* 何も選んでいないときの「戻る」は、最後に選んでいたコメントへ */
+    while(j>=0&&j<HIST.length&&!hOk(HIST[j]))j+=d;    /* 消したコメントは飛ばす */
+    if(j<0||j>=HIST.length)return;hi=j;const hk=HIST[j].split('|'),c=C.find(x=>x.id===hk[0]);histMove=true;select(c.id,true,hk[1]||null);jump(c);histMove=false;histBtns()}
+  $('#cm-back').onclick=()=>goHist(-1);$('#cm-fwd').onclick=()=>goHist(1);
+  /* 答えの文の中の「#12」「#12-3」を押すと、そのコメントへ行く（一覧の ← で、読んでいた所へ戻れる） */
+  document.addEventListener('click',e=>{const rf=e.target.closest&&e.target.closest('a.rf');if(!rf)return;e.preventDefault();e.stopPropagation();
+    const sl=getSelection();if(sl&&!sl.isCollapsed)return;
+    const p=rf.dataset.ref.split('-'),c=C.find(x=>String(x.n)===p[0]);if(!c){toast('#'+rf.dataset.ref+' は、いまの一覧にありません');return}
+    const r=p[1]?(c.replies||[]).find(x=>String(x.n)===p[1]):null;if(rf.closest('#pop'))closePop();
+    /* 押した番号のある項目を、先に「いた所」として覚える（← で、読んでいた所へ戻れるように） */
+    const it=rf.closest('#list-items .it'),rp=rf.closest('.rp');
+    if(it&&it.dataset.id&&(selId!==it.dataset.id||(selR||null)!==((rp&&rp.dataset.rid)||null)))select(it.dataset.id,false,rp?rp.dataset.rid:null);
+    select(c.id,true,r?r.id:null)},true);
+  /* 選んでいるコメント：本文の印・一覧の項目・コメントの目次に色を付ける */
+  function paintSel(){$$('mark.cm').forEach(m=>{if(m.dataset.id!=='_tmp')m.classList.toggle('on',m.dataset.id===selId)});
+    $$('.cm-rect:not(.tmp)').forEach(d=>d.classList.toggle('on',d.dataset.id===selId&&(!selR||!d.dataset.rid||d.dataset.rid===selR)));
+    $$('#list-items .it').forEach(it=>{const on=it.dataset.id===selId;it.classList.toggle('sel',on);it.classList.toggle('sub',on&&!!selR);
+      it.querySelectorAll('.rp').forEach(rp=>rp.classList.toggle('sel',on&&!!selR&&rp.dataset.rid===selR))});
+    $$('#ctoc a.c').forEach(a=>{const on=a.dataset.id===selId;a.setAttribute('aria-current',String(on));if(on)keepIn($('#ctoc'),a)})}
+  /* show=true：一覧を開いて、その項目が見える所まで一覧を送る（本文の印・番号の札を押したとき） */
+  /* rid：追加のコメントだけを選ぶとき、その id。色はその追加のコメントに付き、show のときは一覧をそこへ送る（もとのコメントの頭へは戻さない） */
+  function select(id,show,rid){const prev=selId,prevR=selR;selId=id;selR=null;
+    if(id&&rid){const pc=C.find(x=>x.id===id);if(pc&&(pc.replies||[]).some(r=>r.id===rid))selR=rid}
+    mem.set(K+'sel',id||'');mem.set(K+'selr',selR||'');   /* 読み込み直したときに、また開けるよう覚えておく */
+    if(id&&(id!==prev||selR!==prevR))pushHist(id+(selR?'|'+selR:''));histBtns();
+    /* 選んだ追加のコメントの答えも開く */
+    if(selR&&selR!==prevR&&!OPENA.has(selR)){const pc=C.find(x=>x.id===id),r=pc.replies.find(x=>x.id===selR);if(ansOfR(pc,r)){OPENA.add(selR);SHUTA.delete(selR);saveOpenA();
+      const b=[...$$('#list-items .ansbox')].find(x=>x.dataset.ak===selR);if(b){b.classList.remove('shut');b.querySelector('.ah').setAttribute('aria-expanded','true')}}}
+    /* 選んだコメントの答えは開く（たたんであっても）。同じコメントを選び直しただけなら、たたんだものは開け直さない */
+    if(id&&id!==prev&&!OPENA.has(id)){const sc=C.find(x=>x.id===id);if(sc&&ansOf(sc)){OPENA.add(id);SHUTA.delete(id);saveOpenA();
+      const b=[...$$('#list-items .ansbox')].find(x=>x.dataset.ak===id);if(b){b.classList.remove('shut');b.querySelector('.ah').setAttribute('aria-expanded','true')}}}
+    /* 絞り込みで隠れているコメントを選んだら（本文の印を押した・新しく書いた）、絞り込みを解いて見せる */
+    if(show&&id&&filt!=='all'&&!shown().some(c=>c.id===id)){filt='all';renderFilt(false);renderList();renderCtoc()}
+    paintSel();
+    /* 選んだ時点で、そのひと続きの答えを全部「見た」にする。読み込み直しで選択を戻しただけのとき（restoring）は、まだ読んでいないので印を残す。
+       そのまま選択がほかへ移ったときにも「見た」にする */
+    if(id&&!restoring){const sc=C.find(x=>x.id===id);if(sc)seenNow(sc)}
+    if(prev&&prev!==id){const pc=C.find(x=>x.id===prev);if(pc)seenNow(pc)}
+    if(!show||!id)return;if(!listOpen())setList(true);
+    const box=$('#list-items'),it=box.querySelector('.it[data-id="'+id+'"]');if(!it)return;
+    /* 一覧は長いので、滑らせずにその場へ飛ぶ。大きく動くときだけ、短くふわっと出す */
+    const rp=selR&&[...it.querySelectorAll('.rp')].find(x=>x.dataset.rid===selR);
+    const t=Math.max(0,rp?rp.getBoundingClientRect().top-box.getBoundingClientRect().top+box.scrollTop-8:it.offsetTop-box.offsetTop-8);if(Math.abs(t-box.scrollTop)>box.clientHeight*0.5)anim(box);box.scrollTop=t}
+
+  /* コメントモード（「コメント」ボタンか C キー）：文を選ぶと、その場でコメントの小窓が開く。
+     モードでないときは、選んでも何も起きない（ふつうにコピーできる） */
+  function setMode(v){cmOn=v;document.body.classList.toggle('cm-on',v);const b=$('#cm-mode');b.classList.toggle('on',v);b.setAttribute('aria-pressed',String(v));
+    if(!v&&pop.style.display==='block'&&!ta.value.trim())closePop()}
+  $('#cm-mode').onclick=()=>setMode(!cmOn);
+  function selInfo(){const s=getSelection();if(!s||s.isCollapsed||!s.rangeCount)return null;const r=s.getRangeAt(0);
+    const sc=r.startContainer.nodeType===1?r.startContainer:r.startContainer.parentElement;const el=sc&&sc.closest('article .t');if(!el)return null;
+    const rr=r.cloneRange();if(!el.contains(r.endContainer))rr.setEnd(el,el.childNodes.length);   /* 段落をまたいだら、始まりの段落の分だけ */
+    const pre=document.createRange();pre.selectNodeContents(el);pre.setEnd(rr.startContainer,rr.startOffset);
+    const T=el.textContent;let a=pre.toString().length,b=a+rr.toString().length;
+    while(a<b&&/\s/.test(T[a]))a++;while(b>a&&/\s/.test(T[b-1]))b--;if(b-a<1)return null;
+    const rects=rr.getClientRects();const last=rects[rects.length-1]||rr.getBoundingClientRect();
+    return{el,data:{kind:'text',block:el.closest('.blk').id,lang:el.dataset.l,start:a,end:b,quote:T.slice(a,b)},rect:last}}
+  /* 一覧の中の文（AI の答え・コメント）を選んだら、その部分への「追加のコメント」を書く小窓を開く */
+  function listSel(){const s=getSelection();if(!s||s.isCollapsed||!s.rangeCount)return;const r=s.getRangeAt(0);
+    const sc=r.startContainer.nodeType===1?r.startContainer:r.startContainer.parentElement;
+    const el=sc&&sc.closest('#list-items .ansbox, #list-items .it .c');if(!el||sc.closest('.edbox'))return;
+    const rr=r.cloneRange();if(!el.contains(r.endContainer))rr.setEnd(el,el.childNodes.length);
+    const quote=rr.toString().replace(/\s+/g,' ').replace(/^AI の答え\s*/,'').trim();if(!quote)return;
+    const it=el.closest('.it'),c=it&&C.find(x=>x.id===it.dataset.id);if(!c)return;
+    const rp=el.closest('.rp'),r0=rp&&(c.replies||[]).find(x=>x.id===rp.dataset.rid);
+    const of='#'+c.n+(r0?'-'+r0.n:'')+(el.classList.contains('ansbox')?' の答え':'');
+    const rects=rr.getClientRects(),last=rects[rects.length-1]||rr.getBoundingClientRect(),x=last.left,y=last.bottom+8;
+    try{s.removeAllRanges()}catch(_){}
+    const rid=r0?r0.id:null;if(selId!==c.id||selR!==rid)select(c.id,false,rid);
+    openPop(x-120,y,{reply:{cid:c.id,quote,of,from:rid},label:'#'+c.n+'-'+nextRn(c)+'　追加のコメント・'+of+'の一部へ',quote,text:''})}
+  function onSelect(e){if(drag){endDrag(e);return}
+    if(!cmOn||!e.target.closest)return;
+    if(e.target.closest('#list-items')){setTimeout(listSel,0);return}
+    if(e.target.closest('#pop,#list,nav.side,#cm-open,#tip,#lb,.tools,.cm-row'))return;
+    setTimeout(()=>{const i=selInfo();if(!i)return;const rect={left:i.rect.left,bottom:i.rect.bottom};
+      try{getSelection().removeAllRanges()}catch(_){}
+      wrap(i.el,i.data.start,i.data.end,{id:'_tmp',n:'',comment:''});       /* 選んだ範囲を仮の印で見せておく */
+      openPop(rect.left,rect.bottom+8,{data:i.data,label:'新しいコメント・'+where(i.data),quote:i.data.quote,text:''});
+      $$('mark.cm[data-id="_tmp"]').forEach(m=>{m.classList.add('on');m.removeAttribute('title')})},0)}
+  document.addEventListener('mouseup',onSelect);document.addEventListener('touchend',onSelect);
+  /* 図をドラッグして、囲んだ範囲にコメント（押しただけなら、その場所に小さな枠）。範囲は図に対する 0〜1 の割合で覚える */
+  let drag=null;const clamp=v=>Math.max(0,Math.min(1,v));
+  function dragRect(e){const d=drag,x1=clamp((e.clientX-d.b.left)/d.b.width),y1=clamp((e.clientY-d.b.top)/d.b.height);
+    return [Math.min(d.x0,x1),Math.min(d.y0,y1),Math.abs(x1-d.x0),Math.abs(y1-d.y0)]}
+  document.addEventListener('mousedown',e=>{if(!cmOn||e.button!==0||!e.target.closest)return;
+    /* 一覧の答えの図：囲んだ範囲への「追加のコメント」になる（どの答えの図かは、答えの箱の data-ak と図の名前で覚える） */
+    const af=e.target.closest('#list-items img.ansfig, #list-items canvas.ansfig');
+    if(af){if(af.tagName==='CANVAS'&&window.PF)PF.pause(af);      /* 動かせる図は、囲むあいだ止める */
+      const l=af.parentElement.querySelector('.cm-layer'),bx=af.closest('.ansbox'),it=af.closest('.it'),c=it&&C.find(x=>x.id===it.dataset.id);if(!l||!bx||!c)return;
+      e.preventDefault();closePop();const rp=af.closest('.rp'),r0=rp&&(c.replies||[]).find(x=>x.id===rp.dataset.rid),a=r0?ansOfR(c,r0):ansOf(c);
+      const b=l.getBoundingClientRect(),tmp=document.createElement('div');tmp.className='cm-rect tmp';l.appendChild(tmp);
+      drag={b,x0:clamp((e.clientX-b.left)/b.width),y0:clamp((e.clientY-b.top)/b.height),tmp,
+        ans:{cid:c.id,from:r0?r0.id:null,of:'#'+c.n+(r0?'-'+r0.n:'')+' の答えの図',fig:(a&&a.fig)||'',akey:bx.dataset.ak,cv:af.tagName==='CANVAS'?af:null}};putRect(tmp,dragRect(e));return}
+    const im=e.target.closest('article figure.blk img, article .blk.eq img');if(!im)return;
+    const f=im.closest('.blk'),l=layers[f.id];if(!l)return;e.preventDefault();closePop();
+    const b=l.getBoundingClientRect(),tmp=document.createElement('div');tmp.className='cm-rect tmp';l.appendChild(tmp);
+    drag={f,b,x0:clamp((e.clientX-b.left)/b.width),y0:clamp((e.clientY-b.top)/b.height),tmp};putRect(tmp,dragRect(e))});
+  document.addEventListener('mousemove',e=>{if(drag)putRect(drag.tmp,dragRect(e))});
+  function endDrag(e){let [x,y,w,h]=dragRect(e);const d=drag;drag=null;
+    /* 式は小さいので、押しただけなら式全体へのコメントにする（ドラッグしたときだけ、式の一部） */
+    if(d.f&&d.f.classList.contains('eq')&&w*d.b.width<8&&h*d.b.height<8){d.tmp.parentNode.removeChild(d.tmp);const data={kind:'block',block:d.f.id,lang:root.dataset.lang};
+      openPop(e.clientX+12,e.clientY+12,{data,label:'新しいコメント・'+where(data),quote:'',text:''});return}
+    if(w*d.b.width<8&&h*d.b.height<8){w=Math.min(1,48/d.b.width);h=Math.min(1,48/d.b.height);x=clamp(Math.min(d.x0-w/2,1-w));y=clamp(Math.min(d.y0-h/2,1-h))}
+    const rect=[x,y,w,h].map(v=>Math.round(v*1000)/1000);putRect(d.tmp,rect);
+    if(d.ans){const o=d.ans,sn=o.cv&&window.PF?PF.snap(o.cv,960):null;
+      openPop(e.clientX+12,e.clientY+12,{reply:Object.assign({cid:o.cid,from:o.from,quote:'',of:o.of,rect,fig:o.fig,akey:o.akey},sn?{snap:sn.url,snapwh:[sn.w,sn.h],knobs:sn.knobs}:{}),label:(C.find(x=>x.id===o.cid)?'#'+C.find(x=>x.id===o.cid).n+'-'+nextRn(C.find(x=>x.id===o.cid))+'　':'')+'追加のコメント・'+o.of+'の一部へ',quote:'',text:''});return}
+    const data={kind:'region',block:d.f.id,lang:root.dataset.lang,rect};
+    openPop(e.clientX+12,e.clientY+12,{data,label:'新しいコメント・'+where(data),quote:'',text:''})}
+
+  /* コメントを書く小窓 */
+  const pop=$('#pop'),ta=pop.querySelector('textarea');let cur=null;
+  function place(el,x,y){el.style.display='block';const w=el.offsetWidth,h=el.offsetHeight;
+    el.style.left=Math.max(8,Math.min(x,innerWidth-w-8))+'px';el.style.top=Math.max(8,(y+h>innerHeight-8)?Math.max(8,y-h-40):y)+'px'}
+  function hide(el){el.style.display='none'}
+  const nextRn=c=>(c.replies||[]).reduce((m,r)=>Math.max(m,r.n||0),0)+1;   /* 次に足す追加のコメントの番号（保存のときと同じ決め方） */
+  function openPop(x,y,o){cur=o;pop.querySelector('.lab').textContent=o.label;const q=pop.querySelector('.q');q.textContent=o.quote||'';q.style.display=o.quote?'block':'none';
+    ta.value=o.text||'';const a=pop.querySelector('.ansbox');const an=o.id&&ansOf(C.find(c=>c.id===o.id));a.hidden=!an;if(an){a.innerHTML=ansHtml(an);mountJs(a,o.id)}
+    pop.querySelector('[data-a="del"]').style.visibility=o.id?'visible':'hidden';place(pop,x,y);ta.focus();openedAt=performance.now();
+    $$('mark.cm').forEach(m=>m.classList.toggle('on',!!o.id&&m.dataset.id===o.id))}
+  function closePop(){hide(pop);cur=null;unwrap('mark.cm[data-id="_tmp"]');$$('.cm-rect.tmp').forEach(x=>x.remove());paintSel()}
+  function savePop(){if(!cur)return;const t=ta.value.trim();if(!t){closePop();return}const now=new Date().toISOString();let id=cur.id,rep=null;
+    if(cur.reply){const c=C.find(x=>x.id===cur.reply.cid);if(!c){closePop();return}      /* 一覧の文を選んで書いた、追加のコメント */
+      rep={from:cur.reply.from||null,id:uid()};
+      c.replies=c.replies||[];c.replies.push(Object.assign({id:rep.id,n:c.replies.reduce((m,r)=>Math.max(m,r.n||0),0)+1,comment:t,quote:cur.reply.quote,of:cur.reply.of,created:now},
+        cur.reply.rect?Object.assign({rect:cur.reply.rect,fig:cur.reply.fig,akey:cur.reply.akey},cur.reply.snap?{snap:cur.reply.snap,snapwh:cur.reply.snapwh,knobs:cur.reply.knobs}:{}):{}));id=c.id}
+    else if(cur.id){const c=C.find(c=>c.id===cur.id);if(c&&!ansOf(c)){c.comment=t;c.updated=now}}
+    else{id=uid();C.push(Object.assign({id,n:nextN(),comment:t,created:now},cur.data))}
+    save();closePop();try{getSelection().removeAllRanges()}catch(e){}render();
+    /* 追加のコメントを書いたあとは、一覧を動かさない。選択は、書いていた所（追加のコメントの答えなら、その追加のコメント）に置いたままにする。
+       前は、もとのコメントの頭まで一覧が戻り、読んでいた答えを探し直すことになっていた */
+    if(rep){select(id,false,rep.from);const c=C.find(x=>x.id===id),r=c.replies.find(x=>x.id===rep.id);flashRp(rep.id);toast('#'+c.n+'-'+r.n+' として足しました（この項目のいちばん下）')}
+    else select(id,listOpen())}
+  function flashRp(rid){const rp=[...$$('#list-items .rp')].find(x=>x.dataset.rid===rid);if(rp)anim(rp)}
+  pop.addEventListener('click',e=>{const a=e.target.dataset&&e.target.dataset.a;if(a==='save')savePop();else if(a==='close')closePop();
+    else if(a==='del'&&cur&&cur.id&&!ansOf(cur)&&confirm('このコメントを消しますか？')){C=C.filter(c=>c.id!==cur.id);save();closePop();render()}});
+  ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();savePop()}});
+  document.addEventListener('click',e=>{
+    /* 書いたコメントの印・番号の札を押したら、小窓ではなく、一覧を開いてそのコメントを見せる（直す・消すも一覧で）。
+       コメントモードで印の上の文を選んだときは、新しいコメントのほうを優先する */
+    const m=e.target.closest('mark.cm, .chip, .cm-rect:not(.tmp)');const sl=getSelection();
+    if(m&&m.dataset.id!=='_tmp'&&!(cmOn&&sl&&!sl.isCollapsed)){select(m.dataset.id,true,m.dataset.rid||null);return}
+    /* 別の所を押したら解除する：選んでいるコメント（一覧のその項目・左の欄・一覧の上のボタン・図の拡大は除く）と、
+       一覧で開いたまま何も書き変えていない「直す」の入力欄。書きかけの文は、消えないように残す */
+    /* isConnected：一覧を作り直す操作（追加のコメントの保存など）で消えたボタンは「別の所」に数えない */
+    if(selId&&e.target.isConnected&&!e.target.closest('#list-items .it, #list .hd, nav.side, #cm-open, #pop, #lb'))select(null,false);
+    $$('#list-items .it.ed').forEach(it=>{if(it.contains(e.target))return;const bx=it.querySelector('.edbox'),t=bx&&bx.querySelector('textarea');
+      if(!t||t.value.trim()===(bx.dataset.orig||'').trim())endEdit(it)});
+    const add=e.target.closest('.tools [data-a="add"]');
+    if(add){const b=add.closest('.blk'),r=add.getBoundingClientRect();const data={kind:'block',block:b.id,lang:root.dataset.lang};
+      openPop(r.left-340,r.bottom+6,{data,label:'新しいコメント・'+where(data),quote:'',text:''});return}
+    /* 小窓の外を押したら、何も書いていなければ閉じる（開いた直後のクリックは、開く操作そのものなので無視） */
+    if(pop.style.display==='block'&&!e.target.closest('#pop')&&performance.now()-openedAt>300&&!ta.value.trim())closePop();
+  });
+
+  /* 一覧・書き出し・読み込み */
+  const list=$('#list');
+  /* 一覧の開け閉め：本文の幅が変わって行が流れ直るので、読んでいた段落の位置を合わせ直す */
+  function setList(open){const art=$('article'),x0=art.getBoundingClientRect().left;
+    const a=anchor();list.classList.toggle('open',open);document.body.classList.toggle('list-open',open);$('#cm-open').setAttribute('aria-expanded',open?'true':'false');
+    if(innerWidth>860)mem.set('paper:list',open?'1':'0');updateToc();
+    if(a){const r=a.b.getBoundingClientRect();scrollBy(0,r.top-a.top)}
+    /* 本文を、一覧の出入りに合わせて横へ滑らせる：並びはすぐ新しい位置にして、見た目だけ、元いた位置から動かす
+       （幅を少しずつ変えると、行の折り返しが動いているあいだじゅう変わって、読んでいる所が揺れるため） */
+    let dx=x0-art.getBoundingClientRect().left;
+    /* 画面が狭めで本文の左端がほとんど動かない（幅だけ変わる）ときも、押された・戻った感じが出るよう、少しは動かす */
+    if(Math.abs(dx)<28)dx=open?-28:28;
+    if(innerWidth>860&&art.animate&&!matchMedia('(prefers-reduced-motion:reduce)').matches)
+      art.animate([{transform:'translateX('+dx+'px)',opacity:.4},{transform:'none',opacity:1}],{duration:280,easing:'cubic-bezier(.22,.61,.36,1)'})}
+  const listOpen=()=>list.classList.contains('open');
+  /* 一覧は最初から開いておく（パソコンの幅のとき。閉じたら、その選択を覚えておく）。最初の1回は滑らせずに出す */
+  if(innerWidth>860&&mem.get('paper:list','1')!=='0'){list.style.transition='none';list.classList.add('open');document.body.classList.add('list-open');$('#cm-open').setAttribute('aria-expanded','true');
+    setTimeout(()=>{list.style.transition=''},60)}
+  /* 「#1-11 の答え」の番号を、押すとそのコメントへ行くリンクにする（コメントの番号が出ている所は、押すと飛べる） */
+  const ofHtml=of=>esc(of).replace(/^#(\d+)(?:-(\d+))?/,(m,a,b)=>'<a class="rf" data-ref="'+a+(b?'-'+b:'')+'" title="このコメントへ行く（一覧の ← で戻る）">'+m+'</a>');
+  function renderList(){const box=$('#list-items'),st=box.scrollTop;
+    if(!C.length){box.innerHTML='<p class="empty">まだコメントがありません。「コメント」ボタン（C キー）でコメントモードにして、本文の文を選んでください。段落の右の「＋」で段落全体にも付けられます。</p>';return}
+    /* 「未読の答え」の印は、ひと続きの頭に1つ（追加のコメントには付けない）。「未回答」は、答えのないコメントごと */
+    const NW={};C.forEach(c=>{NW[c.id]=newOf(c)});
+    /* 回答中＝AI が拾ったコメント。AI がライブに付いていて（LIVE.attend）、ほかに書きかけの答えがないときは、届いたばかりのコメントも回答中と出す
+       （拾うまでの間や、前の答えを仕上げている間に届いたコメントに、印が出ないことがあった） */
+    const WK0=k=>LIVE.on&&LIVE.working.has(k);
+    const PICK=LIVE.on&&C.some(c=>(!ansOf(c)&&WK0('#'+c.n))||(c.replies||[]).some(r=>!ansOfR(c,r)&&WK0('#'+c.n+'-'+r.n)));
+    const WK=k=>WK0(k)||(LIVE.on&&LIVE.attend&&!PICK);
+    /* AI がいま別のコメントに答えている（回答中のものが1つでもある）あいだに届いたコメントは、「未回答」ではなく「順番待ち」と出す */
+    const BUSY=PICK;
+    const tags=(nw,a,was,k)=>(nw?'<span class="tag new">未読の答え</span>':was?'<span class="tag new seen" title="読んだ答え（このページを開いているあいだは、印を残す）">未読の答え</span>':'')+(!a?(WK(k)?'<span class="tag work" title="AI がこのコメントを読んで、答えを書いています">回答中</span>':BUSY?'<span class="tag wait" title="届いています。AI は、いま別のコメントに答えています">順番待ち</span>':'<span class="tag todo">未回答</span>'):'');
+    const LOAD=(a,k)=>!a&&WK(k)?'<div class="ansload" role="status"><span class="sp"></span>AI が答えを書いています<div class="sk"></div><div class="sk"></div><div class="sk"></div></div>':'';
+    /* 答えが付いたコメントは、直す・消すを出さない（質問の文があとから変わると、答えと合わなくなる）。続きは「＋ コメントを足す」で書く */
+    const ACT=(e,d)=>'<div class="act"><button class="btn" data-a="'+e+'" type="button">直す</button><button class="btn del" data-a="'+d+'" type="button">消す</button></div>';
+    const L=shown(),fnote=filt==='all'?'':'<p class="fnote">絞り込み中：'+fdef()[1]+'（'+L.length+' / '+C.length+' 件）<button class="btn" data-a="clearf" type="button">解除</button></p>'
+      +(L.length?'':'<p class="empty">この絞り込みに当てはまるコメントは、いまはありません。</p>');
+    box.innerHTML=fnote+L.map(c=>'<div class="it'+(c.id===selId?' sel':'')+'" data-id="'+c.id+'"><div class="w">#'+c.n+'　'+esc(where(c))+(c.lost?'（場所が見つかりません）':'')+tags(NW[c.id],ansOf(c),WASNEW.has(c.id),'#'+c.n)+'</div>'
+      +(c.kind==='text'?'<div class="q">'+esc(c.quote)+'</div>':'')+(c.kind==='region'&&c.rect?'<div class="rgn" data-rgn="'+c.id+'" title="選んだ図の範囲"></div>':'')+'<div class="c">'+esc(c.comment)+'</div>'
+      +(ansOf(c)?'':ACT('edit','del'))+LOAD(ansOf(c),'#'+c.n)
+      +(ansOf(c)?ansBox(c.id,ansOf(c),NW[c.id]):'')
+      +(c.replies||[]).map(r=>'<div class="rp" data-rid="'+r.id+'"><div class="w">#'+c.n+'-'+r.n+'　追加のコメント'+(r.of?'（'+ofHtml(r.of)+'の一部へ）':'')+tags(false,ansOfR(c,r),false,'#'+c.n+'-'+r.n)+'</div>'
+        +(r.quote?'<div class="q">'+esc(r.quote)+'</div>':'')+(r.rect&&(r.snap||FIGS[r.fig])?'<div class="rgn" data-rrgn="'+c.id+'|'+r.id+'" title="選んだ図の範囲"></div>':'')+'<div class="c">'+esc(r.comment)+'</div>'
+        +(ansOfR(c,r)?'':ACT('redit','rdel'))+LOAD(ansOfR(c,r),'#'+c.n+'-'+r.n)
+        +(ansOfR(c,r)?ansBox(r.id,ansOfR(c,r),NW[c.id]):'')+'</div>').join('')
+      +'<div class="more"><button class="btn" data-a="reply" type="button" title="このコメントや答えに、追加で質問・コメントする">＋ コメントを足す</button></div>'
+      +'</div>').join('')
+      +'<p class="note">'+(LIVE.on?'ライブ中：コメントは作業フォルダに自動で保存され、AI の答えは、このページにそのまま出ます（「書き出し」は押さなくてよい）。'
+        :'コメントはこのブラウザに自動で保存されます。書き終えたら上の「書き出し」を押して、AI に「コメントの回答を再開して」と伝えてください。')+'</p>';
+    mountJs(box);
+    /* 図の範囲へのコメントには、選んだ範囲の切り抜きを小さく見せる（図を、範囲がちょうど枠に収まる大きさと位置に置く） */
+    box.querySelectorAll('.rgn').forEach(d=>{const c=C.find(x=>x.id===d.dataset.rgn),f=c&&document.getElementById(c.block),im=f&&f.querySelector('img');if(!im)return;
+      const [x,y,w,h]=c.rect,W=+im.getAttribute('width')||im.naturalWidth||1,H=+im.getAttribute('height')||im.naturalHeight||1;
+      d.style.aspectRatio=(w*W)+' / '+(h*H);d.style.setProperty('--ar',((w*W)/(h*H)).toFixed(4));const t=new Image();t.alt='';t.draggable=false;t.src=im.currentSrc||im.src;
+      t.style.width=(100/w)+'%';t.style.left=(-x/w*100)+'%';t.style.top=(-y/h*100)+'%';d.appendChild(t)});
+    /* 答えの図の範囲への追加のコメント：切り抜きを小さく見せ、もとの答えの図の上に枠を置く */
+    box.querySelectorAll('.rgn[data-rrgn]').forEach(d=>{const k=d.dataset.rrgn.split('|'),c=C.find(x=>x.id===k[0]),r=c&&(c.replies||[]).find(x=>x.id===k[1]);if(!r||!r.rect||!(r.snap||FIGS[r.fig]))return;
+      const [x,y,w,h]=r.rect,wh=r.snapwh||FIGWH[r.fig]||[1,1];d.style.aspectRatio=(w*wh[0])+' / '+(h*wh[1]);d.style.setProperty('--ar',((w*wh[0])/(h*wh[1])).toFixed(4));const t=new Image();t.alt='';t.draggable=false;t.src=r.snap||FIGS[r.fig];
+      t.style.width=(100/w)+'%';t.style.left=(-x/w*100)+'%';t.style.top=(-y/h*100)+'%';d.appendChild(t)});
+    C.forEach(c=>(c.replies||[]).forEach(r=>{if(!r.rect||!r.akey)return;const bx=[...box.querySelectorAll('.ansbox')].find(b=>b.dataset.ak===r.akey),l=bx&&bx.querySelector('.cm-layer');if(!l)return;
+      const d=document.createElement('div');d.className='cm-rect';d.dataset.id=c.id;d.dataset.rid=r.id;d.dataset.n=c.n+'-'+r.n;d.title='#'+c.n+'-'+r.n+' '+r.comment;putRect(d,r.rect);l.appendChild(d)}));
+    box.scrollTop=st}
+  /* 一覧の中でコメントを直す：その項目の文を入力欄に替える（一覧は作り直さないので、位置が動かない） */
+  function endEdit(it){it.classList.remove('ed');const b=it.querySelector('.edbox');if(b)b.remove();it.querySelectorAll('.editing').forEach(x=>x.classList.remove('editing'))}
+  /* 入力欄を開く。kind：main＝もとのコメントを直す、redit＝追加のコメントを直す、reply＝追加のコメントを新しく書く。
+     target は直す文の要素（入力欄に替える）。reply のときは、項目の最後に入力欄を足す */
+  function openBox(it,kind,target,val,rid){endEdit(it);it.classList.add('ed');const d=document.createElement('div');d.className='edbox';d.dataset.k=kind;d.dataset.orig=val;if(rid)d.dataset.rid=rid;
+    d.innerHTML='<textarea placeholder="'+(kind==='reply'?'このコメント・答えへの追加の質問やコメント':'疑問点・コメント')+'（Ctrl+Enter で保存）"></textarea><div class="btns"><button class="btn pri" data-a="save" type="button">保存</button><button class="btn" data-a="cancel" type="button">やめる</button></div>';
+    if(target){target.classList.add('editing');target.after(d)}else it.querySelector(':scope > .more').before(d);
+    const t=d.querySelector('textarea');t.value=val;t.focus()}
+  function saveBox(it,c){const bx=it.querySelector('.edbox');if(!bx)return;const t=bx.querySelector('textarea').value.trim(),k=bx.dataset.k,rid=bx.dataset.rid,now=new Date().toISOString();
+    if(k==='reply'){endEdit(it);if(!t)return;c.replies=c.replies||[];const nid=uid();c.replies.push({id:nid,n:c.replies.reduce((m,r)=>Math.max(m,r.n||0),0)+1,comment:t,created:now});save();render();select(c.id,false,selId===c.id?selR:null);flashRp(nid);return}
+    const el=bx.previousElementSibling;endEdit(it);if(!t)return;
+    if(k==='redit'){const r=(c.replies||[]).find(x=>x.id===rid);if(!r||t===r.comment||ansOfR(c,r))return;r.comment=t;r.updated=now;save();el.textContent=t;return}
+    if(t===c.comment||ansOf(c))return;c.comment=t;c.updated=now;save();el.textContent=t;renderCtoc();paintSel();
+    $$('mark.cm').forEach(m=>{if(m.dataset.id===c.id)m.title='#'+c.n+' '+t});$$('.chip').forEach(p=>{if(p.dataset.id===c.id)p.title=t})}
+  $('#list-items').addEventListener('keydown',e=>{const it=e.target.closest&&e.target.closest('.it.ed');if(!it||e.target.tagName!=='TEXTAREA')return;
+    if(e.key==='Escape'){e.stopPropagation();endEdit(it)}
+    else if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();const c=C.find(c=>c.id===it.dataset.id);if(c)saveBox(it,c)}});
+  $('#list-items').addEventListener('click',e=>{if(e.target.closest('img.ansfig, canvas.ansfig, .jsctl'))return;
+    if(e.target.closest('[data-a="clearf"]')){setFilt('all');return}
+    /* コメントモードで一覧の文を選んだ直後のクリックは、選ぶ操作の続きなので、本文へは飛ばない */
+    const sl=getSelection();if(cmOn&&sl&&!sl.isCollapsed&&!e.target.closest('[data-a]'))return;
+    const it=e.target.closest('.it');if(!it)return;const c=C.find(c=>c.id===it.dataset.id);if(!c)return;
+    const act=e.target.closest('[data-a]');
+    if(act){const a=act.dataset.a,rp=act.closest('.rp'),r=rp&&(c.replies||[]).find(x=>x.id===rp.dataset.rid);
+      if(a==='atog'){const b=act.closest('.ansbox'),want=b.classList.contains('shut');   /* 答えを開く・たたむ。本文へは飛ばない */
+        if(selId!==c.id||selR!==(r?r.id:null))select(c.id,false,r?r.id:null);else seenNow(c);setAns(b,want)}
+      else if(a==='edit'){if(!ansOf(c))openBox(it,'main',it.querySelector(':scope > .c'),c.comment)}
+      else if(a==='redit'&&r){if(!ansOfR(c,r))openBox(it,'redit',rp.querySelector('.c'),r.comment,r.id)}
+      else if(a==='reply'){select(c.id,false,selId===c.id?selR:null);openBox(it,'reply',null,'')}
+      else if(a==='save')saveBox(it,c);
+      else if(a==='cancel')endEdit(it);
+      else if(a==='del'&&!ansOf(c)&&confirm('このコメント（#'+c.n+'）を'+((c.replies||[]).length?'、追加のコメントごと':'')+'消しますか？')){C=C.filter(x=>x.id!==c.id);save();render()}
+      else if(a==='rdel'&&r&&!ansOfR(c,r)&&confirm('この追加のコメント（#'+c.n+'-'+r.n+'）を消しますか？')){c.replies=c.replies.filter(x=>x.id!==r.id);save();render()}
+      return}
+    if(e.target.closest('.edbox'))return;
+    /* 追加のコメントの中を押したら、その追加のコメントだけを選ぶ */
+    const rpc=e.target.closest('.rp');select(c.id,false,rpc?rpc.dataset.rid:null);jump(c)});
+  $('#cm-open').onclick=()=>setList(!listOpen());$('#list-close').onclick=()=>setList(false);
+  /* 一覧の幅と文字の大きさ。ブラウザが覚える（論文ごとではなく、同じ場所に置いた HTML で共通） */
+  {const LWK='paper:listw',LSK='paper:listfs';
+   const setLW=w=>{if(w)root.style.setProperty('--listw',w+'px');else root.style.removeProperty('--listw')};
+   const curLW=()=>parseInt(root.style.getPropertyValue('--listw'))||0;
+   const clampW=w=>Math.round(Math.max(300,Math.min(w,1100,innerWidth>860?innerWidth-side.offsetWidth-360:innerWidth)));
+   const w0=+mem.get(LWK,0);if(w0)setLW(clampW(w0));
+   addEventListener('resize',()=>{const w=curLW();if(w)setLW(clampW(w))});
+   const FS=[.9,1,1.15,1.3,1.45,1.6,1.8];let fsI=FS.indexOf(+mem.get(LSK,1));if(fsI<0)fsI=1;
+   const dn=$('#list-fs-dn'),up=$('#list-fs-up');
+   const setFS=i=>{fsI=Math.max(0,Math.min(FS.length-1,i));root.style.setProperty('--ls',FS[fsI]);mem.set(LSK,FS[fsI]);dn.disabled=fsI===0;up.disabled=fsI===FS.length-1};
+   setFS(fsI);dn.onclick=()=>setFS(fsI-1);up.onclick=()=>setFS(fsI+1);
+   const g=$('#list-grip');let drag=false;
+   g.addEventListener('pointerdown',e=>{drag=true;try{g.setPointerCapture(e.pointerId)}catch(_){}document.body.classList.add('list-drag');e.preventDefault()});
+   g.addEventListener('pointermove',e=>{if(drag)setLW(clampW(innerWidth>860?e.clientX-side.offsetWidth:innerWidth-e.clientX))});
+   const end=()=>{if(!drag)return;drag=false;document.body.classList.remove('list-drag');mem.set(LWK,curLW()||'')};
+   g.addEventListener('pointerup',end);g.addEventListener('pointercancel',end);
+   g.addEventListener('dblclick',()=>{setLW(0);mem.set(LWK,'')})}
+  /* 答えを全部たたむ・全部開く（未読の答えも）。一覧の位置は、いちばん上に見えているコメントに合わせ直す。
+     「全部開く」では、未読の印は外さない（まとめて開いただけで、まだ読んでいないので） */
+  function foldAll(shut){const box=$('#list-items'),top=box.getBoundingClientRect().top,first=[...box.querySelectorAll('.it')].find(it=>it.getBoundingClientRect().bottom>top+12);   /* +12：上に 8px だけ残っている前のコメントは数えない */
+    $$('#list-items .ansbox').forEach(b=>{const k=b.dataset.ak;b.classList.toggle('shut',shut);b.querySelector('.ah').setAttribute('aria-expanded',String(!shut));
+      if(shut)SHUTA.add(k);else{OPENA.add(k);SHUTA.delete(k)}});
+    if(shut){OPENA.clear();KEEPA.clear()}saveOpenA();if(first)box.scrollTop=Math.max(0,first.offsetTop-box.offsetTop-8);syncCtoc()}
+  $('#cm-fold').onclick=()=>foldAll(true);$('#cm-unfold').onclick=()=>foldAll(false);
+  /* コメントの目次（左の欄）は、一覧の送りに付いて動く：一覧のいちばん上に見えているコメントが、目次でも上に来る。
+     コメント1件を送るあいだに、目次は1行ぶん進む（とびとびにしない）。目次の上にマウスがあるあいだ（自分で目次を送っている・目次を押した）は動かさない */
+  function syncCtoc(){const ct=$('#ctoc');if(ct.classList.contains('off')||ct.matches(':hover'))return;
+    const box=$('#list-items'),top=box.getBoundingClientRect().top+4,its=[...box.querySelectorAll('.it')],i=its.findIndex(it=>it.getBoundingClientRect().bottom>top);if(i<0)return;
+    const ent=it=>it&&ct.querySelector('a.c[data-id="'+it.dataset.id+'"]'),a=ent(its[i]);if(!a)return;
+    /* 節の見出しがすぐ上にあるコメントは、見出しごと見せる */
+    const pos=x=>{const p=x.previousElementSibling;return (p&&p.classList.contains('g')?p:x).offsetTop-ct.offsetTop};
+    const r=its[i].getBoundingClientRect(),f=Math.min(1,Math.max(0,(top-r.top)/Math.max(1,r.height))),nx=ent(its[i+1]),y0=pos(a),y1=nx?pos(nx):y0+a.offsetHeight;
+    ct.scrollTop=Math.max(0,y0+(y1-y0)*f-6)}
+  $('#list-items').addEventListener('scroll',syncCtoc,{passive:true});
+  function exportData(){return{format:'paper-comments',version:1,doc:DOC.id,title:DOC.title,exported:new Date().toISOString(),
+    comments:[...C].sort(byPos).map(({lost,...c})=>{const b=document.getElementById(c.block);return Object.assign({},c,{page:b&&b.dataset.page?+b.dataset.page:null})})}}
+  function asText(){const d=exportData();let s='# コメント：'+d.title+'（'+d.comments.length+'件）\n';
+    const P=v=>Math.round(v*100)+'%';
+    d.comments.forEach(c=>{s+='- #'+c.n+' ['+c.block+'・'+where(c)+(c.kind==='region'&&c.rect?'（左'+P(c.rect[0])+'・上'+P(c.rect[1])+'・幅'+P(c.rect[2])+'・高さ'+P(c.rect[3])+'）':'')+']'
+        +(c.kind==='text'?'「'+c.quote+'」':'')+'\n  → '+c.comment.replace(/\n/g,'\n    ')+'\n';
+      /* コメントへのコメントは、もとのコメントの下に「↳ #3-1」で並べる（答え済みかどうか、どの文を選んだかも添える） */
+      (c.replies||[]).forEach(r=>{s+='  ↳ #'+c.n+'-'+r.n+'（'+(r.of?r.of+'の「'+r.quote+'」について':'#'+c.n+' への追加')+(ansOfR(c,r)?'・答え済み':'')+'）→ '+r.comment.replace(/\n/g,'\n    ')+'\n'})});return s}
+  $('#cm-export').onclick=()=>{if(!C.length){toast('コメントがありません');return}
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(exportData(),null,1)],{type:'application/json'}));
+    a.download=DOC.id+'_コメント.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+    toast('書き出しました（'+C.length+'件、ダウンロードフォルダ）。AI に「コメントの回答を再開して」と伝えてください。')};
+  $('#cm-copy').onclick=async()=>{if(!C.length){toast('コメントがありません');return}
+    try{await navigator.clipboard.writeText(asText());toast('コメントを文章でコピーしました（チャットに貼り付けられます）。')}catch(e){toast('コピーできませんでした。「書き出し」を使ってください。')}};
+  $('#cm-import').onclick=()=>$('#cm-file').click();
+  $('#cm-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+    try{const d=JSON.parse(await f.text());let k=0;(d.comments||[]).forEach(c=>{if(!c||!c.id)return;const old=C.find(x=>x.id===c.id);
+        /* すでにあるコメントは、まだ持っていない「追加のコメント」だけ足す */
+        if(old){(c.replies||[]).forEach(r=>{if(!r||!r.id)return;old.replies=old.replies||[];if(!old.replies.some(x=>x.id===r.id)){old.replies.push(r);k++}});return}
+        const{page,...r}=c;C.push(r);k++});
+      save();render();toast(k+' 件を読み込みました。')}catch(err){toast('読み込めませんでした（書き出した JSON を選んでください）。')}e.target.value=''};
+  /* 「全部消す」のボタンは置かない（押しまちがえると、コメントが全部なくなる）。消すのは1件ずつ、答えの付く前のコメントだけ */
+
+  /* ---- 図を大きく見る・本文の「図N」から図を開く ---- */
+  const lb=$('#lb');
+  function openFig(fig){const f=document.querySelector('figure[data-fig="'+fig+'"]');if(!f)return;const im=f.querySelector('img');
+    const cap=f.querySelector('.t[data-l="'+root.dataset.lang+'"]')||f.querySelector('.t');
+    jsbig.innerHTML='';jsbig.style.display='none';lb.querySelector('img').classList.remove('fit');lb.querySelector('img').src=im?im.src:'';lb.querySelector('img').style.display=im?'block':'none';
+    lb.querySelector('.cap').innerHTML=(cap?cap.innerHTML:'')+' <a href="#'+f.id+'">本文の図へ</a>';lb.style.display='block';lb.scrollTop=0}
+  const jsbig=lb.querySelector('.jsbig');
+  function closeLb(){hide(lb);jsbig.innerHTML='';jsbig.style.display='none'}
+  lb.addEventListener('click',e=>{if(e.target.closest('.jsbig'))return;closeLb()});
+  document.addEventListener('click',e=>{
+    const af=e.target.closest('img.ansfig, canvas.ansfig');      /* 答えの図を大きく見る */
+    if(af&&cmOn&&af.closest('#list-items'))return;      /* コメントモードでは、答えの図を押す・ドラッグするは範囲を選ぶ操作 */
+    if(af&&af.tagName==='CANVAS'){      /* 動かせる図：大きい図を作り直す（つまみの位置は、もとの図と共有） */
+      const bx=af.closest('.ansbox'),pp=af.closest('#pop'),key=((bx&&bx.dataset.ak)||(pp&&cur&&cur.id)||'x')+'|'+af.dataset.js,big=window.PF&&PF.build(af.dataset.js,key,af.getAttribute('aria-label')||'','jsfig');if(!big)return;
+      jsbig.innerHTML='';jsbig.appendChild(big.cv);jsbig.appendChild(big.ctl);jsbig.style.display='block';
+      {const ar=(big.cv.style.aspectRatio||'').split('/').map(Number);jsbig.style.setProperty('--ar',ar.length===2&&ar[0]>0&&ar[1]>0?ar[0]/ar[1]:1.5)}lb.querySelector('img').style.display='none';
+      lb.querySelector('.cap').textContent=af.getAttribute('aria-label')||'';lb.style.display='block';lb.scrollTop=0;return}
+    if(af){jsbig.innerHTML='';jsbig.style.display='none';lb.querySelector('img').classList.add('fit');lb.querySelector('img').src=af.src;lb.querySelector('img').style.display='block';lb.querySelector('.cap').textContent=af.alt;lb.style.display='block';lb.scrollTop=0;return}
+    const a=e.target.closest('a.figref');if(a){e.preventDefault();openFig(a.dataset.fig);return}
+    /* コメントモードのあいだは、図を押しても拡大しない（押す・ドラッグするは、範囲を選ぶ操作） */
+    const im=e.target.closest('figure.blk img');if(im&&!cmOn){openFig(im.closest('figure').dataset.fig)}});
+
+  /* ---- 引用番号を押すと、参考文献を小窓で見る ---- */
+  const tip=$('#tip');
+  function nums(s){const out=[];s.split(',').forEach(p=>{const m=p.trim().match(/^(\d+)\s*[–-]\s*(\d+)$/);if(m){for(let i=+m[1];i<=+m[2]&&out.length<40;i++)out.push(i)}else if(/^\d+$/.test(p.trim()))out.push(+p.trim())});return out}
+  /* 角かっこの引用（[41]）は a.cite：文献の段落へのリンクだが、押すと同じ小窓を出す（ページは動かさない） */
+  document.addEventListener('click',e=>{const s=e.target.closest('sup.cite,a.cite');
+    if(!s){if(!e.target.closest('#tip'))hide(tip);return}
+    if(s.tagName==='A')e.preventDefault();
+    const h=nums(s.textContent).filter(n=>REFS[n]).map(n=>'<p>'+REFS[n]+'</p>').join('');if(!h){hide(tip);return}
+    tip.innerHTML=h;const r=s.getBoundingClientRect();place(tip,r.left-20,r.bottom+8)});
+
+  /* ---- キー ---- */
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){if(lb.style.display==='block')closeLb();else if(pop.style.display==='block')closePop();else if(cmOn)setMode(false);else if(selId)select(null,false);else{if(listOpen()&&innerWidth<=860)setList(false);hide(tip)}return}   /* 一覧は、上に重なるスマホ幅のときだけ Esc で閉じる */
+    if((e.target.closest&&e.target.closest('textarea,input'))||e.ctrlKey||e.metaKey||e.altKey)return;
+    if(e.key==='t'||e.key==='T')flip();
+    else if(e.key==='c'||e.key==='C')setMode(!cmOn);
+    else if(e.key==='l'||e.key==='L')setList(!listOpen());
+    else if(e.key==='[')goHist(-1);
+    else if(e.key===']')goHist(1)});
+
+  /* ---- ライブ：開いたまま、コメントを作業フォルダに保存し、答えと図を読みこんで出す ----
+     live_server.py が出しているページ（http://localhost:ポート/）のときだけ動く。
+     ・コメント：save() のたびに、いまの全部（「書き出し」と同じ形）を POST /live/comments へ送る → 作業フォルダ/comments/live.json
+     ・答え：GET /live/state をくり返し呼ぶ（変わるまでサーバーが最大 20 秒待って返す）。answers.json が変わったら ANS に入れて、一覧を描き直す
+     ・図：ans/名前.png は番地（/live/ans/…）で、ans/名前.js は <script> で読みこむ。文が先に出て、図はあとから同じ答えに付く
+     描き直しは、書きかけ（小窓・一覧の入力欄・図を囲んでいる途中）のあいだは待つ。一覧の位置は、いちばん上に見えているコメントで合わせ直す */
+  const LIVE_OK=/^https?:$/.test(location.protocol)&&/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  const BUILT=(DOC.built||0)*1000,ANST0=Object.assign({},ANST),DQ='doc='+encodeURIComponent(DOC.id);
+  const FIRST_SEEN=(()=>{try{return localStorage.getItem(SKEY)===null}catch(e){return false}})();
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  const liveUrl=(p,t)=>'/live/'+p.split('/').map(encodeURIComponent).join('/')+'?v='+t;
+  /* ふだんは、件数の横の「● ライブ」だけ（高さを取らない）。下の行は、止まった・保存できない・読めないファイルがある・新しい版があるときだけ出す。
+     ライブ中は「書き出し」を押さなくてよいので、「⋯」の中へ移す */
+  function liveNote(){const el=$('#live-st'),dot=$('#live-dot');dot.hidden=!LIVE.on;if(!LIVE.on){el.hidden=true;return}
+    const ex=$('#cm-export'),xt=$('#cm-extra');if(ex.parentNode!==xt){ex.classList.remove('pri');xt.prepend(ex);$('#cm-more').title='そのほか（書き出し・コピー・読み込み）'}
+    const bad=LIVE.down||LIVE.saved===false||!!LIVE.unread;el.className=bad?'bad':'';dot.className=bad?'bad':'';
+    dot.textContent=bad?'⚠ ライブ':'● ライブ';dot.title=bad?'':'ライブ中：コメントは自動で保存され、答えはこのまま出ます';
+    el.hidden=!(bad||LIVE.newer);
+    el.innerHTML=LIVE.down?'⚠ ライブが止まっています。コメントはこのブラウザに残ります。チャットに「コメントの回答を再開して」と送ってください。'
+      :LIVE.saved===false?'⚠ コメントをまだ保存できていません。もう一度試しています。'
+      :LIVE.unread?'⚠ 作業フォルダの '+esc(LIVE.unread)+' が読めません（壊れた・同期の途中）。前に読めた答えを出しています。チャットで AI に伝えてください。'
+      :LIVE.newer?'<button class="btn" id="live-reload" type="button" title="作り直した HTML に替える（コメントはそのまま残る）">新しい版を読みこむ</button>':''}
+  $('#live-st').addEventListener('click',e=>{if(e.target.closest('#live-reload'))location.reload()});
+  $('#cm-more').onclick=()=>{const x=$('#cm-extra');x.hidden=!x.hidden;$('#cm-more').setAttribute('aria-expanded',String(!x.hidden))};
+  function livePush(){if(!LIVE.on)return;LIVE.dirty=true;clearTimeout(LIVE.pushT);LIVE.pushT=setTimeout(liveSend,250)}
+  async function liveSend(){if(!LIVE.on||LIVE.pushing||!LIVE.dirty)return;LIVE.pushing=true;LIVE.dirty=false;let ok=false;
+    try{const r=await fetch('/live/comments',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(exportData())});
+      if(r.ok){LIVE.cv=(await r.json()).cv;ok=true}}catch(e){}
+    LIVE.pushing=false;
+    if(ok){const was=LIVE.saved;LIVE.saved=true;if(was===false)liveNote();if(LIVE.dirty)liveSend();return}
+    LIVE.dirty=true;if(LIVE.saved!==false){LIVE.saved=false;liveNote()}clearTimeout(LIVE.pushT);LIVE.pushT=setTimeout(liveSend,2000)}
+  /* 作業フォルダのコメントを読みこむ（ライブでは、こちらが元。別のタブで書いた分もここから入る）。
+     このブラウザにだけあるコメントは、作業フォルダの保存より新しいものだけ残して、送り直す（サーバーが止まっていたあいだに書いた分） */
+  async function liveComments(){let d;try{const r=await fetch('/live/comments?'+DQ);if(!r.ok)return;d=await r.json()}catch(e){return}
+    LIVE.cv=d.cv;const sv=d.data;
+    if(!sv||!Array.isArray(sv.comments)){if(C.length)livePush();return}
+    const ex=sv.exported||'',next=sv.comments.map(({page,...c})=>c);let extra=0;
+    C.forEach(c=>{const o=next.find(x=>x.id===c.id);
+      if(!o){if((c.created||'')>ex){const{lost,...k}=c;next.push(k);extra++}return}
+      (c.replies||[]).forEach(r=>{if((r.created||'')>ex&&!(o.replies||[]).some(x=>x.id===r.id)){(o.replies=o.replies||[]).push(r);extra++}})});
+    C=next;saveLocal();if(extra)livePush()}
+  function liveLib(){return LIVE.lib||(LIVE.lib=window.PF?Promise.resolve():new Promise(ok=>{const sc=document.createElement('script');sc.src='/live/jsfig.js';sc.onload=sc.onerror=ok;document.head.appendChild(sc)}))}
+  function liveJs(p,t){liveLib().then(()=>{const sc=document.createElement('script');sc.src=liveUrl(p,t);sc.onload=()=>liveRender();document.head.appendChild(sc)})}
+  /* サーバーの状態を、ページのデータ（ANS・FIGS・FIGWH・ANST）に入れる。図は、この HTML を作ったあとに書かれたものだけを読みに行く */
+  function liveApply(s){LIVE.v=s.v;
+    if(!s.same){const u=(s.unreadable||[]).join('・');if(u!==(LIVE.unread||'')){LIVE.unread=u;liveNote()}}   /* 作業フォルダの読めないファイル（answers.json など）。前に読めた答えを出したまま、そう出す */
+    if(s.same||!s.answers)return;const A=s.answers,got=[];let ch=false;
+    Object.keys(ANS).forEach(k=>{if(!(k in A)){delete ANS[k];ch=true}});
+    Object.keys(A).forEach(k=>{if(JSON.stringify(ANS[k])!==JSON.stringify(A[k])){ANS[k]=A[k];got.push(k);ch=true}});
+    const F=s.files||{};
+    Object.keys(F).forEach(p=>{const f=F[p],old=LIVE.files[p],nw=old?old.t!==f.t:f.t>BUILT;LIVE.files[p]=f;
+      if(/\.js$/.test(p)){const nm=p.replace(/^.*\//,'').replace(/\.js$/,'');if(LIVE.jsT[p]!==f.t&&(nw||!(window.PF&&PF.has(nm)))){LIVE.jsT[p]=f.t;liveJs(p,f.t)}}
+      else if(nw||!FIGS[p]){FIGS[p]=liveUrl(p,f.t);if(f.w)FIGWH[p]=[f.w,f.h];ch=true}});
+    const fr=(s.fresh||[]).slice().sort().join('\n');
+    if(fr!==LIVE.fresh){LIVE.fresh=fr;Object.keys(ANST).forEach(k=>{delete ANST[k]});Object.assign(ANST,ANST0);(s.fresh||[]).forEach(k=>{ANST[k]='9999-live'});
+      ANST_MAX=Object.values(ANST).reduce((m,t)=>t>m?t:m,'');ch=true}
+    const wk=(s.working||[]).slice().sort().join('\n');
+    if(wk!==LIVE.wk){LIVE.wk=wk;LIVE.working=new Set(s.working||[]);ch=true}
+    if(!!s.attend!==LIVE.attend){LIVE.attend=!!s.attend;ch=true}
+    if(LIVE.html0==null)LIVE.html0=s.html;else if(s.html!==LIVE.html0&&!LIVE.newer){LIVE.newer=true;liveNote()}
+    if(ch)liveRender(got)}
+  const keyLabel=k=>{if(/^#\d/.test(k))return k;for(const c of C){if(c.id===k)return '#'+c.n;const r=(c.replies||[]).find(x=>x.id===k);if(r)return '#'+c.n+'-'+r.n}return ''};
+  /* 書きかけのあいだは描き直さない（一覧の入力欄は、描き直すと消える）。文を選んでいるだけなら、8 秒まで待つ */
+  function liveBusy(){if(drag||pop.style.display==='block'||document.querySelector('#list-items .edbox'))return 2;const sl=getSelection();return sl&&!sl.isCollapsed?1:0}
+  function liveRender(got){if(!LIVE.pend)LIVE.pendAt=performance.now();LIVE.pend=true;(got||[]).forEach(k=>LIVE.got.add(k));clearTimeout(LIVE.rT);LIVE.rT=setTimeout(liveFlush,80)}
+  function liveFlush(){if(!LIVE.pend)return;const busy=liveBusy();
+    if(busy===2||(busy===1&&performance.now()-LIVE.pendAt<8000)){
+      if(busy===2&&LIVE.got.size&&!LIVE.told){LIVE.told=true;toast('AI の答えが届いています。入力を終えると出ます。')}
+      clearTimeout(LIVE.rT);LIVE.rT=setTimeout(liveFlush,600);return}
+    LIVE.pend=false;LIVE.told=false;const box=$('#list-items'),top=box.getBoundingClientRect().top;let an=null;
+    for(const it of box.querySelectorAll('.it')){const r=it.getBoundingClientRect();if(r.bottom>top+4){an={id:it.dataset.id,off:r.top-top};break}}
+    render();
+    if(an){const it=[...box.querySelectorAll('.it')].find(x=>x.dataset.id===an.id);if(it)box.scrollTop+=it.getBoundingClientRect().top-top-an.off}
+    const ls=LIVE.ready?[...LIVE.got].map(keyLabel).filter(Boolean):[];LIVE.got.clear();
+    if(ls.length)toast('AI の答えが届きました：'+ls.slice(0,4).join('・')+(ls.length>4?' ほか':''))}
+  async function liveStart(){if(!LIVE_OK)return;let s=null;
+    try{const r=await fetch('/live/state?'+DQ);if(r.ok)s=await r.json()}catch(e){}
+    if(!s||!s.live||s.doc!==DOC.id)return;
+    LIVE.on=true;document.body.classList.add('live');await liveComments();liveApply(s);
+    /* この番地ではじめて開いたときは、いまある答えを全部「見た」として始める */
+    if(FIRST_SEEN){C.forEach(markSeen);saveSeen()}
+    clearTimeout(LIVE.rT);LIVE.pend=true;LIVE.pendAt=0;liveFlush();LIVE.ready=true;liveNote();
+    for(;;){s=null;const t0=performance.now();
+      try{const r=await fetch('/live/state?'+DQ+'&v='+encodeURIComponent(LIVE.v)+'&wait=20');if(r.ok)s=await r.json()}catch(e){}
+      if(!s||!s.live||s.doc!==DOC.id){if(!LIVE.down){LIVE.down=true;liveNote();toast('ライブが止まりました。コメントはこのブラウザに残ります。')}await sleep(2500);continue}
+      if(LIVE.down){LIVE.down=false;liveNote();toast('ライブにつながりました。');if(LIVE.dirty)liveSend()}
+      if(s.same){if(performance.now()-t0<300)await sleep(1000);continue}
+      /* 別のタブで書かれたコメントを読みこむ（こちらに送っていない分があるときは、送るのを先に） */
+      if(s.cv!==LIVE.cv&&!LIVE.dirty&&!LIVE.pushing){await liveComments();liveRender()}
+      liveApply(s)}}
+
+  load();loadSeen();render();liveStart();
+  /* 読み込み直したとき、前に開いていたコメントをまた開く。一覧はその項目へ送る。本文は、ブラウザが元の位置に戻すのに任せ、
+     はじめから開いたとき（いちばん上にいるとき）だけ、そのコメントの段落へ行く */
+  /* 一覧の「見ていた位置」も覚える：いちばん上に見えているコメントの id と、そこからのずれ（px）。
+     選択を外していても、読み込み直したら同じコメントの所から始まる。答えが増えて長さが変わっても、コメントを目印にするのでずれない */
+  const lbox=$('#list-items');let lposT=0,lposReady=false,lTouched=false;
+  function saveListPos(){if(!lposReady)return;const top=lbox.getBoundingClientRect().top;
+    for(const it of lbox.querySelectorAll('.it')){const r=it.getBoundingClientRect();if(r.bottom>top+4){mem.set(K+'lpos',it.dataset.id+'|'+Math.round(top-r.top));return}}}
+  function restoreListPos(){const v=mem.get(K+'lpos','');if(!v)return false;const i=v.lastIndexOf('|'),id=v.slice(0,i),off=+v.slice(i+1)||0;
+    const it=[...lbox.querySelectorAll('.it')].find(x=>x.dataset.id===id);if(!it)return false;lbox.scrollTop=Math.max(0,it.offsetTop-lbox.offsetTop+off);return true}
+  lbox.addEventListener('scroll',()=>{clearTimeout(lposT);lposT=setTimeout(saveListPos,200)},{passive:true});
+  /* ページを離れる瞬間（読み込み直し・閉じる）にも保存する。スクロールの知らせだけに頼らない */
+  addEventListener('pagehide',saveListPos);addEventListener('beforeunload',saveListPos);
+  ['wheel','touchstart','mousedown','keydown'].forEach(t=>lbox.addEventListener(t,()=>{lTouched=true},{passive:true}));
+  (()=>{const s=mem.get(K+'sel',''),c=s&&C.find(x=>x.id===s);
+    if(c){restoring=true;try{select(c.id,false,mem.get(K+'selr','')||null)}finally{restoring=false}}
+    /* 一覧を、見ていた位置へ。位置の記録がなければ、選んでいたコメントの頭へ */
+    const place=()=>{if(restoreListPos()||!c||!listOpen())return;const it=[...lbox.querySelectorAll('.it')].find(x=>x.dataset.id===c.id);
+      if(it)lbox.scrollTop=Math.max(0,it.offsetTop-lbox.offsetTop-8)};
+    place();
+    /* 読みこみが終わって並びが落ち着いたら、もう一度合わせる（そのあいだに自分で動かしていたら、触らない） */
+    addEventListener('load',()=>{const again=()=>{if(!lTouched)place()};again();setTimeout(again,250);
+      setTimeout(()=>{lposReady=true;if(c&&scrollY<4&&selId===c.id)jump(c)},320)})})();
+})();
+</script>
+</body>
+</html>

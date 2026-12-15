@@ -1,0 +1,79 @@
+# -*- coding: utf-8 -*-
+"""どのエージェントでも使えるように：手順書に特定の道具の言葉が残っていないこと・Codex の決まり・配布の一式。"""
+import re
+import shutil
+import subprocess
+import sys
+import zipfile
+
+import pytest
+
+from conftest import ASSETS, ROOT, SCRIPTS
+
+# 特定の道具の言葉（references/agents.md の対応表にだけ書く）
+TOOL_WORDS = re.compile(r"\b(?:Read|Edit|Write|Bash|PowerShell)\s*(?:で|ツール|する)|サブエージェント|run_in_background"
+                        r"|Agent ツール|Claude|終わりの知らせが来るまで|\bview_image\b|apply_patch|spawn_agent")
+
+
+def docs():
+    return [ROOT / "SKILL.md"] + sorted(p for p in (ROOT / "references").glob("*.md") if p.name != "agents.md")
+
+
+@pytest.mark.parametrize("path", docs(), ids=lambda p: p.name)
+def test_docs_use_neutral_words(path):
+    hits = [(i + 1, line.strip()[:80]) for i, line in enumerate(path.read_text(encoding="utf-8").splitlines())
+            if TOOL_WORDS.search(line)]
+    assert not hits, "特定の道具の言葉は references/agents.md の対応表へ: %s" % hits
+
+
+def test_scripts_print_neutral_words():
+    for p in list(SCRIPTS.glob("*.py")) + [ASSETS / "ans_figs_start.py"]:
+        text = p.read_text(encoding="utf-8")
+        assert not re.search(r"\b(?:Read|Edit|Write)\s*で", text), p.name
+
+
+def test_agents_table():
+    text = (ROOT / "references" / "agents.md").read_text(encoding="utf-8")
+    for w in ("【画像を見る】", "【ファイルを書く】", "【ファイルを直す】", "【並行して頼む】", "【ブラウザで見る】", "【知らせを待つ】"):
+        assert w in text, w
+        assert w in (ROOT / "SKILL.md").read_text(encoding="utf-8"), w
+    for tool in ("Codex", "Claude Code", "Antigravity", "GitHub Copilot", "Gemini CLI"):
+        assert tool in text, tool
+    assert "guide.py live 始める" in text          # ライブの回し方の正本（live.md）を指す。写しは置かない
+
+
+def test_codex_rules():
+    p = ASSETS / "codex" / "paper-live-diagram.rules"
+    text = p.read_text(encoding="utf-8")
+    assert text.count("prefix_rule(") >= 3
+    for s in ("live_server.py", "live_wait.py", "jsfig_check.py", '"127.0.0.1"'):
+        assert s in text, s
+    assert text.count("(") == text.count(")") and text.count("[") == text.count("]")
+    # 「python」だけを許す決まりは書かない
+    assert not re.search(r"pattern\s*=\s*\[\s*PY\s*\]", text)
+
+
+def test_readme_lists_agents():
+    for name in ("README.md", "README.ja.md"):
+        text = (ROOT / name).read_text(encoding="utf-8")
+        for tool in ("Codex", "Claude Code", "Antigravity", "Copilot", "Gemini CLI", "paper-live-diagram.rules"):
+            assert tool in text, (name, tool)
+
+
+@pytest.mark.skipif(not shutil.which("git"), reason="git がない")
+def test_make_starter(tmp_path):
+    if subprocess.run(["git", "-C", str(ROOT), "rev-parse"], capture_output=True).returncode != 0:
+        pytest.skip("git のリポジトリではない")
+    r = subprocess.run([sys.executable, str(ROOT / "tools" / "make_starter.py"), "--out", str(tmp_path)],
+                       capture_output=True, timeout=120)
+    assert r.returncode == 0, r.stderr.decode("utf-8", "replace")
+    names = zipfile.ZipFile(tmp_path / "paper-live-diagram.zip").namelist()
+    for n in (".agents/skills/paper-live-diagram/SKILL.md", ".claude/skills/paper-live-diagram/SKILL.md",
+              ".agents/skills/paper-live-diagram/scripts/live_server.py",
+              ".codex/rules/paper-live-diagram.rules", "はじめに.md"):
+        assert n in names, n
+    assert not any("/tools/" in n or "/.github/" in n or "/examples/" in n or "/docs/" in n or "__pycache__" in n for n in names)
+    # 利用者に要らない物（テスト・変更の記録・引用の書き方・README）は入れない。LICENSE は入れる
+    for n in ("tests/conftest.py", "CHANGELOG.md", "CITATION.cff", "pytest.ini", "README.md"):
+        assert ".agents/skills/paper-live-diagram/" + n not in names, n
+    assert ".agents/skills/paper-live-diagram/LICENSE" in names

@@ -1,0 +1,521 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""ライブ用の小さなサーバー：HTML を開いたまま、コメントが作業フォルダに保存され、答えと図がページに出る。
+
+使い方:
+    python live_server.py 作業フォルダ                 止めるまで動き続ける（前景。バックグラウンドで走らせられる道具向け）
+    python live_server.py 作業フォルダ --detach        自分を切り離して起動し、番地を出してすぐ戻る（どの道具でも使える）
+    python live_server.py 作業フォルダ --stop          動いているライブを止める（--detach で始めたものも、前景のものも）
+    python live_server.py 作業フォルダ --html X.html   出す HTML を指定する（既定は、作業フォルダの1つ上から、この論文の HTML を探す）
+    python live_server.py 作業フォルダ --port 8765     ポートを指定する（既定は、論文ごとに決まった番号）
+
+--detach の記録は 作業フォルダ/live_server.log（サーバーの出力）と live_server.json（プロセスの番号・ポート）。
+
+読み手は、始まりに出る番地（http://localhost:ポート/）をブラウザで開く。ファイルをじかに開いたページ（file://）は、今までどおり。
+
+すること（この PC の中だけ。外からはつながらない）:
+    /                     HTML（build_html.py で作ったもの。開くたびに、いまのファイルを出す）
+    /live/state           答え（answers.json）と図（ans/）のいまの状態。変わるまで最大 20 秒待って返す（ページは、これをくり返し呼ぶ）
+    /live/comments        GET：保存してあるコメント ／ POST：ページのコメントを 作業フォルダ/comments/live.json に保存
+    /live/ans/名前        答えの図（ans/名前.png・ans/名前.js）
+    /live/jsfig.js        動かせる図の部品（assets/jsfig.js）
+
+答えは answers.json の1つだけ（ライブ用の別の置き場は作らない）。answers_add.py で足すと、ページに出る。
+区切りで build_html.py を走らせると、ライブで足した分も HTML に入る。
+"""
+import argparse
+import hashlib
+import json
+import os
+import signal
+import socket
+import subprocess
+import sys
+import threading
+import time
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
+
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
+except Exception:
+    pass
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import livelib  # noqa: E402
+
+LIB = Path(__file__).resolve().parent.parent / "assets" / "jsfig.js"
+MIME = {".png": "image/png", ".gif": "image/gif", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp",
+        ".js": "text/javascript; charset=utf-8"}
+WAIT_MAX = 20.0      # 状態が変わるのを待つ長さ（秒）
+TICK = 0.25          # ファイルを見に行く間隔（秒）
+
+
+def png_size(path):
+    try:
+        with open(path, "rb") as f:
+            head = f.read(24)
+        if head[:8] == b"\x89PNG\r\n\x1a\n" and head[12:16] == b"IHDR":
+            return [int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")]
+        if head[:6] in (b"GIF87a", b"GIF89a"):
+            return [int.from_bytes(head[6:8], "little"), int.from_bytes(head[8:10], "little")]
+    except OSError:
+        pass
+    return None
+
+
+def stat_key(p):
+    try:
+        s = Path(p).stat()
+        return (s.st_mtime_ns, s.st_size)
+    except OSError:
+        return None
+
+
+class Live:
+    """作業フォルダのいまの状態。ファイルの時刻と大きさが変わったときだけ読み直す"""
+
+    def __init__(self, work, doc, html):
+        self.work, self.doc, self.html = Path(work), doc, Path(html)
+        self.ans_path = self.work / "answers.json"
+        self.log_path = self.work / "answers_log.json"
+        self.live_path = livelib.live_path(self.work)
+        self.lock = threading.Lock()
+        self._json = {}         # パス → (時刻と大きさ, 中身)
+        self._snap = (None, None)
+        self.wait_t = 0.0       # 待ち受け（live_wait.py）が最後に知らせてきた時刻
+        self.bad = set()        # あるのに読めないファイルの名前（サーバーの出力と、ページの「ライブ」の行に出す）
+
+    def attend(self):
+        """AI がライブに付いているか：待ち受けが動いている、または、答えを書いている最中（控えの時刻が新しい）。
+        付いているあいだに届いたコメントには、拾う前でも、ページが「回答中」「順番待ち」と出す"""
+        now = time.time()
+        if now - self.wait_t < livelib.WAIT_AGE:
+            return True
+        try:
+            t = float((self._load(livelib.working_path(self.work)) or {}).get("t") or 0)
+        except (TypeError, ValueError):
+            t = 0.0
+        return 0 < now - t < livelib.ATTEND_AGE
+
+    def _bad(self, name, bad):
+        """読めない・読めるようになったを、変わったときに1回だけ出す"""
+        if bad and name not in self.bad:
+            self.bad.add(name)
+            print("！%s が読めません（壊れた・同期の途中）。前に読めた分を出しています" % name, flush=True)
+        elif not bad and name in self.bad:
+            self.bad.discard(name)
+            print("%s が読めるようになりました" % name, flush=True)
+
+    def _load(self, p):
+        """JSON を読む（変わっていなければ前のもの）。あるのに読めなければ、前に読めたもの（なければ None）を使い、
+        空とはみなさない（空にすると、ページの答えが消えて見える）"""
+        k = stat_key(p)
+        old = self._json.get(p)
+        if old and old[0] == k:
+            return old[1]
+        if k is None:
+            self._json[p] = (None, {})
+            self._bad(p.name, False)
+            return {}
+        try:
+            d = livelib.load_json(p)
+        except livelib.Unreadable:
+            d = None
+        if not isinstance(d, dict):
+            self._bad(p.name, True)
+            d = old[1] if old else None
+            self._json[p] = (k, d)          # 同じファイルを何度も読み直さない（変わったら、また読む）
+            return d
+        self._bad(p.name, False)
+        self._json[p] = (k, d)
+        return d
+
+    def _files(self, answers):
+        out = []
+        for v in answers.values():
+            if isinstance(v, dict):
+                for f in (v.get("fig"), v.get("js")):
+                    if f and f not in out:
+                        out.append(f)
+        return out
+
+    def sig(self):
+        """状態の指紋：答え・答えの記録・コメント・HTML・答えの図のどれかが変わると変わる"""
+        with self.lock:
+            answers = self._load(self.ans_path)
+            parts = [stat_key(self.ans_path), stat_key(self.log_path), stat_key(self.live_path), stat_key(self.html),
+                     stat_key(livelib.working_path(self.work)), self.attend()]
+            parts += [(f, stat_key(self.work / f)) for f in self._files(answers or {})]
+        return hashlib.md5(repr(parts).encode("utf-8")).hexdigest()[:16]
+
+    def cv(self):
+        k = stat_key(self.live_path)
+        return "%d-%d" % k if k else ""
+
+    def snapshot(self):
+        sig = self.sig()
+        with self.lock:
+            if self._snap[0] == sig:
+                return self._snap[1]
+            answers = self._load(self.ans_path)          # None：読めない（ページは前の答えを出したまま）
+            log = self._load(self.log_path) or {}
+            files = {}
+            for f in self._files(answers or {}):
+                k = stat_key(self.work / f)
+                if not k:
+                    continue
+                info = {"t": k[0] // 1000000}
+                if not f.endswith(".js"):
+                    wh = png_size(self.work / f)
+                    if wh:
+                        info["w"], info["h"] = wh
+                files[f] = info
+            # 前の作り直しのあとで足した・直した答え（ページの「今回の回答」に出す）
+            fresh = [k for k, v in (answers or {}).items() if (log.get(k) or {}).get("fp") != livelib.ans_fp(v)]
+            hk = stat_key(self.html)
+            snap = {"live": 1, "doc": self.doc, "v": sig, "cv": self.cv(), "answers": answers, "files": files,
+                    "fresh": fresh, "html": hk[0] // 1000000 if hk else 0,
+                    "attend": self.attend(), "unreadable": sorted(self.bad),
+                    "working": livelib.read_working(self.work)}      # AI がいま答えを書いているコメント（ページに「回答中」と出す）
+            self._snap = (sig, snap)
+            return snap
+
+    def comments(self):
+        """保存してあるコメント。あるのに読めなければ Unreadable（空として返すと、ページが自分の分で上書きする）"""
+        try:
+            d = livelib.load_json(self.live_path)
+        except livelib.Unreadable:
+            self._bad(self.live_path.name, True)
+            raise
+        self._bad(self.live_path.name, False)
+        return d if livelib.valid_export(d, self.doc) else None
+
+    def save_comments(self, d):
+        livelib.write_atomic(self.live_path, json.dumps(d, ensure_ascii=False, indent=1))
+        return self.cv()
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    server_version = "paper-live"
+
+    def log_message(self, *a):      # 1件ごとの記録は出さない（待つあいだ、何も書かない）
+        pass
+
+    def reply(self, code, body=b"", ctype="application/json; charset=utf-8", cache="no-store"):
+        if isinstance(body, (dict, list)):
+            body = json.dumps(body, ensure_ascii=False).encode("utf-8")
+        elif isinstance(body, str):
+            body = body.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", cache)
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def local(self):
+        """この PC の、このサーバーあての求めだけを受ける（ほかのサイトのページからの求めは断る）"""
+        if (self.headers.get("Host") or "").lower() not in self.server.hosts:
+            return False
+        o = self.headers.get("Origin")
+        return o is None or o.lower() in self.server.origins
+
+    def do_GET(self):
+        live = self.server.live
+        if not self.local():
+            return self.reply(403, {"error": "local only"})
+        u = urlparse(self.path)
+        q = parse_qs(u.query)
+        path = unquote(u.path)
+        if path in ("/", "/index.html") or (path.endswith(".html") and "/" not in path[1:]):
+            try:
+                return self.reply(200, live.html.read_bytes(), "text/html; charset=utf-8")
+            except OSError as e:
+                return self.reply(404, "HTML が読めません: %s（%s）" % (live.html, e), "text/plain; charset=utf-8")
+        if path == "/live/hello":
+            if q.get("wait"):       # 待ち受けからの知らせ（AI が付いている）
+                live.wait_t = time.time()
+            return self.reply(200, {"live": 1, "doc": live.doc, "work": str(live.work.resolve()), "pid": os.getpid()})
+        if path == "/live/state":
+            if (q.get("doc") or [live.doc])[0] != live.doc:
+                return self.reply(200, {"live": 0, "doc": live.doc})
+            have = (q.get("v") or [""])[0]
+            try:
+                wait = min(WAIT_MAX, max(0.0, float((q.get("wait") or ["0"])[0])))
+            except ValueError:
+                wait = 0.0
+            end = time.monotonic() + wait
+            while have and live.sig() == have and time.monotonic() < end:
+                time.sleep(TICK)
+            if have and live.sig() == have:
+                return self.reply(200, {"live": 1, "doc": live.doc, "v": have, "same": 1})
+            return self.reply(200, live.snapshot())
+        if path == "/live/comments":
+            try:
+                return self.reply(200, {"cv": live.cv(), "data": live.comments()})
+            except livelib.Unreadable:
+                return self.reply(503, {"error": "%s が読めません" % livelib.LIVE_NAME})
+        if path == "/live/jsfig.js":
+            return self.reply(200, LIB.read_bytes(), MIME[".js"])
+        if path.startswith("/live/ans/"):
+            name = path[len("/live/ans/"):]
+            p = live.work / "ans" / name
+            if not name or "/" in name or "\\" in name or name.startswith(".") or p.suffix.lower() not in MIME or not p.is_file():
+                return self.reply(404, {"error": "not found"})
+            # 番地に ?v=時刻 が付くので、同じ番地の中身は変わらない（ブラウザに覚えさせてよい）
+            return self.reply(200, p.read_bytes(), MIME[p.suffix.lower()],
+                              "public, max-age=31536000, immutable" if q.get("v") else "no-store")
+        if path == "/favicon.ico":
+            return self.reply(204)
+        return self.reply(404, {"error": "not found"})
+
+    do_HEAD = do_GET
+
+    def do_POST(self):
+        live = self.server.live
+        if not self.local() or self.headers.get("Origin") is None:
+            return self.reply(403, {"error": "local only"})
+        if urlparse(self.path).path != "/live/comments":
+            return self.reply(404, {"error": "not found"})
+        if "application/json" not in (self.headers.get("Content-Type") or ""):
+            return self.reply(415, {"error": "json only"})
+        try:
+            n = int(self.headers.get("Content-Length") or "0")
+        except ValueError:
+            n = 0
+        if n <= 0 or n > 200 * 1024 * 1024:
+            return self.reply(413, {"error": "size"})
+        try:
+            d = json.loads(self.rfile.read(n).decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            return self.reply(400, {"error": "json"})
+        if not livelib.valid_export(d, live.doc):
+            return self.reply(400, {"error": "この論文（%s）のコメントではありません" % live.doc})
+        try:
+            cv = live.save_comments(d)
+        except OSError as e:
+            return self.reply(500, {"error": "保存できませんでした: %s" % e})
+        return self.reply(200, {"ok": 1, "cv": cv, "n": len(d["comments"])})
+
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = False      # Windows では、同じポートに2つ目が黙って付いてしまうので、使い回さない
+
+    def handle_error(self, request, client_address):
+        e = sys.exc_info()[1]
+        if isinstance(e, (ConnectionError, TimeoutError, OSError)):     # ページを閉じた・読み込み直した
+            return
+        super().handle_error(request, client_address)
+
+
+class Server6(Server):
+    address_family = socket.AF_INET6
+
+
+def find_html(work, doc):
+    """作業フォルダの1つ上（出力フォルダ）から、この論文の HTML を探す（いちばん新しいもの）"""
+    mark = ("const DOC=" + json.dumps({"id": doc}, ensure_ascii=False)[:-1]).encode("utf-8")
+    hits = []
+    for p in Path(work).resolve().parent.glob("*.html"):
+        try:
+            if mark in p.read_bytes():
+                hits.append(p)
+        except OSError:
+            pass
+    return max(hits, key=lambda p: p.stat().st_mtime) if hits else None
+
+
+def hello(port):
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:%d/live/hello" % port, timeout=1.5) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except Exception:
+        return None
+
+
+LOG_NAME = "live_server.log"      # --detach で始めたサーバーの出力
+RUN_NAME = "live_server.json"     # --detach で始めたサーバーの番号とポート（--stop が読む）
+
+
+def same_live(h, doc, work):
+    return bool(h and h.get("live") and h.get("doc") == doc and Path(h.get("work", "")) == Path(work).resolve())
+
+
+def detach(a, work, doc, port):
+    """自分を切り離して起動し、番地が答えるまで待って戻る。親（エージェントのコマンド）が終わっても動き続ける"""
+    url = "http://localhost:%d/" % port
+    h = hello(port)
+    if same_live(h, doc, work):
+        print("すでに動いています: %s" % url)
+        return 0
+    if h and h.get("live"):
+        print("ポート %d は、別のライブ（%s・%s）が使っています。--port で別の番号を指定する。" % (port, h.get("doc"), h.get("work")))
+        return 1
+    log = work / LOG_NAME
+    cmd = [sys.executable, str(Path(__file__).resolve()), str(work.resolve()), "--port", str(port)]
+    if a.html:
+        cmd += ["--html", str(Path(a.html).resolve())]
+    env = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
+    kw = dict(stdin=subprocess.DEVNULL, stderr=subprocess.STDOUT, env=env, close_fds=True, cwd=str(work.resolve()))
+    with open(log, "wb") as out:
+        if os.name == "nt":
+            flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+            try:        # 道具がコマンドをジョブにまとめて、終わりにまとめて止めるときも残るように
+                p = subprocess.Popen(cmd, stdout=out, creationflags=flags | subprocess.CREATE_BREAKAWAY_FROM_JOB, **kw)
+            except OSError:
+                p = subprocess.Popen(cmd, stdout=out, creationflags=flags, **kw)
+        else:
+            p = subprocess.Popen(cmd, stdout=out, start_new_session=True, **kw)
+    t0 = time.monotonic()
+    while time.monotonic() - t0 < 30:
+        if p.poll() is not None:
+            break
+        if same_live(hello(port), doc, work):
+            break
+        time.sleep(0.3)
+    text = ""
+    for _ in range(25):         # 始まりの出力（番地・コメントの数）が書かれるのを少し待つ
+        text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
+        if "ライブを始めました" in text or p.poll() is not None:
+            break
+        time.sleep(0.2)
+    if p.poll() is not None or not same_live(hello(port), doc, work):
+        print(text.strip())
+        print("ライブを始められませんでした（記録: %s）" % log)
+        if p.poll() is None:
+            p.kill()
+        return 1
+    livelib.write_atomic(work / RUN_NAME, json.dumps({"pid": p.pid, "port": port, "url": url}, ensure_ascii=False))
+    print(text.strip())
+    print("  切り離して動いています（プロセス %d・記録 %s）。止める: python \"%s\" \"%s\" --stop"
+          % (p.pid, log, Path(__file__).resolve(), a.work))
+    return 0
+
+
+def stop(a, work, doc):
+    """動いているライブを止める。番地に聞いて、この作業フォルダのサーバーだと確かめてから止める"""
+    ports = [a.port] if a.port else []
+    rec = livelib.read_json(work / RUN_NAME, {}) or {}
+    if isinstance(rec, dict) and rec.get("port"):
+        ports.append(int(rec["port"]))
+    ports.append(livelib.default_port(doc))
+    for port in dict.fromkeys(ports):
+        h = hello(port)
+        if not same_live(h, doc, work):
+            continue
+        pid = int(h["pid"])
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except OSError as e:
+            print("止められませんでした（プロセス %d: %s）" % (pid, e))
+            return 1
+        t0 = time.monotonic()
+        while time.monotonic() - t0 < 10 and hello(port):
+            time.sleep(0.2)
+        try:
+            (work / RUN_NAME).unlink()
+        except OSError:
+            pass
+        print("ライブを止めました（http://localhost:%d/・プロセス %d）" % (port, pid))
+        return 0
+    print("この作業フォルダのライブは動いていません")
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser(description="ライブ用のサーバー（HTML を開いたまま、コメントの保存と答えの表示）")
+    ap.add_argument("work")
+    ap.add_argument("--html", help="出す HTML（既定は、作業フォルダの1つ上から探す）")
+    ap.add_argument("--port", type=int, help="ポート（既定は、論文ごとに決まった番号）")
+    ap.add_argument("--detach", action="store_true", help="自分を切り離して起動し、番地を出してすぐ戻る")
+    ap.add_argument("--stop", action="store_true", help="動いているライブを止める")
+    a = ap.parse_args()
+    work = Path(a.work)
+    if not (work / "paper.json").exists():
+        sys.exit("作業フォルダに paper.json がありません: %s" % work)
+    doc = livelib.doc_id(work)
+    if a.stop:
+        sys.exit(stop(a, work, doc))
+    port = a.port or livelib.default_port(doc)
+    if a.detach:
+        sys.exit(detach(a, work, doc, port))
+    url = "http://localhost:%d/" % port
+    h = hello(port)
+    if h and h.get("live"):
+        if h.get("doc") == doc and Path(h.get("work", "")) == work.resolve():
+            print("すでに動いています: %s" % url)
+            return
+        sys.exit("ポート %d は、別のライブ（%s・%s）が使っています。--port で別の番号を指定する。" % (port, h.get("doc"), h.get("work")))
+    html = Path(a.html) if a.html else find_html(work, doc)
+    if not html or not html.exists():
+        sys.exit("この論文（%s）の HTML が見つかりません。先に build_html.py で作るか、--html で場所を指定する。" % doc)
+
+    # はじめてのとき：いちばん新しい書き出しを、ライブのコメントの出発点にする
+    lp = livelib.live_path(work)
+    newest, d, bad = livelib.newest_export(work, doc)
+    for p in bad:
+        print("！読めない書き出し: %s（壊れた・同期の途中。ライブの出発点にも比べにも使っていない）" % p.name)
+    if not lp.exists() and d:
+        livelib.write_atomic(lp, json.dumps(d, ensure_ascii=False, indent=1))
+        print("コメントの出発点: %s（%d 件）を %s に写した" % (newest.name, len(d["comments"]), lp.name))
+    elif lp.exists() and newest and newest != lp:
+        print("！%s より新しい書き出しがあります（%s）。ライブのページには入っていません。要るなら、ページの「読み込み」で足す。"
+              % (lp.name, newest.name))
+
+    live = Live(work, doc, html)
+    try:
+        srv = Server(("127.0.0.1", port), Handler)
+    except OSError as e:
+        sys.exit("ポート %d が使えません（%s）。--port で別の番号を指定する。" % (port, e))
+    servers = [srv]
+    try:
+        servers.append(Server6(("::1", port), Handler))      # localhost が IPv6 に向くブラウザのため
+    except OSError:
+        pass
+    names = ["localhost:%d" % port, "127.0.0.1:%d" % port, "[::1]:%d" % port]
+    for s in servers:
+        s.live = live
+        s.hosts = set(names)
+        s.origins = {"http://" + n for n in names}
+    for s in servers[1:]:
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+
+    try:
+        cs = (live.comments() or {}).get("comments") or []
+    except livelib.Unreadable:
+        cs = []
+    todo = livelib.todo_keys(cs, live.snapshot()["answers"] or {})
+    print("ライブを始めました: %s" % url)
+    print("  作業フォルダ: %s" % work.resolve())
+    print("  HTML: %s" % html)
+    print("  コメント %d 件・まだ答えのないもの %d 件%s" % (len(cs), len(todo), "（%s）" % "・".join(todo[:12]) if todo else ""))
+    wait = 'python "%s" "%s"' % (Path(__file__).with_name("live_wait.py"), a.work)
+    print("  待つ: %s（終わりの知らせが来る道具）" % wait)
+    print("        %s --timeout 480（知らせが来ない道具。「まだ来ていません」と出たら、同じ命令をもう一度）" % wait)
+    sys.stdout.flush()
+
+    def on_term(*_):      # --stop（SIGTERM）で止められたとき
+        raise KeyboardInterrupt
+    try:
+        signal.signal(signal.SIGTERM, on_term)
+    except (ValueError, OSError):
+        pass
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        print("止めました")
+    finally:
+        for s in servers:
+            s.server_close()
+
+
+if __name__ == "__main__":
+    main()

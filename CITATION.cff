@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "paper-live-diagram: an agent skill that adds live diagrams to the papers you read"
+type: software
+authors:
+  - family-names: Naito
+    given-names: Kanato
+version: 0.1.0
+date-released: 2026-12-15
+license: MIT
+repository-code: "https://github.com/naito-kanato/paper-live-diagram"
+abstract: >-
+  An agent skill that turns a paper PDF into a single HTML page with the
+  original text and a full Japanese translation paired paragraph by paragraph,
+  the embedded figures, and comments. Comments on text, equations or figure
+  regions are answered on the same page with structured text, typeset math,
+  schematics and interactive diagrams; in live mode a local server delivers
+  comments to the agent and answers to the open page without reloading.
+keywords:
+  - reading papers
+  - translation
+  - annotation
+  - interactive diagrams
+  - LLM agents

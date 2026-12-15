@@ -1,0 +1,65 @@
+# Codex 用：このスキルで、サンドボックスの外で要るコマンドだけを、確認なしで動かす。
+#
+# 置き場所：論文を読むフォルダの .codex/rules/paper-live-diagram.rules
+#   （Codex は、そのフォルダを「信頼する」にしたときだけ読む）
+#   全部のフォルダで使うなら ~/.codex/rules/ に置く。
+# スキルを .agents/skills/paper-live-diagram/ に置いた場合の書き方。ほかの場所なら、下のパスを書き換える。
+#
+# サンドボックスの中では、localhost のポートを開く・つなぐことと、画面なしのブラウザを起動することが止められることがある。ここで許すのは次のものだけ：
+#   live_server.py（ライブのサーバー。--detach・--stop も）・live_wait.py（ライブの待ち受け。サーバーにつなぐ）
+#   jsfig_check.py（動かせる図を、画面なしの Edge・Chrome で描いて確かめる）
+#   python -m http.server --bind 127.0.0.1（HTML をブラウザで確かめるときだけ、この PC の中だけで立てる）
+# 「python」だけを許すと、どんなプログラムでも外で動くので、そうしない。
+
+LIVE = [
+    ".agents/skills/paper-live-diagram/scripts/live_server.py",
+    ".agents\\skills\\paper-live-diagram\\scripts\\live_server.py",
+    "./.agents/skills/paper-live-diagram/scripts/live_server.py",
+    ".\\.agents\\skills\\paper-live-diagram\\scripts\\live_server.py",
+    ".agents/skills/paper-live-diagram/scripts/live_wait.py",
+    ".agents\\skills\\paper-live-diagram\\scripts\\live_wait.py",
+    "./.agents/skills/paper-live-diagram/scripts/live_wait.py",
+    ".\\.agents\\skills\\paper-live-diagram\\scripts\\live_wait.py",
+]
+JSFIG = [
+    ".agents/skills/paper-live-diagram/scripts/jsfig_check.py",
+    ".agents\\skills\\paper-live-diagram\\scripts\\jsfig_check.py",
+    "./.agents/skills/paper-live-diagram/scripts/jsfig_check.py",
+    ".\\.agents\\skills\\paper-live-diagram\\scripts\\jsfig_check.py",
+]
+# 論文を読むフォルダの仮想環境の Python も含める（あれば）
+PY = [
+    "python", "python.exe", "python3", "py",
+    ".venv/Scripts/python", ".venv/Scripts/python.exe", ".venv\\Scripts\\python", ".venv\\Scripts\\python.exe",
+    "./.venv/Scripts/python.exe", ".\\.venv\\Scripts\\python.exe", ".venv/bin/python", "./.venv/bin/python",
+]
+
+prefix_rule(
+    pattern = [PY, LIVE],
+    decision = "allow",
+    justification = "paper-live-diagram：ライブのサーバーと待ち受け（この PC の中だけの localhost）",
+)
+
+prefix_rule(
+    pattern = [PY, "-X", "utf8", LIVE],
+    decision = "allow",
+    justification = "paper-live-diagram：ライブのサーバーと待ち受け（この PC の中だけの localhost）",
+)
+
+prefix_rule(
+    pattern = [PY, JSFIG],
+    decision = "allow",
+    justification = "paper-live-diagram：動かせる図を、画面なしの Edge・Chrome で描いて確かめる",
+)
+
+prefix_rule(
+    pattern = [PY, "-X", "utf8", JSFIG],
+    decision = "allow",
+    justification = "paper-live-diagram：動かせる図を、画面なしの Edge・Chrome で描いて確かめる",
+)
+
+prefix_rule(
+    pattern = [PY, "-m", "http.server", "--bind", "127.0.0.1"],
+    decision = "allow",
+    justification = "paper-live-diagram：作った HTML をブラウザで確かめるために、この PC の中だけでページを出す",
+)

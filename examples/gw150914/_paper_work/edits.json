@@ -1,0 +1,181 @@
+{
+ "meta": {
+  "short": "Abbott2016_GW150914",
+  "title": "Observation of Gravitational Waves from a Binary Black Hole Merger",
+  "authors": "B. P. Abbott et al. (LIGO Scientific Collaboration and Virgo Collaboration)",
+  "journal": "Physical Review Letters",
+  "volume": "116",
+  "pages": "061102",
+  "year": 2016,
+  "doi": "10.1103/PhysRevLett.116.061102",
+  "license": "CC BY 3.0",
+  "nav_title": "連星ブラックホールの合体からの重力波の観測",
+  "lang": "en"
+ },
+ "drop": [
+  "b001",
+  "b002",
+  "b003",
+  "b004",
+  "b006",
+  "b010",
+  "b021",
+  "b057a",
+  "b058",
+  "b059",
+  "b060"
+ ],
+ "type": {
+  "b005": "abstract",
+  "b195": "small"
+ },
+ "merge": [
+  [
+   "b044",
+   "b045"
+  ],
+  [
+   "b195",
+   "b196..b261"
+  ]
+ ],
+ "split": {
+  "b057": "Primary black hole mass"
+ },
+ "replace": {
+  "b014": [
+   [
+    " 0031-9007/16/116(6)/061102(16) Published by the American Physical Society",
+    ""
+   ]
+  ],
+  "b009": [
+   [
+    "post- Newtonian",
+    "post-Newtonian"
+   ]
+  ],
+  "b016": [
+   [
+    "signal-tonoise",
+    "signal-to-noise"
+   ]
+  ],
+  "b017": [
+   [
+    "Bottom row:A",
+    "Bottom row: A"
+   ]
+  ],
+  "b025": [
+   [
+    "20 Wof",
+    "20 W of"
+   ]
+  ],
+  "b022": [
+   [
+    "_f",
+    "ḟ"
+   ],
+   [
+    "chirp mass of M ≃30M",
+    "chirp mass of ℳ ≃ 30M"
+   ],
+   [
+    "M<sub>⊙</sub>in the",
+    "M<sub>⊙</sub> in the"
+   ]
+  ],
+  "b005": [
+   [
+    "M<sub>⊙</sub>and",
+    "M<sub>⊙</sub> and"
+   ]
+  ],
+  "b044": [
+   [
+    "pffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffi η<sub>c</sub> = 2E<sub>c</sub>/(1 + E<sub>n</sub>/E<sub>c</sub>)",
+    "η<sub>c</sub> = √[2E<sub>c</sub>/(1 + E<sub>n</sub>/E<sub>c</sub>)]"
+   ]
+  ],
+  "b053": [
+   [
+    "ˆρ = ρ/f½1 + (χ<sup>2</sup><sub>r</sub>)<sup>3</sup>�/2g<sup>1/6</sup>",
+    "ρ̂ = ρ/{[1 + (χ<sup>2</sup><sub>r</sub>)<sup>3</sup>]/2}<sup>1/6</sup>"
+   ],
+   [
+    "ˆρ",
+    "ρ̂"
+   ]
+  ],
+  "b055": [
+   [
+    "ˆρ",
+    "ρ̂"
+   ]
+  ],
+  "b067": [
+   [
+    "modeldependent",
+    "model-dependent"
+   ]
+  ],
+  "b076": [
+   [
+    "Max- Planck",
+    "Max-Planck"
+   ],
+   [
+    "LIGOandconstructionandoperationoftheGEO600detector",
+    "LIGO and construction and operation of the GEO 600 detector"
+   ],
+   [
+    "AustralianResearchCouncil.Theauthorsgratefullyacknowledge",
+    "Australian Research Council. The authors gratefully acknowledge"
+   ],
+   [
+    "theVirgodetector,andforthecreationandsupportoftheEGO consortium.Theauthorsalsogratefullyacknowledgeresearch",
+    "the Virgo detector, and for the creation and support of the EGO consortium. The authors also gratefully acknowledge research"
+   ],
+   [
+    "LIGO- P150914",
+    "LIGO-P150914"
+   ]
+  ],
+  "b194": [
+   [
+    "LIGO- M1100296",
+    "LIGO-M1100296"
+   ]
+  ]
+ },
+ "set": {
+  "b020": "ℳ = (m1 m2)^(3/5) / (m1 + m2)^(1/5) = (c^3/G) [(5/96) π^(−8/3) f^(−11/3) ḟ]^(3/5)"
+ },
+ "image": {
+  "b020": {
+   "page": 3,
+   "bbox": [
+    70,
+    298,
+    283,
+    334
+   ]
+  }
+ },
+ "figures": {
+  "table1": {
+   "page": 7,
+   "bbox": [
+    313,
+    121,
+    562,
+    232
+   ],
+   "label": "TABLE I",
+   "caption": "b057",
+   "after": "b056"
+  }
+ }
+}

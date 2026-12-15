@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""日本語訳（ja.json）を、原文（paper.json）と機械的に突き合わせる。
+
+使い方:
+    python check.py 作業フォルダ
+
+- 作業フォルダに ja_*.json（分担して訳した部品）があれば、先に ja.json へまとめる
+- ✘ は直すまで HTML を作らない（訳の抜け・タグの閉じ忘れ）
+- ⚠ は見て判断する（数字が訳にない・下付き上付きが減った・短すぎる・英語のまま・原文に数式の字形の化けの疑い）
+全文訳なので、段落を要約したり飛ばしたりしていないかを、数字と長さで見張るのが目的。
+"""
+import argparse
+import collections
+import json
+import re
+import sys
+import unicodedata
+from pathlib import Path
+
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from lang import is_mono  # noqa: E402
+import glyphs  # noqa: E402
+from livelib import TRANSLATE  # noqa: E402
+TAGS = ("sub", "sup", "i", "b", "em", "strong")
+NUM = re.compile(r"\d+(?:\.\d+)?")
+
+
+def plain(s):
+    return re.sub(r"</?(?:sub|sup|i|b|em|strong|br)>", "", s or "")
+
+
+def main():
+    ap = argparse.ArgumentParser(description="日本語訳と原文を突き合わせる")
+    ap.add_argument("work")
+    a = ap.parse_args()
+    work = Path(a.work)
+    data = json.loads((work / "paper.json").read_text(encoding="utf-8"))
+    # 原文に残った数式の字形の化け（APS の ½ � 根号 ˆ など）。extract.py が直しきれなかったもの
+    gw = ["%s（p.%s）：原文に字形の化けの疑い（%s）。頁の画像で確かめ、edits.json の replace で直す" % (b["id"], b["page"], "・".join(s))
+          for b in data["blocks"] if b["type"] != "eq"
+          for s in [glyphs.suspects(b["html"], bool(data.get("glyph_aps")))] if s]
+    if is_mono(data):
+        # 日本語の論文：訳を作らないので、突き合わせる相手がない。本文のタグの閉じ忘れだけを見る
+        err = []
+        for b in data["blocks"]:
+            for t in TAGS:
+                if len(re.findall("<%s>" % t, b["html"])) != len(re.findall("</%s>" % t, b["html"])):
+                    err.append("%s（p.%s）：<%s> の開きと閉じの数が合わない" % (b["id"], b["page"], t))
+        print("日本語の本文なので訳は作らない（訳の突き合わせは省く）。ブロック %d・✘ %d" % (len(data["blocks"]), len(err)))
+        if (work / "ja.json").exists() or list(work.glob("ja_*.json")):
+            print("  ⚠ ja.json（訳）があるが、使わない。英語の論文なら edits.json の meta に \"lang\": \"en\" を書く")
+        for e in err:
+            print("  ✘ " + e)
+        for w in gw:
+            print("  ⚠ " + w)
+        sys.exit(1 if err else 0)
+    ja_path = work / "ja.json"
+    ja = json.loads(ja_path.read_text(encoding="utf-8")) if ja_path.exists() else {}
+    parts = sorted(work.glob("ja_*.json"))
+    if parts:
+        for p in parts:
+            try:
+                d = json.loads(p.read_text(encoding="utf-8"))
+            except json.JSONDecodeError as e:
+                sys.exit("✘ %s が JSON として読めません: %s" % (p.name, e))
+            ja.update(d)
+        ja_path.write_text(json.dumps(ja, ensure_ascii=False, indent=1), encoding="utf-8")
+        # まとめた部品は ja_parts/ へ片づける（残すと、次の実行で ja.json の手直しを上書きしてしまう）
+        done = work / "ja_parts"
+        done.mkdir(exist_ok=True)
+        for p in parts:
+            p.replace(done / p.name)
+        print("ja_*.json %d 個を ja.json にまとめました（%d 項目）。部品は ja_parts/ へ移動。以後の直しは ja.json に" % (len(parts), len(ja)))
+
+    err, warn = [], list(gw)
+    need = [b for b in data["blocks"] if b["type"] in TRANSLATE]
+    ids = {b["id"] for b in need}
+    for k in ja:
+        if k != "title" and k not in ids:
+            warn.append("%s：原文にない（古い ID か、訳さない種類）" % k)
+    if "title" not in ja:
+        warn.append("title：題の訳がない（ja.json の \"title\"）")
+    for b in need:
+        bid = b["id"]
+        j = ja.get(bid)
+        if j is None or not str(j).strip():
+            err.append("%s（p.%s %s）：訳がない" % (bid, b["page"], b["type"]))
+            continue
+        en_p, ja_p = plain(b["html"]), unicodedata.normalize("NFKC", plain(j))
+        if re.search(r"[０-９]", j):
+            warn.append("%s：全角の数字がある（半角にする）" % bid)
+        for t in TAGS:
+            if len(re.findall("<%s>" % t, j)) != len(re.findall("</%s>" % t, j)):
+                err.append("%s：<%s> の開きと閉じの数が合わない" % (bid, t))
+        bad = set(re.findall(r"</?([A-Za-z][A-Za-z0-9]*)[^>]*>", j)) - set(TAGS) - {"br"}
+        if bad:
+            warn.append("%s：使えないタグ %s（文字として出る）" % (bid, "・".join(sorted(bad))))
+        ce, cj = collections.Counter(NUM.findall(en_p)), collections.Counter(NUM.findall(ja_p))
+        lost = sorted((ce - cj).elements(), key=lambda x: float(x))
+        if lost:
+            warn.append("%s：原文の数字が訳にない → %s" % (bid, " ".join(lost[:14]) + (" …" if len(lost) > 14 else "")))
+        for t in ("sub", "sup"):
+            ne, nj = b["html"].count("<%s>" % t), j.count("<%s>" % t)
+            if nj < ne:
+                warn.append("%s：<%s> が原文 %d → 訳 %d に減った" % (bid, t, ne, nj))
+        if len(en_p) >= 200:
+            r = len(ja_p) / len(en_p)
+            if r < 0.28:
+                warn.append("%s：訳が短い（原文 %d 字 → 訳 %d 字）。要約や抜けがないか" % (bid, len(en_p), len(ja_p)))
+            elif r > 1.2:
+                warn.append("%s：訳が長い（原文 %d 字 → 訳 %d 字）。足した説明がないか" % (bid, len(en_p), len(ja_p)))
+        if len(ja_p) > 40 and b["type"] != "h2" and b["type"] != "h3":
+            asc = sum(1 for c in ja_p if c.isascii() and c.isalpha())
+            if asc / len(ja_p) > 0.7:
+                warn.append("%s：英語のまま" % bid)
+    done = len(need) - sum(1 for e in err if "訳がない" in e)
+    print("訳 %d/%d ブロック・✘ %d・⚠ %d" % (done, len(need), len(err), len(warn)))
+    for e in err:
+        print("  ✘ " + e)
+    for w in warn:
+        print("  ⚠ " + w)
+    sys.exit(1 if err else 0)
+
+
+if __name__ == "__main__":
+    main()

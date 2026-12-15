@@ -1,0 +1,7 @@
+# paper-live-diagram の Python 依存（pip install -r requirements.txt）
+# 動かせる図の確かめ（jsfig_check.py）には、ほかに Edge か Chrome を使う
+# 版の上限：大きな版（API が変わりうる）が出ても、確かめるまでは入れない
+PyMuPDF>=1.24.3,<2
+Pillow>=10,<13
+matplotlib>=3.8,<4
+numpy>=1.26,<3

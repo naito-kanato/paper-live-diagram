@@ -1,0 +1,34 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# 作業フォルダ（_paper_work/）の一時物：PDF からいつでも作り直せるもの・確認用の画像・控え
+**/_paper_work/pages/
+**/_paper_work/pages_hi/
+**/_paper_work/figs/
+**/_paper_work/raw.json
+**/_paper_work/ja_parts/
+**/_paper_work/comments/crops/
+**/_paper_work/ans/_sheet.jpg
+**/_paper_work/ans/_js_*.jpg
+**/_paper_work/ans/_anim_*.jpg
+**/_paper_work/redraw/_sheet.jpg
+**/_paper_work/live_working.json
+**/_paper_work/live_server.log
+**/_paper_work/live_server.json
+*.tmp[0-9]*
+
+# HTML の「書き出し」（ダウンロードフォルダや作業フォルダに落ちるコメント）
+*_コメント*.json
+
+# ひな形をその場で走らせたときにできるもの
+assets/ans/
+
+# 配布の一式（tools/make_starter.py が作る）
+dist/
+
+# 見本（examples/）：作り直しに要る物は残す。PDF は入れない（入手先は各見本の ATTRIBUTION.md）ので、
+# 図と式の切り抜き（figs/）と見本のコメントの書き出しは、PDF がなくても HTML を作れるようにリポジトリに置く
+!examples/*/_paper_work/figs/
+!examples/*/_paper_work/comments/*_コメント*.json
+examples/*/*.pdf

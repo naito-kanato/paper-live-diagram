@@ -1,0 +1,7 @@
+# 文字のファイルは LF でそろえる（どの PC で取り出しても同じに）
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.webp binary
+*.gif binary
+*.pdf binary

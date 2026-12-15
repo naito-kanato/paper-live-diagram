@@ -1,0 +1,64 @@
+[English](README.md) | [日本語](README.ja.md)
+
+# paper-live-diagram
+
+**Live diagrams for the papers you read.** An agent skill (Codex, Claude Code, Antigravity, GitHub Copilot, Gemini CLI) that turns a paper PDF into one HTML page: the original text and a full Japanese translation paired paragraph by paragraph, the figures, and comments. Comment on a sentence or drag over part of a figure, and the AI answers on the same page, with a schematic or an interactive diagram you can play with. The page is handed over live by default (a localhost address plus the HTML file path): with the page open, your comment reaches the agent as you write it, and the answer appears without reloading.
+
+Version 0.1.0 (2026-12-15). **[Download the latest release](https://github.com/naito-kanato/paper-live-diagram/releases/latest/download/paper-live-diagram.zip)** (a work folder with the skill installed). Changes: [CHANGELOG.md](CHANGELOG.md) (in Japanese).
+
+![The Japanese translation with the comment list open: a comment on part of Fig. 4 and its answer with a schematic](docs/screenshot-answer-figure.png)
+
+![An answer with typeset math and an interactive diagram with sliders](docs/screenshot-interactive.png)
+
+The pages above are from the example in [examples/](examples/README.md): the first observation of gravitational waves (Abbott et al., *Phys. Rev. Lett.* **116**, 061102 (2016), CC BY 3.0), with five comments, one follow-up and their answers.
+
+> **The instructions, the translation and the answers are in Japanese.** The skill translates papers into Japanese; Japanese papers and textbook pages are made into the same page without a translation.
+
+## What it does
+
+- **Text, not retyping.** The text layer of the PDF is extracted by a script; the agent only writes small fixes (reading order, paragraph breaks, broken fractions) in `edits.json`. Figures and display equations are cropped and embedded, so the page works offline.
+- **One translation per paragraph.** Switch between the original and the translation (T key); each paragraph stays in the same place, and ⇄ shows one paragraph side by side. Scripts check the translation against the original (missing blocks, numbers, tags, length).
+- **Comments with answers.** Select text, click an equation, or drag over a figure (C key). The answers sit next to the comments in a sidebar, as short structured text with typeset math and, where it helps, a schematic (matplotlib) or an interactive diagram with sliders (JavaScript, a few kB each).
+- **Live by default.** `live_server.py` serves the page on localhost only. Comments are saved to the work folder as you write them; the agent waits with `live_wait.py`, answers with `answers_add.py`, and the answer shows up on the open page. If the server cannot start (a sandbox, for example) or you ask for a file instead, the page is used as a file and comments are exported with one button.
+- **A short entry, details on demand.** `SKILL.md` holds only what to make, the key ideas, the outline of the steps and a map of the reference files (about 80 lines). The agent reads just the section it needs with `guide.py <name> <section>`, asks `next_step.py` what is done and what to do next (from the files in the work folder), and runs `check_done.py` before handing the page over (stale HTML, translation check, answer figures, unanswered comments, live address).
+
+## Install
+
+Put this folder where your agent looks for skills, keeping the name `paper-live-diagram` (some tools skip a skill whose folder name differs from its `name`).
+
+| Agent | Project | Personal |
+|---|---|---|
+| Codex | `.agents/skills/paper-live-diagram/` | `~/.agents/skills/paper-live-diagram/` |
+| Claude Code | `.claude/skills/paper-live-diagram/` | `~/.claude/skills/paper-live-diagram/` |
+| Antigravity | `.agents/skills/paper-live-diagram/` | — |
+| GitHub Copilot | `.github/skills/paper-live-diagram/` (VS Code also reads `.agents/skills/` and `.claude/skills/`) | `~/.copilot/skills/paper-live-diagram/` |
+| Gemini CLI | `.gemini/skills/paper-live-diagram/` or `.agents/skills/paper-live-diagram/` | under `~/.gemini/skills/` or `~/.agents/skills/` |
+
+The script that draws answer figures finds the skill in the places in the table (in the folders above the work folder and in your home folder), so they need no setup. Only if you put it anywhere else, set `PAPER_LIVE_DIAGRAM_HOME` to the skill folder (the full list of places is in `references/agents.md`).
+
+**Codex:** copy `assets/codex/paper-live-diagram.rules` to `.codex/rules/` in the folder where you read papers (or `~/.codex/rules/`) and mark the folder as trusted. Only the live server, the live waiter and the headless browser check then run outside the sandbox without asking (inside the sandbox, localhost ports and the browser may be blocked).
+
+The instructions are written in neutral words (【画像を見る】 "look at an image", 【並行して頼む】 "hand work to another agent", 【知らせを待つ】 "run in the background and wait for the notice"…), so the same steps work in any agent. `references/agents.md` maps them to each tool and says what to do when a tool is missing. In live mode, agents that are notified when a background command ends wait in the background; agents that are not start the server with `--detach` and repeat `live_wait.py --timeout` in the foreground.
+
+The download link at the top is a ready-to-use work folder as a zip; `python tools/make_starter.py` builds the same zip (the skill under both `.agents` and `.claude`, the Codex rules and a short guide).
+
+Then ask, for example: "Translate paper.pdf into Japanese and make a readable HTML" or 「この論文を全文訳して」. To answer comments live: 「ライブで答えて」.
+
+## Requirements
+
+- Python 3.10+ and `pip install -r requirements.txt` (PyMuPDF, Pillow, matplotlib, numpy)
+- Edge or Chrome, to check interactive diagrams (headless) and to read the page
+- Optional: Tesseract, for scanned PDFs without a text layer
+
+## Tests
+
+```bash
+pip install -r requirements.txt pytest
+python -m pytest -q
+```
+
+The tests build a small PDF, run it through extraction, checking and HTML building, start the live server on a local port (also with `--detach` and `--stop`), check that the instructions use neutral words, that `SKILL.md` stays short and every `guide.py <name> <section>` it points to exists, that `next_step.py` and `check_done.py` read the state of a work folder correctly, that an unreadable `answers.json` or comment export stops the scripts instead of being treated as empty, that the definitions shared by Python and JavaScript (figure colors and line widths, math commands) match, and check the interactive diagram helper (skipped if neither Edge nor Chrome is installed).
+
+## License
+
+[MIT](LICENSE).
