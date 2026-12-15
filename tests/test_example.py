@@ -13,7 +13,6 @@ from conftest import ASSETS, ROOT, SCRIPTS, fake_ja, run, write_json
 
 EX = ROOT / "examples" / "gw150914"
 HTML_NAME = "Abbott2016_GW150914_原文と日本語訳.html"
-COMMENTS = "comments/Abbott2016_GW150914_コメント.json"
 
 sys.path.insert(0, str(SCRIPTS))
 import glyphs  # noqa: E402
@@ -38,16 +37,20 @@ def test_example_builds_with_current_scripts(tmp_path):
     r = run("check.py", work)
     assert "訳 63/63 ブロック・✘ 0" in r.out
     out = ex / "new.html"
-    r = run("build_html.py", work, out, "--comments", work / COMMENTS)
-    assert "訳 63/63" in r.out and "！" not in r.out
+    r = run("build_html.py", work, out)
+    assert "訳 63/63" in r.out and "事前のコメント 18" in r.out and "！" not in r.out
     page = out.read_text(encoding="utf-8")
     c = consts(page)
-    # 答え 6 件が、全部「今回の回答」（同じ時刻）
-    assert sorted(c["ANS"]) == ["#1", "#2", "#3", "#4", "#5", "#5-1"]
+    # 事前のコメント 18 件（根の問い 3・穴の問い 15）の答えが、全部「今回の回答」（同じ時刻）
+    assert sorted(c["ANS"], key=lambda k: int(k[1:])) == ["#%d" % i for i in range(1, 19)]
     assert sorted(c["ANST"]) == sorted(c["ANS"]) and len(set(c["ANST"].values())) == 1
     assert (work / "answers_log.json").read_text(encoding="utf-8") == log0      # 記録は書きかわらない
-    # コメントは HTML に入っている（はじめて開いたときに出る）。参考文献 118 件に番号があり、本文の [41] がつながる
-    assert len(c["SEED"]) == 5 and sum(len(x.get("replies") or []) for x in c["SEED"]) == 1
+    # 事前のコメントは HTML に入っている（はじめて開いたときに出る）。根の問いの答えには出典がある
+    assert len(c["SEED"]) == 18 and all(x.get("by") == "ai" for x in c["SEED"])
+    roots = [x["n"] for x in c["SEED"] if x.get("root")]
+    assert len(roots) == 3 and all(c["ANS"]["#%d" % n].get("src") for n in roots)
+    assert json.loads((work / "settings.json").read_text(encoding="utf-8"))["level"] == "多少"
+    # 参考文献 118 件に番号があり、本文の [41] がつながる
     assert sorted(map(int, c["REFS"])) == list(range(1, 119))
     assert re.search(r'\[<a class="cite" href="#b\d+">41</a>\]', page)
     # リポジトリの HTML は、今のスクリプトで作ったものと同じ（作った時刻だけが違う）

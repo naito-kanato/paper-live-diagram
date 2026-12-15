@@ -3,6 +3,7 @@
 種類: title 題 / h2・h3 見出し / abstract 要旨 / p 段落 / caption 図の説明 / eq 式（画像にする） / ref 参考文献 / small 小さい字（所属・注など。訳さない）
 ⚠式 ＝ 本文の中に分数などの積み重なった式があり、文字の順が崩れていることが多い（頁の画像と見比べて replace で直す）
 ⚠字形 ＝ 数式の記号の字形の化けの疑い（APS の PDF の ½ � ＝[ ]、pffi… ＝根号、ˆρ ＝ρ̂、_f ＝ḟ など）。頁の画像で確かめて replace で直す
+？切れ目 ＝ 段落の切れ目の候補（文の途中で終わる・小文字や続きの字で始まる・1500 字より長い）。頁の画像で確かめ、merge・split で直す（そのままでよいものもある）
 
 | ID | 種類 | 頁 | 字数 | 範囲 (pt) | 書き出し … 終わり |
 |---|---|---|---|---|---|
@@ -22,11 +23,11 @@
 | b020 | eq | 3 | 81 | 70,298,283,334 | ℳ = (m1 m2)^(3/5) / (m1 + m2)^(1/5) = (c^3/G)  … /3) f^(−11/3) ḟ]^(3/5) |
 | b022 | p | 3 | 1238 | 52,341,297,623 | where f and ḟ are the observed frequency and i … ing source parameters. |
 | b023 | h2 | 3 | 14 | 133,641,215,651 | III. DETECTORS |
-| b024 | p | 3 | 962 | 52,659,297,718 | Gravitational-wave astronomy exploits multiple …  output photodetector. |
+| b024 | p | 3 | 963 | 52,659,297,718 | Gravitational-wave astronomy exploits multiple …  output photodetector. |
 | b025 | p | 3 | 1048 | 315,575,560,718 | To achieve sufficient sensitivity to measure g … homodyne readout [55]. |
 | b026 | caption→fig2 | 3 | 605 | 315,301,560,410 | FIG. 2. Top: Estimated gravitational-wave stra …  (value from Table I). |
 | b027 | p | 4 | 976 | 52,551,297,718 | These interferometry techniques are designed t …  the stage above [60]. |
-| b028 | p | 4 | 310 | 315,515,560,586 | To minimize additional noise sources, all comp … aintained below 1 μPa. |
+| b028 | p | 4 | 311 | 315,515,560,586 | To minimize additional noise sources, all comp … aintained below 1 μPa. |
 | b029 | p | 4 | 787 | 315,587,560,718 | Servo controls are used to hold the arm caviti … the calibration laser. |
 | b030 | caption→fig3 | 4 | 1279 | 52,351,560,459 | FIG. 3. Simplified diagram of an Advanced LIGO …  power grid harmonics. |
 | b031 | p | 5 | 590 | 52,87,297,218 | To monitor environmental disturbances and thei … each observatory site. |
@@ -38,7 +39,7 @@
 | b037 | h2 | 5 | 11 | 402,100,472,110 | V. SEARCHES |
 | b038 | p | 5 | 240 | 315,118,560,177 | We present the analysis of 16 days of coincide … d on January 12, 2016. |
 | b039 | p | 5 | 551 | 315,178,560,297 | GW150914 is confidently detected by two differ … cted by both searches. |
-| b040 | p | 5 | 1507 | 315,299,560,610 | Each search identifies candidate events that a … e of candidate events. |
+| b040 | p ？切れ目（1507 字と長い） | 5 | 1507 | 315,299,560,610 | Each search identifies candidate events that a … e of candidate events. |
 | b041 | p | 5 | 633 | 315,611,560,718 | The characteristics of non-Gaussian noise vary … umber of classes [71]. |
 | b042 | h3 | 6 | 27 | 112,86,236,97 | A. Generic transient search |
 | b043 | p | 6 | 242 | 52,103,297,161 | Designed to operate without a specific wavefor … s up to a few seconds. |
@@ -70,7 +71,7 @@
 | b073 | h2 | 8 | 16 | 389,274,485,284 | VIII. CONCLUSION |
 | b074 | p | 8 | 478 | 315,292,560,399 | The LIGO detectors have observed gravitational … ary black hole merger. |
 | b075 | h2 | 8 | 15 | 379,413,495,423 | ACKNOWLEDGMENTS |
-| b076 | p | 8 | 2367 | 315,431,560,718 | The authors gratefully acknowledge the support … 0914 and VIR-0015A-16. |
+| b076 | p ？切れ目（2367 字と長い） | 8 | 2367 | 315,431,560,718 | The authors gratefully acknowledge the support … 0914 and VIR-0015A-16. |
 | b077 | ref | 9 | 67 | 61,312,297,333 | [1] A. Einstein, Sitzungsber. K. Preuss. Akad. Wiss. 1, 688 (1916). |
 | b078 | ref | 9 | 67 | 61,334,297,355 | [2] A. Einstein, Sitzungsber. K. Preuss. Akad. Wiss. 1, 154 (1918). |
 | b079 | ref | 9 | 57 | 61,356,280,366 | [3] P. R. Saulson, Gen. Relativ. Gravit. 43, 3289 (2011). |

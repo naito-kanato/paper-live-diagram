@@ -232,7 +232,7 @@
     297.1,
     718.6
    ],
-   "html": "Gravitational-wave astronomy exploits multiple, widely separated detectors to distinguish gravitational waves from local instrumental and environmental noise, to provide source sky localization, and to measure wave polarizations. The LIGO sites each operate a single Advanced LIGO detector [33], a modified Michelson interferometer (see Fig. 3) that measures gravitational-wave strain as a difference in length of its orthogonal arms. Each arm is formed by two mirrors, acting as test masses, separated by L<sub>x</sub> = L<sub>y</sub> = L = 4 km. A passing gravitational wave effectively alters the arm lengths such that the measured difference is ΔL(t) = δL<sub>x</sub> −δL<sub>y</sub> = h(t)L, where h is the gravitational-wave strain amplitude projected onto the detector. This differential length variation alters the phase difference between the two light fields returning to the beam splitter, transmitting an optical signal proportional to the gravitational-wave strain to the output photodetector.",
+   "html": "Gravitational-wave astronomy exploits multiple, widely separated detectors to distinguish gravitational waves from local instrumental and environmental noise, to provide source sky localization, and to measure wave polarizations. The LIGO sites each operate a single Advanced LIGO detector [33], a modified Michelson interferometer (see Fig. 3) that measures gravitational-wave strain as a difference in length of its orthogonal arms. Each arm is formed by two mirrors, acting as test masses, separated by L<sub>x</sub> = L<sub>y</sub> = L = 4 km. A passing gravitational wave effectively alters the arm lengths such that the measured difference is ΔL(t) = δL<sub>x</sub> − δL<sub>y</sub> = h(t)L, where h is the gravitational-wave strain amplitude projected onto the detector. This differential length variation alters the phase difference between the two light fields returning to the beam splitter, transmitting an optical signal proportional to the gravitational-wave strain to the output photodetector.",
    "size": 10.5,
    "id": "b024",
    "glyph_fixed": 7
@@ -287,7 +287,7 @@
     560.1,
     586.1
    ],
-   "html": "To minimize additional noise sources, all components other than the laser source are mounted on vibration isolation stages in ultrahigh vacuum. To reduce optical phase fluctuations caused by Rayleigh scattering, the pressure in the 1.2-m diameter tubes containing the armcavity beams is maintained below 1 μPa.",
+   "html": "To minimize additional noise sources, all components other than the laser source are mounted on vibration isolation stages in ultrahigh vacuum. To reduce optical phase fluctuations caused by Rayleigh scattering, the pressure in the 1.2-m diameter tubes containing the arm-cavity beams is maintained below 1 μPa.",
    "size": 10.5,
    "id": "b028"
   },
@@ -2622,6 +2622,54 @@
  "pdf": "Abbott2016_PRL116_061102.pdf",
  "pages": 16,
  "glyph_aps": true,
+ "edits_log": {
+  "replace_multi": [
+   [
+    "b022",
+    "_f",
+    2
+   ],
+   [
+    "b053",
+    "ˆρ",
+    2
+   ]
+  ],
+  "replace_big": [
+   [
+    "b014",
+    " 0031-9007/16/116(6)/061102(16) Published by the American Physical Society",
+    ""
+   ],
+   [
+    "b044",
+    "pffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffiffi η<sub>c</sub> = 2E<sub>c</sub>/(1 + E<sub>n</sub>/E<sub>c</sub>)",
+    "η<sub>c</sub> = √[2E<sub>c</sub>/(1 + E<sub>n</sub>/E<sub>c</sub>)]"
+   ],
+   [
+    "b076",
+    "LIGOandconstructionandoperationoftheGEO600detector",
+    "LIGO and construction and operation of the GEO 600 detector"
+   ],
+   [
+    "b076",
+    "AustralianResearchCouncil.Theauthorsgratefullyacknowledge",
+    "Australian Research Council. The authors gratefully acknowledge"
+   ],
+   [
+    "b076",
+    "theVirgodetector,andforthecreationandsupportoftheEGO consortium.Theauthorsalsogratefullyacknowledgeresearch",
+    "the Virgo detector, and for the creation and support of the EGO consortium. The authors also gratefully acknowledge research"
+   ]
+  ],
+  "set": [
+   [
+    "b020",
+    "�5 �<sub>3/5</sub> (m1 + m2)1/5 = c3G 96 π−8/3f−11/3 _f (m1m2)3/5",
+    "ℳ = (m1 m2)^(3/5) / (m1 + m2)^(1/5) = (c^3/G) [(5/96) π^(−8/3) f^(−11/3) ḟ]^(3/5)"
+   ]
+  ]
+ },
  "meta": {
   "short": "Abbott2016_GW150914",
   "title": "Observation of Gravitational Waves from a Binary Black Hole Merger",

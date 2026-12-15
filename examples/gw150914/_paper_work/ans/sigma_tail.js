@@ -1,4 +1,4 @@
-/* #3 有意度（σ）と「雑音だけでこれ以上が出る確率」（動かせる図）：σ を動かすと、正規分布の裾の確率が縦の対数で下がっていく。つまみ：有意度 */
+/* #15 有意度（σ）と「雑音だけでこれ以上が出る確率」（動かせる図）：σ を動かすと、正規分布の裾の確率が縦の対数で下がっていく。つまみ：有意度 */
 (function(){
   const ox=0.95, oy=0.7, W=3.7, H=2.9, XM=6, YM=9;
   function erfc(x){const z=Math.abs(x),t=1/(1+0.5*z);const r=t*Math.exp(-z*z-1.26551223+t*(1.00002368+t*(0.37409196+t*(0.09678418+t*(-0.18628806+t*(0.27886807+t*(-1.13520398+t*(1.48851587+t*(-0.82215223+t*0.17087277)))))))));return x>=0?r:2-r}
@@ -9,7 +9,7 @@
   const gy=gx.map(v=>by+bh*Math.exp(-v*v/2));
   PF.reg('sigma_tail',{
     w:7.6, h:4.1,
-    params:[{id:'s', label:'有意度', min:0.5, max:6, step:0.1, value:5.1, digits:1, unit:'σ'}],
+    params:[{id:'s', label:'有意度', min:0.5, max:6, step:0.1, value:4.6, digits:1, unit:'σ'}],
     check:[{s:2},{s:3},{s:6}],
     draw(g,p){const C=g.COL,L=g.LW;
       g.axes(ox,oy,W,H,{xl:'',yl:''});
