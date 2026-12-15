@@ -399,25 +399,20 @@ def main():
         lib = Path(__file__).resolve().parent.parent / "assets" / "jsfig.js"
         js_html = "\n".join([sc(lib.read_text(encoding="utf-8"))] + [sc((work / n).read_text(encoding="utf-8")) for n in js_files])
 
-    # 答えを足した時刻の記録（answers_log.json）：答えが増えた・文が変わったとき、その作り直しの時刻を付ける。
-    # HTML の「今回の回答」の絞り込みは、いちばん新しい時刻の答えを集める。記録がまだないとき（はじめて）は、
-    # いまある答えを「前からあるもの」（時刻なし）として始める
+    # 答えの記録（answers_log.json。答えの時刻の正本はここだけ）：答えごとに、どの作り直しで入ったか（fp＝その時の答えの指紋、
+    # t＝その作り直しの時刻）。前の作り直しのあとで増えた・文が変わった答えに、今の時刻を付ける。
+    # HTML の「今回の回答」はいちばん新しい時刻の答え、ライブ（live_server.py）は fp が今の答えと違う答えを「今回」にする。
+    # 記録が無いのは、答えの入った作り直しがまだ一度も無いとき（答えがあれば、作り直しは必ず記録を書く）なので、
+    # いまある答えは全部、前の作り直しのあとに足したもの＝今回の回答。
+    # （前は、記録が無いと answers_add.json に残った最後の1回の分だけを今回とし、ライブで1件ずつ取りこんだ残りを
+    #   「前からあるもの」にしていた。下書きは取りこむたびに書きかわるので、時刻の元にしない）
     log_path = work / "answers_log.json"
-    log = json.loads(log_path.read_text(encoding="utf-8")) if log_path.exists() else None
-    first, log = log is None, (log or {})
+    log = json.loads(log_path.read_text(encoding="utf-8")) if log_path.exists() else {}
     now, changed = time.strftime("%Y-%m-%dT%H:%M:%S"), False
-    # はじめてでも、いま取りこんだばかりの答え（answers_add.json にあるもの）は「今回の回答」にする。
-    # そうしないと、新しい作業フォルダの最初の答えが全部「前からあるもの」になり、絞り込みに出ない
-    fresh = set()
-    if first and (work / "answers_add.json").exists():
-        try:
-            fresh = set(json.loads((work / "answers_add.json").read_text(encoding="utf-8")))
-        except (ValueError, OSError):
-            fresh = set()
     for key, val in answers.items():
         fp = livelib.ans_fp(val)
         if key not in log or log[key].get("fp") != fp:
-            log[key] = {"fp": fp, "t": "" if (first and key not in fresh) else now}
+            log[key] = {"fp": fp, "t": now}
             changed = True
     for key in [k for k in log if k not in answers]:
         del log[key]

@@ -149,3 +149,29 @@ def test_answers_add_uses_this_papers_export(copy_built):
     assert "読めない書き出し：c_コメント.json" in r.out, r.out
     assert "このキーのコメントがない" not in r.out           # a の #1 に当たる（b の #9 ではない）
     assert "まだ答えのないコメント 3 件: #2・#3・#3-1" in r.out, r.out
+
+
+def test_first_rebuild_after_live_answers_marks_all_as_this_time(copy_built):
+    """はじめての作業フォルダで、ライブのように1件ずつ取りこんでから最初に作り直すと、取りこんだ答えが全部「今回の回答」。
+    前は answers_log.json が無いと、answers_add.json に残った最後の1件だけを今回にし、残りを時刻なしにしていた"""
+    work, html = copy_built["work"], copy_built["html"]
+    assert not (work / "answers_log.json").exists()      # 答えの入った作り直しは、まだ無い
+    write_json(work / "comments" / "x_コメント_1.json", export(comments(work)))
+    for key, text in (("#1", "振り子のこと。"), ("#2", "摩擦の力が速さに比例するから。"), ("#3", "減り方が指数関数だということ。")):
+        write_json(work / "answers_add.json", {key: text})
+        run("answers_add.py", work)
+    run("build_html.py", work, html)
+    page = html.read_text(encoding="utf-8")
+    anst = json.loads(re.search(r"^const ANST=(.*);", page, re.M).group(1))
+    assert sorted(anst) == ["#1", "#2", "#3"] and len(set(anst.values())) == 1 and all(anst.values()), anst
+    # 次の作り直しで足した答えだけが、新しい「今回」になる
+    log0 = json.loads((work / "answers_log.json").read_text(encoding="utf-8"))
+    import time
+    time.sleep(1.1)
+    write_json(work / "answers_add.json", {"r1": "時間がたつほど、減る量も小さくなる。"})
+    run("answers_add.py", work)
+    run("build_html.py", work, html)
+    anst = json.loads(re.search(r"^const ANST=(.*);", html.read_text(encoding="utf-8"), re.M).group(1))
+    newest = max(anst.values())
+    assert [k for k, t in anst.items() if t == newest] == ["r1"], anst
+    assert all(anst[k] == log0[k]["t"] for k in ("#1", "#2", "#3"))
