@@ -104,3 +104,20 @@ def test_odd_source_marks_and_readthrough_are_written_down():
     rd = (briefs / "通し読みの担当.md").read_text(encoding="utf-8")
     assert "edits.json も直さない" in rd and "件数の目安は無い" in rd and "pages_hi" in rd
     assert "直さなかった疑い" in guide.section("steps", "6")
+
+
+def test_answers_are_written_by_the_answerer():
+    """渡したあとのコメントに答えるのは回答の担当（答えの文と図をメインの会話に入れない）。依頼文は答え方の正本を指し、
+    写さない。メインは担当が動いているあいだ待ち受けを走らせない。手順書・SKILL.md・次の1手が同じことを言う"""
+    brief = (ROOT / "assets" / "briefs" / "回答の担当.md").read_text(encoding="utf-8")
+    for ref in ("guide.py answers", "guide.py answer-forms", "guide.py live コメントが来るたび", "answers_add.py",
+                "live_wait.py", "comments_read.py", "PYTHONUTF8=1"):
+        assert ref in brief, ref
+    assert "## 型" not in brief and "[式]" not in brief          # 答えの形は answer-forms.md が正本（写さない）
+    s6 = guide.section("steps", "6")
+    assert "回答の担当" in s6 and "live_wait.py` を走らせない" in s6
+    assert "回答の担当" in guide.section("live", "始める") and "回答の担当" in guide.section("answers", "流れ")
+    skill = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+    assert "**答えを書くのは回答の担当**" in skill and "`回答の担当`" in skill
+    src = (SCRIPTS / "next_step.py").read_text(encoding="utf-8")
+    assert src.count("回答の担当") >= 3

@@ -43,11 +43,13 @@ description: 論文に、ライブで図解が付くスキル。論文の PDF �
 | 4 | 確かめる | `check.py W` | `steps 4` |
 | 5 | HTML を作って【ブラウザで見る】 | `build_html.py W <出力フォルダ>/<HTML の名前>` | `steps 5` |
 | 5b | 事前のコメント：穴探しの担当 → 根の担当（別の目）→ 入れる → HTML を作り直す | `precomments.py W` | `steps 5b`・`穴探しの担当`・`根の担当` |
-| 6 | 渡す：確認 → ライブで出す →「完成品ができました」（番地と HTML のパス・使い方・自信のない所）→ 事前のコメントに1件ずつ答える | `check_done.py W` → `live_server.py W` → `live_wait.py W` | `steps 6`・`live 始める` |
+| 6 | 渡す：確認 → ライブで出す →「完成品ができました」（番地と HTML のパス・使い方・自信のない所）→ 回答の担当に頼む（事前のコメントに1件ずつ答え、読む人のコメントが来れば先に） | `check_done.py W` → `live_server.py W` →【並行して頼む】 | `steps 6`・`回答の担当` |
 
 コマンドは `python S/scripts/<名前>.py …`。
 
 ## コメントが来たら（中身は `guide.py answers`）
+
+**答えを書くのは回答の担当**（別のエージェント。依頼文は `guide.py 回答の担当`）。メインは頼んで、返ったら作り直しと伝えるをする。答えの文と図をメインの会話に入れない（メインは呼ばれるたびに会話を全部読み直すので、答えが積もると重く遅くなる）。担当が動いているあいだ、メインは `live_wait.py`・`comments_read.py` を走らせない。別のエージェントを起動できない道具では、メインが同じ依頼文のとおりに答える。
 
 - **「コメントの回答を再開して」「コメントした」「訳がおかしい」**：まず書き出しを拾って答え（拾う → 読む → 書く → 図 → 取りこむ → 伝える。`guide.py answers`）、そのあとライブで待つ
 - **ライブのページから届いたコメント**（`live_wait.py` の出力）：同じ考え方で答え、`answers_add.py` で返す（ページにそのまま出る）。次を待つ。区切りで作り直す（`guide.py live`）
@@ -80,6 +82,6 @@ description: 論文に、ライブで図解が付くスキル。論文の PDF �
 | `page` | ページの振る舞いを聞かれたとき・`assets/template.html` を直すとき |
 | `agents` | 中立の言葉の読み替え・置き場所・サンドボックス |
 | `tools` | scripts・assets の一覧と必要なもの |
-| `訳の担当`・`通し読みの担当`・`穴探しの担当`・`根の担当` | 担当への依頼文の雛形（`assets/briefs/`） |
+| `訳の担当`・`通し読みの担当`・`穴探しの担当`・`根の担当`・`回答の担当` | 担当への依頼文の雛形（`assets/briefs/`） |
 
 必要なもの：Python 3.10 以上と、PyMuPDF・Pillow・matplotlib・numpy（`pip install -r requirements.txt`）。動かせる図を確かめるには Edge か Chrome。スキャンの PDF を OCR で読むときだけ、Tesseract か Windows に入っている OCR。

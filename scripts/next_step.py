@@ -206,7 +206,7 @@ def plan(st):
         rows.append(("⚠", "ダウンロードに新しい書き出し：%s" % st["download"].name))
         return rows, ("python %s/scripts/comments_read.py %s で拾って答える" % (S, w), "guide.py answers")
     deliver = ("渡す：python %s/scripts/check_done.py %s → %s →「完成品ができました」と伝える（番地と HTML のパス）。"
-               "伝えてから、事前のコメントに答え始める" % (S, w, "ライブのサーバーを始める" if live else "HTML のパスと使い方"))
+               "伝えてから、回答の担当に【並行して頼む】（guide.py 回答の担当。答えの文と図をメインの会話に入れない）" % (S, w, "ライブのサーバーを始める" if live else "HTML のパスと使い方"))
     if live and not st["live"] and not st["todo_user"]:      # 読む人のコメントがあれば、もう渡してある
         if st["todo_ai"]:
             rows.append(("□", "事前のコメント %d 件：渡したあとで答える" % len(st["todo_ai"])))
@@ -219,10 +219,11 @@ def plan(st):
                      % (len(st["todo_ai"]), "・".join(st["todo_ai"][:12]))))
     if st["todo"]:
         if st["live"]:
-            how = "live_wait.py %s で拾って答える（読む人のコメントが先。事前のコメントは1件ずつ出る）" % w
-            return rows, (how, "guide.py live コメントが来るたび")
-        how = ("（まだ渡していなければ、先に %s）comments_read.py %s で拾って答える（読む人のコメントが先。事前のコメントは1件ずつ出る）"
-               % (deliver, w))
+            how = ("回答の担当に頼む（動いていれば任せたまま。担当が live_wait.py %s で拾って答える。読む人のコメントが先、"
+                   "事前のコメントは1件ずつ）" % w)
+            return rows, (how, "guide.py 回答の担当")
+        how = ("（まだ渡していなければ、先に %s）回答の担当に頼む（担当が comments_read.py %s で拾って答える。読む人のコメントが先、"
+               "事前のコメントは1件ずつ）" % (deliver, w))
         return rows, (how, "guide.py answers")
     rows.append(("✔", "コメント %d 件・まだ答えていないもの 0 件" % len(st["comments"])))
     if st["live"]:
