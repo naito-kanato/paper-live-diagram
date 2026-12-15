@@ -10,6 +10,11 @@
 - ⚠ は見て判断する（数字が訳にない・下付き上付きが減った・短すぎる・原文のまま・原文に数式の字形の化けの疑い）
 全文訳なので、段落を要約したり飛ばしたりしていないかを、数字と長さで見張るのが目的。
 長さの ⚠ は、英語などのラテン文字の論文を日本語に訳すときだけ（字数の比の線は、その組で決めたもの。ほかの組は線を持っていない）。
+
+訳のほかに、並べるだけの一覧（止めない。数を減らすための物ではなく、意図した直しかを人と AI が見るための物）：
+- 直す前後の差：取り出した文（raw.json）と edits.json を当てた文（paper.json）のブロックごとの差・消した本文・set・大きな replace・
+  何か所にも当たった replace（全部を W/edits_diff.md に。画面には多い順に少しだけ）
+- スキャンを AI が書き起こした（manual.json）とき：OCR の文（ocr.json）とブロックごとに突き合わせ、一致の低いブロック
 """
 import argparse
 import collections
@@ -27,6 +32,7 @@ except Exception:
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lang  # noqa: E402
 import glyphs  # noqa: E402
+import ocr  # noqa: E402
 from livelib import TRANSLATE  # noqa: E402
 TAGS = ("sub", "sup", "i", "b", "em", "strong")
 NUM = re.compile(r"\d+(?:\.\d+)?")
@@ -34,6 +40,158 @@ NUM = re.compile(r"\d+(?:\.\d+)?")
 
 def plain(s):
     return re.sub(r"</?(?:sub|sup|i|b|em|strong|br)>", "", s or "")
+
+
+# ---- 並べるだけの一覧の線（止めない。どちらも AI が決めた線で、見る所をしぼるためだけの物）
+SHOW = 10           # 画面に出す行の数（全部は edits_diff.md に）
+OCR_LOW = 0.85      # OCR の文との一致がこれより低いブロックを並べる。教科書の見開き2頁で、AI の書き起こしの本文の段落は
+                    # OCR と 88〜100% 一致し、OCR に無い文（AI が足した断り書き）は 18% だった（2026-12）
+BODY = ("title", "h2", "h3", "abstract", "p", "caption")
+
+
+def changed(a, b):
+    """a → b で変わった字の数（置きかえ・足した・消した字。並びの差は数えない）"""
+    import difflib
+    sm = difflib.SequenceMatcher(None, a, b, autojunk=False)
+    return sum(max(i2 - i1, j2 - j1) for op, i1, i2, j1, j2 in sm.get_opcodes() if op != "equal")
+
+
+def expand(items, order):
+    out = []
+    for it in items or []:
+        if ".." in it:
+            x, y = it.split("..")
+            if x in order and y in order:
+                out.extend(order[order.index(x):order.index(y) + 1])
+        else:
+            out.append(it)
+    return out
+
+
+def head(t, n=40):
+    t = re.sub(r"\s+", " ", t).strip()
+    return t[:n] + ("…" if len(t) > n else "")
+
+
+def edits_report(work, data):
+    """直す前後の差（raw.json → paper.json）→ (画面の行, ファイルの行)。raw.json が無ければ空"""
+    rp = work / "raw.json"
+    if not rp.exists():
+        return [], []
+    raw = json.loads(rp.read_text(encoding="utf-8"))["blocks"]
+    ep = work / "edits.json"
+    ed = json.loads(ep.read_text(encoding="utf-8")) if ep.exists() else {}
+    order = [b["id"] for b in raw]
+    rtext = {b["id"]: plain(b["html"]) for b in raw}
+    rtype = {b["id"]: b["type"] for b in raw}
+    into = {}           # 消えた ID → つないだ先（merge）
+    for grp in ed.get("merge") or []:
+        g = expand(grp, order)
+        for i in g[1:]:
+            into[i] = g[0]
+    drop = set(expand(ed.get("drop"), order))
+
+    def home(pid):      # paper.json の ID → もとのブロック（split の切れ端 b045a は b045）
+        if pid in rtext:
+            return pid
+        m = re.match(r"^(.*?)([a-z]+)$", pid)
+        return m.group(1) if m and m.group(1) in rtext else None
+
+    after = {}
+    for b in data["blocks"]:
+        h = home(b["id"])
+        if h is not None:
+            after.setdefault(h, []).append(plain(b["html"]))
+    before = {}
+    for i in order:
+        k = into.get(i, i)
+        if k in after:
+            before.setdefault(k, []).append(rtext[i])
+    rows = []
+    for k in order:
+        if k in after:
+            a, z = "".join(before.get(k, [])), "".join(after[k])
+            n = changed(a, z)
+            if n:
+                rows.append((n, k, len(a), a, z))
+    gone = [i for i in order if i not in after and i not in into]
+    dropped = [i for i in gone if i in drop]
+    lost = [i for i in gone if i not in drop]
+    body_drop = [i for i in dropped if rtype[i] in BODY]
+    log = data.get("edits_log") or {}
+    sets, big, multi = log.get("set") or [], log.get("replace_big") or [], log.get("replace_multi") or []
+    nchg = sum(r[0] for r in rows)
+    summary = ("文が変わったブロック %d（変わった字 %d）・消した本文のブロック %d（%d 字）・set %d・大きな replace %d・"
+               "何か所にも当たった replace %d" % (len(rows), nchg, len(body_drop), sum(len(rtext[i]) for i in body_drop),
+                                               len(sets), len(big), len(multi)))
+    screen = ["直す前後の差（raw.json → paper.json。並べるだけ：意図した直しかを見る。数を減らす物ではない）："
+              "%s。全部は %s" % (summary, (work / "edits_diff.md").name)]
+    for n, k, la, a, z in sorted(rows, key=lambda r: (-r[0], r[1]))[:SHOW]:
+        screen.append("  ・%s：%d 字 / %d 字が変わった" % (k, n, la))
+    for bid, old, cnt in multi:
+        screen.append("  ・replace %s「%s」：%d か所に当たった" % (bid, head(old, 20), cnt))
+    for bid, old, new in sets:
+        screen.append("  ・set %s：「%s」→「%s」" % (bid, head(plain(old), 20), head(plain(new), 20)))
+    if lost:
+        screen.append("  ・行き先の分からないブロック（edits.json の drop にも merge にも無いのに無い）：%s" % "・".join(lost))
+    md = ["# 直す前後の差（raw.json → paper.json）", "",
+          "check.py が書く。並べるだけの一覧で、止めない。数を減らすための物ではなく、意図した直しかを見るための物。",
+          "字はタグ（<i> <sub> など）を除いて数える。split の切れ端（b045a）は、もとのブロック（b045）にまとめて比べる。", "",
+          summary]
+
+    def table(title, cols, items):
+        md.extend(["", "## " + title, ""])
+        if not items:
+            md.append("（なし）")
+            return
+        md.extend(["| %s |" % " | ".join(cols), "|%s" % ("---|" * len(cols))])
+        md.extend("| %s |" % " | ".join(str(c).replace("|", "¦") for c in it) for it in items)
+
+    table("文が変わったブロック（変わった字の多い順）", ["ID", "変わった字 / もとの字", "もと", "あと"],
+          [(k, "%d / %d" % (n, la), head(a), head(z)) for n, k, la, a, z in sorted(rows, key=lambda r: (-r[0], r[1]))])
+    table("消した本文（drop。種類が %s のもの）" % "・".join(BODY), ["ID", "種類", "字", "書き出し"],
+          [(i, rtype[i], len(rtext[i]), head(rtext[i])) for i in body_drop])
+    table("set（ブロックの文を丸ごと置きかえた）", ["ID", "もと", "あと"], [(b, head(plain(o)), head(plain(n))) for b, o, n in sets])
+    table("大きな replace（古い・新しい文字列のどちらかが、extract.py の REPLACE_BIG 字以上）", ["ID", "古い", "新しい"],
+          [(b, head(plain(o)), head(plain(n))) for b, o, n in big])
+    table("何か所にも当たった replace（当たった所を全部置きかえた）", ["ID", "古い", "当たった数"],
+          [(b, head(plain(o)), c) for b, o, c in multi])
+    if lost:
+        table("行き先の分からないブロック", ["ID"], [(i,) for i in lost])
+    return screen, md
+
+
+def ocr_report(work, data):
+    """manual.json（AI の書き起こし）と OCR の文の突き合わせ → (画面の行, ファイルの行)"""
+    if not (work / "manual.json").exists():
+        return [], []
+    op = work / "ocr.json"
+    if not op.exists():
+        return (["OCR の文との突き合わせ：ocr.json が無いので、していない（Tesseract か Windows の OCR があれば、"
+                 "extract.py --ocr で作れる。guide.py scan）"], [])
+    d = json.loads(op.read_text(encoding="utf-8"))
+    rows = ocr.compare(data["blocks"], ocr.ocr_texts(d))
+    if not rows:
+        return ["OCR の文との突き合わせ：突き合わせるブロックが無い"], []
+    tot, err = sum(r[2] for r in rows), sum(r[3] for r in rows)
+    low = sorted((r for r in rows if r[3] > (1 - OCR_LOW) * r[2]), key=lambda r: (r[3] / r[2], r[0]), reverse=True)
+    line = ("OCR の文との突き合わせ（manual.json の書き起こし。ブロックごとに頁の中のどこにでも当てるので、並べ方のずれは数えない。"
+            "並べるだけ）：全体の一致 %.1f%%（%d 字）・%d%% 未満のブロック %d" % (100 - 100 * err / tot, tot, round(OCR_LOW * 100), len(low)))
+    screen = [line] + ["  ・%s（p.%s）：一致 %.0f%%（%d 字）。頁の画像で、抜け・足した文・読み違いがないか見る"
+                       % (r[0], r[1], 100 - 100 * r[3] / r[2], r[2]) for r in low[:SHOW]]
+    md = ["", "# OCR の文との突き合わせ（manual.json）", "", line, "", "| ID | 頁 | 字 | 一致 |", "|---|---|---|---|"]
+    md += ["| %s | %s | %d | %.0f%% |" % (r[0], r[1], r[2], 100 - 100 * r[3] / r[2]) for r in low]
+    return screen, md
+
+
+def reports(work, data):
+    """並べるだけの一覧を出し、W/edits_diff.md に書く"""
+    s1, m1 = edits_report(work, data)
+    s2, m2 = ocr_report(work, data)
+    if m1 or m2:
+        (work / "edits_diff.md").write_text("\n".join(m1 + m2) + "\n", encoding="utf-8")
+    for line in s1 + s2:
+        print(line)
 
 
 def main():
@@ -64,6 +222,7 @@ def main():
             print("  ✘ " + e)
         for w in gw:
             print("  ⚠ " + w)
+        reports(work, data)
         sys.exit(1 if err else 0)
     ja_path = work / p["tr"]
     ja = json.loads(ja_path.read_text(encoding="utf-8")) if ja_path.exists() else {}
@@ -133,6 +292,7 @@ def main():
         print("  ✘ " + e)
     for w in warn:
         print("  ⚠ " + w)
+    reports(work, data)
     sys.exit(1 if err else 0)
 
 

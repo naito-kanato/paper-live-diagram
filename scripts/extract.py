@@ -4,12 +4,15 @@
 
 使い方:
     python extract.py 論文.pdf 作業フォルダ
+    python extract.py 論文.pdf 作業フォルダ --ocr jpn     文字の層がないスキャン（英語は eng）。references/scan.md
 
 作業フォルダにできるもの:
     pages/pNN.png   各頁の画像（100 dpi。1 px = 0.72 pt）。段組みや図の範囲を目で確かめる用
     figs/*.webp     図と式の切り抜き
     paper.json      段落（ブロック）と図の一覧。build_html.py と check.py が読む
-    outline.md      ブロックの一覧（ID・種類・頁・範囲・書き出し）。直す所を探す用
+    outline.md      ブロックの一覧（ID・種類・頁・範囲・書き出し・直す所の印）。直す所を探す用
+    raw.json        edits.json を当てる前のブロック（check.py が、直す前後の差を出すのに使う）
+    スキャンのとき：pages_hi/（帯の画像。印の所を読む用）・ocr.json（OCR の結果。ocr.py）
 
 作業フォルダに edits.json があれば、取り出した結果に当ててから paper.json を書く。
 ブロックの ID は edits.json を当てる前の順で決まるので、何度やり直しても変わらない。
@@ -27,6 +30,7 @@ import fitz  # PyMuPDF
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import glyphs  # noqa: E402
+import ocr as ocrmod  # noqa: E402
 
 try:
     sys.stdout.reconfigure(encoding="utf-8")
@@ -39,7 +43,7 @@ MATH_RE = re.compile(r"Math|CMMI|CMSY|CMEX|MSAM|MSBM|Symbol|MTSY|MTEX|rsfs", re.
 CAP_RE = re.compile(
     r"^\s*((?:Extended\s+Data\s+|Supplementary\s+|Supplemental\s+)?(?:Fig(?:ure)?\.?|Table|Scheme|図|表))\s*(S?\d+(?:\.\d+)?)\s*([|:.．]?)",
     re.I)
-CJK_RE = re.compile(r"[　-ヿ一-鿿＀-￯]")
+CJK_RE = ocrmod.CJK_RE      # 日本語・中国語の字（定義は ocr.py。OCR の語のつなぎ方と同じ物）
 REF_HEAD_RE = re.compile(r"^(references?( and notes)?|bibliography|参考文献|文献)$", re.I)
 REF_START_RE = re.compile(r"^\s*\[?(\d{1,3})[\].]?\s+\S")
 REF_BR_RE = re.compile(r"^\s*\[(\d{1,3})\]\s*\S")          # [12] の形の参考文献（PRL など）
@@ -66,6 +70,10 @@ SMALL = 0.93          # 本文より小さい字（所属・脚注・図の中�
 LARGE = 1.12          # 本文より大きい字（要旨など）：B の 112% より大きい
 PARA_GAP = 1.55       # 行の間が、ふだんの行の送りの 1.55 倍より空いたら、新しい段落
 COL_GUTTER = 20       # 頁のまん中から左右 20 pt をまたぐブロックは、段抜き（段をまたぐ見出し・図・式）
+PARA_LONG = 1500      # これより長い段落は、段落がくっついていないか見る候補（outline.md の「？切れ目」）。references/steps.md の 2 の目安と同じ
+REPLACE_BIG = 40      # edits.json の replace で、古い・新しい文字列のどちらかがこの字数以上なら「大きな replace」（check.py が一覧に出す）。
+                      # edits.md の「直す所だけを短く書く」から AI が決めた線（測った根拠はない）
+SCAN_CHARS = 200      # 1頁あたりの字数がこれより少なければ、文字の層がない（スキャン）とみなす
 
 
 class ExtractError(Exception):
@@ -341,19 +349,23 @@ def fig_label(prefix, num):
 
 
 # ---------------------------------------------------------------- 取り出しの本体
-def extract(pdf, ocr=None, warn=None):
-    """warn：止めるほどではないが、読む人が知るべきこと（文の一覧に足す。main が「！」で出す）"""
+def extract(pdf, ocr=None, warn=None, ocr_pages=None):
+    """warn：止めるほどではないが、読む人が知るべきこと（文の一覧に足す。main が「！」で出す）。
+    ocr：Tesseract で読む言語（page_frags）。ocr_pages：Windows の OCR で読んだ頁（ocr.json の pages。ocr.py が切れ端にする）"""
     doc = fitz.open(pdf)
     pages = []
     all_frags = []
-    for page in doc:
-        fr = page_frags(page, ocr)
+    for pno, page in enumerate(doc):
+        fr = ocrmod.frags(ocr_pages[pno]["lines"]) if ocr_pages is not None else page_frags(page, ocr)
         pages.append(fr)
         all_frags.extend(fr)
+    if ocr_pages is not None:
+        ocrmod.snap_sizes(all_frags)
     nchar = sum(len(f["text"]) for f in all_frags)
-    if nchar < 200 * len(doc) and not ocr:
+    scan = nchar < SCAN_CHARS * len(doc) and not ocr and ocr_pages is None
+    if scan:
         print("  ！文字の層がほとんどありません（%d 頁で %d 字）。スキャンの PDF のようです。" % (len(doc), nchar))
-        print("    → --ocr eng（日本語は jpn）で OCR するか、references/scan.md の手順で進める（guide.py scan）")
+        print("    → --ocr jpn（英語は eng）で OCR する（Tesseract か、Windows に入っている OCR を使う）。guide.py scan")
     B = body_size(all_frags)
 
     # ヘッダー・フッター（多くの頁の上下の端に、同じ文で出るもの）
@@ -470,7 +482,9 @@ def extract(pdf, ocr=None, warn=None):
                     top = max(top, g["y1"])
             band = (top + 0.5, cb[1] - 0.5)
             inside = [r for r in gr if r[1] >= band[0] - 2 and r[3] <= band[1] + 2 and r[3] - r[1] + r[2] - r[0] > 2]
-            labels = [g for g in fr if id(g) not in cap_frags and not is_body(g) and g["y0"] >= band[0] - 2 and g["y1"] <= band[1] + 2]
+            # 見開きのスキャン（OCR の切れ端の side が L・R）では、図は説明文と同じ側の頁の中だけ（反対の頁の短い行を図に入れない）
+            labels = [g for g in fr if id(g) not in cap_frags and not is_body(g) and g["y0"] >= band[0] - 2 and g["y1"] <= band[1] + 2
+                      and g.get("side", "") == f.get("side", "")]
             # 図の横に本文が並ぶとき（片方の段だけの図）は、本文の段にあるものを図に入れない
             side = [g for g in fr if id(g) not in cap_frags and is_body(g) and band[0] <= (g["y0"] + g["y1"]) / 2 <= band[1]]
             if side:
@@ -497,7 +511,8 @@ def extract(pdf, ocr=None, warn=None):
                         bot = min(bot, g["y0"])
                 band2 = (cb[3] + 0.5, bot - 0.5)
                 inside = [r for r in gr if r[1] >= band2[0] - 2 and r[3] <= band2[1] + 2]
-                labels = [g for g in fr if id(g) not in cap_frags and not is_body(g) and g["y0"] >= band2[0] - 2 and g["y1"] <= band2[1] + 2]
+                labels = [g for g in fr if id(g) not in cap_frags and not is_body(g) and g["y0"] >= band2[0] - 2
+                          and g["y1"] <= band2[1] + 2 and g.get("side", "") == f.get("side", "")]
                 if inside or len(labels) >= 3:
                     xs0 = [r[0] for r in inside] + [g["x0"] for g in labels]
                     xs1 = [r[2] for r in inside] + [g["x1"] for g in labels]
@@ -749,7 +764,16 @@ def extract(pdf, ocr=None, warn=None):
         b["id"] = "b%03d" % i
         b.pop("_cur", None)
     meta = {k: v for k, v in (doc.metadata or {}).items() if v and k in ("title", "author", "subject")}
-    return doc, {"body_size": B, "meta_pdf": meta, "blocks": blocks, "figures": figures}
+    out = {"body_size": B, "meta_pdf": meta, "blocks": blocks, "figures": figures}
+    if scan or ocr or ocr_pages is not None:
+        out["scan"] = True
+    if ocr:     # Tesseract で読んだ行（ocr.json に残し、check.py が AI の書き起こしと突き合わせる）
+        out["_ocr_pages"] = [{"page": pno + 1, "w": round(doc[pno].rect.width, 2), "h": round(doc[pno].rect.height, 2),
+                              "lines": [{"side": "", "text": f["text"],
+                                         "words": [{"t": f["text"], "x0": round(f["x0"], 2), "y0": round(f["y0"], 2),
+                                                    "x1": round(f["x1"], 2), "y1": round(f["y1"], 2)}]} for f in fr]}
+                             for pno, fr in enumerate(pages)]
+    return doc, out
 
 
 # ---------------------------------------------------------------- edits.json を当てる
@@ -826,18 +850,29 @@ def apply_edits(data, ed):
             first["html"] = (a[:-1] + c) if (m1 and m2) else (a + " " + c)
         for k in sorted(ks[1:], reverse=True):
             del blocks[k]
+    log = {"replace_multi": [], "replace_big": [], "set": []}     # check.py が「直す前後の差」に並べる
     for bid, pairs in (ed.get("replace") or {}).items():
         k = find(bid)
         if k is None:
             continue
         for old, new in pairs:
-            if old not in blocks[k]["html"]:
+            n = blocks[k]["html"].count(old) if old else 0
+            if n == 0:
                 warn.append("replace: %s に「%s」がありません" % (bid, old))
+            elif n > 1:
+                # 置きかえは、そのブロックの中で当たった所を全部。1か所のつもりなら、前後の字を足して1か所にしぼる
+                warn.append("replace: %s の「%s」は %d か所に当たり、全部を置きかえました（1か所だけなら、前後の字を足してしぼる）"
+                            % (bid, old, n))
+                log["replace_multi"].append([bid, old, n])
+            if max(len(strip_tags(old)), len(strip_tags(new))) >= REPLACE_BIG:
+                log["replace_big"].append([bid, old, new])
             blocks[k]["html"] = blocks[k]["html"].replace(old, new)
     for bid, text in (ed.get("set") or {}).items():
         k = find(bid)
         if k is not None:
+            log["set"].append([bid, blocks[k]["html"], text])
             blocks[k]["html"] = text
+    data["edits_log"] = log
     for bid, typ in (ed.get("type") or {}).items():
         for i in expand_ids([bid], [b["id"] for b in blocks]):
             k = find(i)
@@ -952,18 +987,59 @@ def render_tex(tex, path, dpi=EQ_DPI, size=9.5):
     return im.size
 
 
-def write_outline(data, path):
+TEXT_TYPES = ("p", "abstract")        # 段落の切れ目の候補を見る種類
+LOWER_START_RE = re.compile(r"^(?:[a-z]|[をがにへはの、，。．）)])")   # 小文字（日本語は助詞・句読点）で始まる＝前の段落の続きの候補
+
+
+def breaks(blocks):
+    """段落の切れ目の候補 → {ID: [理由]}。式（eq）をはさむ続き（式の前で切れ、式の後ろが「where」「となる」で始まる）は数えない。
+    候補は見る所の印で、直す義務ではない（式の後ろの続き・箇条書きなど、そのままでよいものもある）"""
+    out = {}
+    for i, b in enumerate(blocks):
+        if b["type"] not in TEXT_TYPES:
+            continue
+        t = strip_tags(re.sub(r"<sup>.*?</sup>", "", b["html"])).strip()
+        if not t:
+            continue
+        prev = blocks[i - 1] if i > 0 else None
+        nxt = blocks[i + 1] if i + 1 < len(blocks) else None
+        why = []
+        if not SENT_END_RE.search(t) and nxt is not None and nxt["type"] in TEXT_TYPES:
+            why.append("文の途中で終わる")
+        if LOWER_START_RE.match(t) and prev is not None and prev["type"] in TEXT_TYPES:
+            why.append("小文字で始まる" if re.match(r"[a-z]", t) else "続きの字で始まる")
+        if len(t) > PARA_LONG:
+            why.append("%d 字と長い" % len(t))
+        if why:
+            out[b["id"]] = why
+    return out
+
+
+def write_outline(data, path, bands=None, doc=None):
+    cut = breaks(data["blocks"])
     rows = ["# ブロックの一覧（%d 個。本文の文字 %.1f pt）" % (len(data["blocks"]), data["body_size"]), "",
             "種類: title 題 / h2・h3 見出し / abstract 要旨 / p 段落 / caption 図の説明 / eq 式（画像にする） / "
             "ref 参考文献 / small 小さい字（所属・注など。訳さない）",
             "⚠式 ＝ 本文の中に分数などの積み重なった式があり、文字の順が崩れていることが多い（頁の画像と見比べて replace で直す）",
-            "⚠字形 ＝ 数式の記号の字形の化けの疑い（APS の PDF の ½ � ＝[ ]、pffi… ＝根号、ˆρ ＝ρ̂、_f ＝ḟ など）。頁の画像で確かめて replace で直す", "",
-            "| ID | 種類 | 頁 | 字数 | 範囲 (pt) | 書き出し … 終わり |", "|---|---|---|---|---|---|"]
+            "⚠字形 ＝ 数式の記号の字形の化けの疑い（APS の PDF の ½ � ＝[ ]、pffi… ＝根号、ˆρ ＝ρ̂、_f ＝ḟ など）。頁の画像で確かめて replace で直す",
+            "？切れ目 ＝ 段落の切れ目の候補（文の途中で終わる・小文字や続きの字で始まる・%d 字より長い）。頁の画像で確かめ、"
+            "merge・split で直す（そのままでよいものもある）" % PARA_LONG]
+    if data.get("ocr"):
+        rows.append("⚠OCR ＝ OCR の読み違いの疑い（式・添字・ギリシャ文字・それに似たかな）。（ ）の所だけを、帯の画像（pages_hi/。"
+                    "下の表）と見比べ、違っていれば replace で直す（添字は <sub>、変数は <i>）。式（eq）は読みを set で書くか tex で描き直す")
+    rows += ["", "| ID | 種類 | 頁 | 字数 | 範囲 (pt) | 書き出し … 終わり |", "|---|---|---|---|---|---|"]
     for b in data["blocks"]:
         t = strip_tags(b["html"]).replace("|", "¦")
         head = t[:46] + (" … " + t[-22:] if len(t) > 76 else t[46:])
         typ = b["type"] + ("→" + b["fig"] if b.get("fig") else "") + (" ⚠式" if b.get("warn") else "") \
             + (" ⚠字形（%s）" % "・".join(b["glyph"]) if b.get("glyph") else "")
+        if b.get("ocr"):
+            band = ocrmod.band_of(doc[b["page"] - 1].rect.width, doc[b["page"] - 1].rect.height, b["bbox"]) if doc else None
+            marks = [m.replace("|", "¦") for m in b["ocr"]]
+            typ += " ⚠OCR（%s%s%s）" % ("帯 p%02d%s：" % (b["page"], band) if band else "", "・".join(marks[:8]),
+                                        " ほか %d" % (len(marks) - 8) if len(marks) > 8 else "")
+        if b["id"] in cut:
+            typ += " ？切れ目（%s）" % "・".join(cut[b["id"]])
         rows.append("| %s | %s | %d | %d | %s | %s |" % (
             b["id"], typ, b["page"], len(t), ",".join(str(int(v)) for v in b["bbox"]), head))
     rows += ["", "## 図", "", "| ID | 名前 | 頁 | 範囲 (pt) | ファイル |", "|---|---|---|---|---|"]
@@ -971,6 +1047,11 @@ def write_outline(data, path):
         rows.append("| %s | %s | %d | %s | %s |" % (
             f["id"], f["label"], f["page"], ",".join(str(int(v)) for v in f["bbox"]) if f.get("bbox") else "（範囲なし）",
             f.get("file") or "—"))
+    if bands:
+        rows += ["", "## 帯の画像（pages_hi/。%d dpi：帯の px × %.4f ＋ 帯の左上 ＝ 頁の pt）" % (ocrmod.HI_DPI, 72 / ocrmod.HI_DPI), "",
+                 "| ファイル | 頁 | 範囲 (pt) |", "|---|---|---|"]
+        for name, pno, r in bands:
+            rows.append("| %s | %d | %s |" % (name, pno, ",".join(str(int(v)) for v in r)))
     Path(path).write_text("\n".join(rows) + "\n", encoding="utf-8")
 
 
@@ -979,7 +1060,10 @@ def main():
     ap.add_argument("pdf")
     ap.add_argument("work", help="作業フォルダ")
     ap.add_argument("--no-pages", action="store_true", help="頁の画像を作り直さない")
-    ap.add_argument("--ocr", metavar="LANG", help="文字の層がないスキャンの PDF を OCR で読む（Tesseract が必要。eng・jpn など）")
+    ap.add_argument("--ocr", metavar="LANG", help="文字の層がないスキャンの PDF を OCR で読む（jpn・eng など。Tesseract か、"
+                    "Windows に入っている OCR を使う）")
+    ap.add_argument("--ocr-engine", choices=("auto", "tesseract", "windows"), default="auto",
+                    help="どの OCR で読むか（auto：Tesseract があればそれ、なければ Windows の OCR）")
     a = ap.parse_args()
     work = Path(a.work)
     (work / "pages").mkdir(parents=True, exist_ok=True)
@@ -994,10 +1078,28 @@ def main():
             sys.exit("edits.json が JSON として読めません: %s" % e)
 
     early = []         # 取り出しの途中で見つけたこと（最後に「！」で出す）
+    engine, ocr_doc = None, None
+    if a.ocr:
+        try:
+            with fitz.open(a.pdf) as d0:
+                engine, ocr_doc = ocrmod.read(d0, a.pdf, a.ocr, work, a.ocr_engine)
+        except ocrmod.OcrError as e:
+            sys.exit("OCR を動かせません：%s ／ Tesseract を入れるか、Windows で走らせるか、references/scan.md の"
+                     "「OCR が使えないとき」（頁の画像を読んで manual.json を書く。guide.py scan）で進める" % e)
     try:
-        doc, data = extract(a.pdf, a.ocr, early)
+        doc, data = extract(a.pdf, a.ocr if engine == "tesseract" else None, early,
+                            ocr_doc["pages"] if ocr_doc else None)
     except ExtractError as e:
         sys.exit(str(e))
+    tess_pages = data.pop("_ocr_pages", None)
+    if tess_pages is not None:
+        ocrmod.save(work, a.pdf, "tesseract", a.ocr, tess_pages)
+    if engine:
+        data["ocr"] = {"engine": engine, "lang": a.ocr}
+        # OCR で読んだブロックの文を、取り出しの流れの順で ocr.json に残す（check.py が manual.json の書き起こしと突き合わせる）
+        od = json.loads((work / "ocr.json").read_text(encoding="utf-8"))
+        od["blocks"] = [{"id": b["id"], "page": b["page"], "type": b["type"], "html": b["html"]} for b in data["blocks"]]
+        (work / "ocr.json").write_text(json.dumps(od, ensure_ascii=False, indent=1), encoding="utf-8")
     man = work / "manual.json"
     if man.exists():
         # スキャンの PDF で、頁の画像を読んで手で書いたブロック（references/scan.md）
@@ -1009,6 +1111,8 @@ def main():
                                    **({"fig": b["fig"]} if b.get("fig") else {}), **({"n": b["n"]} if b.get("n") else {}),
                                    **({"tex": b["tex"]} if b.get("tex") else {})})
         data["figures"] = []
+        data["scan"] = True
+        data.pop("ocr", None)       # 本文は OCR ではなく、AI の書き起こし（ocr.json があれば check.py が突き合わせる）
         print("manual.json のブロック %d 個を使います（PDF からの文字の取り出しは使わない）" % len(mb))
     data["pdf"] = Path(a.pdf).name          # 名前だけ（手元の場所は残さない。使うのは名前の幹だけ）
     data["pages"] = len(doc)
@@ -1028,12 +1132,29 @@ def main():
     for b in data["blocks"]:
         if b.get("glyph") and b["type"] != "eq":
             b["warn"] = "式"
+    if data.get("ocr"):
+        for i, page in enumerate(doc, 1):
+            ocrmod.widen_eqs(data["blocks"], page.rect.width, page.rect.height, i, set((ed or {}).get("image") or {}))
+    if data.get("ocr"):
+        # OCR の式・記号の疑い（edits.json を当てたあとの文で。タグで直した所は数えない）。式（eq）は、読みの文が OCR のままか
+        fixed_eq = set((ed or {}).get("set") or {}) | set((ed or {}).get("tex") or {})
+        for b in data["blocks"]:
+            if b["type"] == "eq":
+                if b["id"] not in fixed_eq and not b.get("tex"):
+                    b["ocr"] = ["式の読み"]
+            elif b["type"] != "ref":
+                s = ocrmod.suspects(b["html"])
+                if s:
+                    b["ocr"] = s
 
     if not a.no_pages:
         for i, page in enumerate(doc, 1):
             p = work / "pages" / ("p%02d.png" % i)
             if not p.exists():
                 page.get_pixmap(dpi=PAGE_DPI).save(p)
+    bands = None
+    if data.get("scan"):     # 帯の画像（スキャンの字を読む用。--no-pages でも、無い帯だけは作る）
+        bands = ocrmod.write_bands(doc, work / "pages_hi")
 
     for old in (work / "figs").glob("*.webp"):
         old.unlink()
@@ -1065,7 +1186,7 @@ def main():
                 b["file"], b["w"], b["h"] = name, size[0], size[1]
 
     (work / "paper.json").write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-    write_outline(data, work / "outline.md")
+    write_outline(data, work / "outline.md", bands, doc)
 
     n = collections.Counter(b["type"] for b in data["blocks"])
     print("頁 %d・ブロック %d（%s）・図 %d" % (
@@ -1084,6 +1205,11 @@ def main():
         print("  ！字形の化けの疑い %d ブロック（頁の画像で確かめ、edits.json の replace で直す。outline.md の ⚠字形）：" % len(left))
         for bid, labels in left.items():
             print("    %s：%s" % (bid, "・".join(labels)))
+    if data.get("ocr"):
+        n_ocr = sum(1 for b in data["blocks"] if b.get("ocr"))
+        print("OCR（%s）で読みました。式・記号の疑いの印（outline.md の ⚠OCR）のあるブロック %d 個：印の所だけを、"
+              "書いてある帯の画像（pages_hi/）と見比べて直す（guide.py scan）" % (
+                  {"windows": "Windows の OCR", "tesseract": "Tesseract"}[data["ocr"]["engine"]], n_ocr))
     print("一覧: %s" % (work / "outline.md"))
 
 

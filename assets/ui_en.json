@@ -149,6 +149,7 @@
  "原文のライセンス：%s。このページは、原文の文字と図を取り出して並べ直し、%s（AI による翻訳。著者・出版社の確認は受けていない）を加えたもの。": "License of the original: %s. This page rearranges the text and figures extracted from the original and adds a %s (machine translation by AI, not checked by the authors or the publisher).",
  "このページは、原文の文字と図を取り出して並べ直し、%s（AI による翻訳）を加えた、自分の学習のための写し。配布・公開はしない。": "This page is a copy for personal study that rearranges the text and figures extracted from the original and adds a %s (machine translation by AI). Do not distribute or publish it.",
  "本文は、スキャンした頁の画像を AI が読んで起こしたもの。読み違いが残りうるので、数字・記号・式は元の頁で確かめる。": "The text was transcribed by AI from scanned page images. Misreadings may remain, so check numbers, symbols and equations against the original pages.",
+ "本文は、スキャンした頁を OCR で読んだもの（式・記号の疑いの所は、頁の画像と見比べて直した）。読み違いが残りうるので、数字・記号・式は元の頁で確かめる。": "The text was read from scanned pages by OCR (places that looked like misread equations or symbols were checked against the page images). Misreadings may remain, so check numbers, symbols and equations against the original pages.",
  "訳に疑問がある所は原文に切り替えて確かめる（段落の右の ⇄ で、その段落だけ並べて見られる）。": "Where the translation is doubtful, switch to the original (⇄ at the right of a paragraph shows that paragraph side by side).",
  "c.block+'・'+where(c)": "c.block+' · '+where(c)",
  "(s.unreadable||[]).join('・')": "(s.unreadable||[]).join(', ')",

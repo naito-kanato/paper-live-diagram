@@ -51,6 +51,8 @@ def main():
         if b["id"] not in seen or (a.need and b["type"] not in TRANSLATE):
             continue
         tag = b["type"] + ("→" + b["fig"] if b.get("fig") else "") + (" ⚠式" if b.get("warn") else "")
+        if b.get("ocr"):        # OCR の読み違いの疑いの所（extract.py。帯の画像と見比べる）
+            tag += " ⚠OCR（%s）" % "・".join(b["ocr"])
         print("[%s] %s p.%s" % (b["id"], tag, b["page"]))
         print(b["html"])
         if a.ja:
