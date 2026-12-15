@@ -1252,29 +1252,33 @@ const SEED=%%SEED%%;   /* 最初から入れておくコメント（見本。bui
     dot.textContent=bad?'⚠ ライブ':'● ライブ';dot.title=bad?'':'ライブ中：コメントは自動で保存され、答えはこのまま出ます';
     el.hidden=!(bad||LIVE.newer);
     el.innerHTML=LIVE.down?'⚠ ライブが止まっています。コメントはこのブラウザに残ります。チャットに「コメントの回答を再開して」と送ってください。'
+      :LIVE.unread?'⚠ 作業フォルダの '+esc(LIVE.unread)+' が読めません（壊れた・同期の途中）。前に読めた答えを出し、コメントはこのブラウザに残しています。チャットで AI に伝えてください。'
       :LIVE.saved===false?(LIVE.big?'⚠ コメントが大きすぎて、作業フォルダに保存できません（図を囲んだ追加のコメントの絵が多い）。「⋯」の「書き出し」でファイルに残してください。':'⚠ コメントをまだ保存できていません。もう一度試しています。')
-      :LIVE.unread?'⚠ 作業フォルダの '+esc(LIVE.unread)+' が読めません（壊れた・同期の途中）。前に読めた答えを出しています。チャットで AI に伝えてください。'
       :LIVE.newer?'<button class="btn" id="live-reload" type="button" title="作り直した HTML に替える（コメントはそのまま残る）">新しい版を読みこむ</button>':''}
   $('#live-st').addEventListener('click',e=>{if(e.target.closest('#live-reload'))location.reload()});
   $('#cm-more').onclick=()=>{const x=$('#cm-extra');x.hidden=!x.hidden;$('#cm-more').setAttribute('aria-expanded',String(!x.hidden))};
   function livePush(){if(!LIVE.on)return;LIVE.dirty=true;clearTimeout(LIVE.pushT);LIVE.pushT=setTimeout(liveSend,250)}
+  /* 作業フォルダの live.json が読めなかった（503。サーバーは上書きしない）ときは、印（LIVE.resync）を付け、
+     読めるようになってから、まず読みこんで重ねてから送る（ページに無いコメント、たとえば別のタブで書いた分を、上書きで消さない） */
   async function liveSend(){if(!LIVE.on||LIVE.pushing||!LIVE.dirty)return;LIVE.pushing=true;LIVE.dirty=false;let ok=false;
-    try{const r=await fetch('/live/comments',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(exportData())});
-      if(r.ok){LIVE.cv=(await r.json()).cv;ok=true}LIVE.big=r.status===413}catch(e){}
+    try{let go=true;if(LIVE.resync&&(go=await liveComments()))liveRender();
+      if(go){const r=await fetch('/live/comments',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(exportData())});
+        if(r.ok){LIVE.cv=(await r.json()).cv;ok=true}else if(r.status===503)LIVE.resync=true;LIVE.big=r.status===413}}catch(e){}
     LIVE.pushing=false;
     if(ok){const was=LIVE.saved;LIVE.saved=true;if(was===false)liveNote();if(LIVE.dirty)liveSend();return}
     /* 大きすぎる（413）ときは送り直さない（次にコメントを書いたときに、また送る） */
     LIVE.dirty=true;if(LIVE.saved!==false||LIVE.big){LIVE.saved=false;liveNote()}clearTimeout(LIVE.pushT);if(!LIVE.big)LIVE.pushT=setTimeout(liveSend,2000)}
   /* 作業フォルダのコメントを読みこむ（ライブでは、こちらが元。別のタブで書いた分もここから入る）。
-     このブラウザにだけあるコメントは、作業フォルダの保存より新しいものだけ残して、送り直す（サーバーが止まっていたあいだに書いた分） */
-  async function liveComments(){let d;try{const r=await fetch('/live/comments?'+DQ);if(!r.ok)return;d=await r.json()}catch(e){return}
-    LIVE.cv=d.cv;const sv=d.data;
-    if(!sv||!Array.isArray(sv.comments)){if(C.length)livePush();return}
+     このブラウザにだけあるコメントは、作業フォルダの保存より新しいものだけ残して、送り直す（サーバーが止まっていた・live.json が読めなかったあいだに書いた分）。
+     読みこめたら true（読めない 503 なら LIVE.resync を付けて false） */
+  async function liveComments(){let d;try{const r=await fetch('/live/comments?'+DQ);if(!r.ok){if(r.status===503)LIVE.resync=true;return false}d=await r.json()}catch(e){return false}
+    LIVE.cv=d.cv;LIVE.resync=false;const sv=d.data;
+    if(!sv||!Array.isArray(sv.comments)){if(C.length)livePush();return true}
     const ex=sv.exported||'',next=cleanC(sv.comments.map(c=>{const{page,...k}=c||{};return k}),'作業フォルダのコメント');let extra=0;
     C.forEach(c=>{const o=next.find(x=>x.id===c.id);
       if(!o){if((c.created||'')>ex){const{lost,...k}=c;next.push(k);extra++}return}
       (c.replies||[]).forEach(r=>{if((r.created||'')>ex&&!(o.replies||[]).some(x=>x.id===r.id)){(o.replies=o.replies||[]).push(r);extra++}})});
-    C=next;saveLocal();if(extra)livePush()}
+    C=next;saveLocal();if(extra)livePush();return true}
   function liveLib(){return LIVE.lib||(LIVE.lib=window.PF?Promise.resolve():new Promise(ok=>{const sc=document.createElement('script');sc.src='/live/jsfig.js';sc.onload=sc.onerror=()=>{jsWords();ok()};document.head.appendChild(sc)}))}
   function liveJs(p,t){liveLib().then(()=>{const sc=document.createElement('script');sc.src=liveUrl(p,t);sc.onload=()=>liveRender();document.head.appendChild(sc)})}
   /* サーバーの状態を、ページのデータ（ANS・FIGS・FIGWH・ANST）に入れる。図は、この HTML を作ったあとに書かれたものだけを読みに行く */

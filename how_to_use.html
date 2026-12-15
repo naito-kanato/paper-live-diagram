@@ -616,7 +616,7 @@ main{position:relative}
       <div class="in"><p>サンドボックスの中で動くエージェントでは、ポートを開けない・localhost につながらないことがあります。Codex なら、作業フォルダを「信頼する」にすると、<code>.codex/rules/</code> の決まりでライブのサーバーなどだけがサンドボックスの外で動きます。</p>
         <p>それもできないときは、書き出しの流れになります（「<a href="#" data-goto="comments">コメントとライブ</a>」）。</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>ページに「… が読めません」と出る</summary>
-      <div class="in"><p>作業フォルダの <code>answers.json</code> か <code>comments/live.json</code> が、あるのに読めないときに出ます（クラウドの同期の途中など）。ページは、前に読めた答えを出したままにします。
+      <div class="in"><p>作業フォルダの <code>answers.json</code> か <code>comments/live.json</code> が、あるのに読めないときに出ます（クラウドの同期の途中など）。ページは、前に読めた答えを出したままにします。<code>live.json</code> が読めないあいだは、コメントを作業フォルダに保存せずにこのブラウザに残し、読めるようになったら、作業フォルダの分と重ねてから保存します。
         同期の途中なら、終わってからもう一度待ってもらいます。空のファイルで書き直さないでください（前の答えが全部消えます）。</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>訳がおかしい所がある</summary>
       <div class="in"><p>その所にコメントを書くか、チャットで「訳のここがおかしい」と伝えてください。AI が訳を直し、同じ誤りがほかの段落にもないか探して一緒に直します。</p>
@@ -648,7 +648,7 @@ main{position:relative}
       <div class="in"><p>Agents that run in a sandbox may be unable to open a port or reach localhost. In Codex, mark the work folder as trusted; the rules in <code>.codex/rules/</code> then let only the live server and the like run outside the sandbox.</p>
         <p>If that is not possible either, the export flow is used (see "<a href="#" data-goto="comments">Comments and live</a>").</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>The page says "… が読めません" (cannot be read)</summary>
-      <div class="in"><p>This shows when <code>answers.json</code> or <code>comments/live.json</code> in the work folder exists but cannot be read (for example, in the middle of a cloud sync). The page keeps showing the answers it read before.
+      <div class="in"><p>This shows when <code>answers.json</code> or <code>comments/live.json</code> in the work folder exists but cannot be read (for example, in the middle of a cloud sync). The page keeps showing the answers it read before. While <code>live.json</code> cannot be read, your comments are not saved to the work folder but stay in the browser; once it can be read again, the page merges them with the saved ones before saving.
         If a sync is in progress, have the AI wait again after it finishes. Do not overwrite the file with an empty one (all earlier answers would be lost).</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>Part of the translation is wrong</summary>
       <div class="in"><p>Write a comment there, or say "訳のここがおかしい" (the translation here is wrong) in the chat. The AI fixes the translation and looks for the same mistake in other paragraphs.</p>

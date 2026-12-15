@@ -131,7 +131,7 @@
  "ライブ中：コメントは自動で保存され、答えはこのまま出ます": "Live: comments are saved automatically and answers appear here",
  "⚠ ライブが止まっています。コメントはこのブラウザに残ります。チャットに「コメントの回答を再開して」と送ってください。": "⚠ Live has stopped. Your comments stay in this browser. Send “resume answering comments” in the chat.",
  "⚠ コメントをまだ保存できていません。もう一度試しています。": "⚠ Comments are not saved yet. Trying again.",
- "'⚠ 作業フォルダの '+esc(LIVE.unread)+' が読めません（壊れた・同期の途中）。前に読めた答えを出しています。チャットで AI に伝えてください。'": "'⚠ Cannot read '+esc(LIVE.unread)+' in the work folder (broken or still syncing). Showing the answers read before. Tell the AI in the chat.'",
+ "'⚠ 作業フォルダの '+esc(LIVE.unread)+' が読めません（壊れた・同期の途中）。前に読めた答えを出し、コメントはこのブラウザに残しています。チャットで AI に伝えてください。'": "'⚠ Cannot read '+esc(LIVE.unread)+' in the work folder (broken or still syncing). Showing the answers read before; your comments stay in this browser. Tell the AI in the chat.'",
  "作り直した HTML に替える（コメントはそのまま残る）": "Switch to the rebuilt HTML (comments stay)",
  "新しい版を読みこむ": "Load the new version",
  "AI の答えが届いています。入力を終えると出ます。": "AI answers have arrived. They appear when you finish typing.",

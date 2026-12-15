@@ -17,6 +17,7 @@
     /                     HTML（build_html.py で作ったもの。開くたびに、いまのファイルを出す）
     /live/state           答え（answers.json）と図（ans/）のいまの状態。変わるまで最大 20 秒待って返す（ページは、これをくり返し呼ぶ）
     /live/comments        GET：保存してあるコメント ／ POST：ページのコメントを 作業フォルダ/comments/live.json に保存
+                          （live.json があるのに読めないときは、どちらも 503。保存は上書きしない）
     /live/ans/名前        答えの図（ans/名前.png・ans/名前.js）
     /live/jsfig.js        動かせる図の部品（assets/jsfig.js）
 
@@ -110,7 +111,8 @@ class Live:
         """読めない・読めるようになったを、変わったときに1回だけ出す"""
         if bad and name not in self.bad:
             self.bad.add(name)
-            print("！%s が読めません（壊れた・同期の途中）。前に読めた分を出しています" % name, flush=True)
+            print("！%s が読めません（壊れた・同期の途中）。空とはみなさず、前に読めた分を出しています%s"
+                  % (name, "（読めるまで、ページのコメントの保存を断ります）" if name == livelib.LIVE_NAME else ""), flush=True)
         elif not bad and name in self.bad:
             self.bad.discard(name)
             print("%s が読めるようになりました" % name, flush=True)
@@ -160,7 +162,7 @@ class Live:
         with self.lock:
             answers = self._load(self.ans_path)
             parts = [stat_key(self.ans_path), stat_key(self.log_path), stat_key(self.live_path), stat_key(self.html),
-                     stat_key(livelib.working_path(self.work)), self.attend()]
+                     stat_key(livelib.working_path(self.work)), self.attend(), sorted(self.bad)]
             parts += [(f, stat_key(self.work / f)) for f in self._files(answers or {})]
         return hashlib.md5(repr(parts).encode("utf-8")).hexdigest()[:16]
 
@@ -196,20 +198,29 @@ class Live:
             self._snap = (sig, snap)
             return snap
 
+    def _read_live(self):
+        """保存してあるコメント（無ければ None）。あるのに読めなければ Unreadable（lock の中で呼ぶ）"""
+        try:
+            d = livelib.load_json(self.live_path)
+        except livelib.Unreadable:
+            self._bad(self.live_path.name, True)
+            raise
+        self._bad(self.live_path.name, False)
+        return d
+
     def comments(self):
         """保存してあるコメント。あるのに読めなければ Unreadable（空として返すと、ページが自分の分で上書きする）。
         読み書きは lock の中で：2つのタブの保存と読み込みが同時に来ても、書きかけを読まない・混ぜない"""
         with self.lock:
-            try:
-                d = livelib.load_json(self.live_path)
-            except livelib.Unreadable:
-                self._bad(self.live_path.name, True)
-                raise
-            self._bad(self.live_path.name, False)
+            d = self._read_live()
         return d if livelib.valid_export(d, self.doc) else None
 
     def save_comments(self, d):
+        """ページのコメントを保存する。今の live.json があるのに読めなければ Unreadable で、書かない
+        （ページはそれを読みこめていないので、上書きすると、ページに無いコメントが消える。ページは 503 を受けて、
+        読めるようになってから読みこんで重ねてから送り直す）"""
         with self.lock:
+            self._read_live()
             livelib.write_atomic(self.live_path, json.dumps(d, ensure_ascii=False, indent=1))
             return self.cv()
 
@@ -319,6 +330,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(400, {"error": "この論文（%s）のコメントではありません" % live.doc})
         try:
             cv = live.save_comments(d)
+        except livelib.Unreadable:
+            return self.reply(503, {"error": "%s が読めません（上書きしていません）" % livelib.LIVE_NAME})
         except OSError as e:
             return self.reply(500, {"error": "保存できませんでした: %s" % e})
         return self.reply(200, {"ok": 1, "cv": cv, "n": len(d["comments"])})
@@ -526,13 +539,17 @@ def main():
 
     try:
         cs = (live.comments() or {}).get("comments") or []
-    except livelib.Unreadable:
-        cs = []
-    todo = livelib.todo_keys(cs, live.snapshot()["answers"] or {})
+    except livelib.Unreadable as e:     # 0 件とは数えない（読めないことを言う。ページの保存は、直るまで断る）
+        cs = None
+        unread = e
     print("ライブを始めました: %s" % url)
     print("  作業フォルダ: %s" % work.resolve())
     print("  HTML: %s" % html)
-    print("  コメント %d 件・まだ答えのないもの %d 件%s" % (len(cs), len(todo), "（%s）" % "・".join(todo[:12]) if todo else ""))
+    if cs is None:
+        print("  ！読めないファイル: %s（空とはみなさない。同期の途中なら終わるのを待ち、壊れていれば前の版に戻す）" % unread)
+    else:
+        todo = livelib.todo_keys(cs, live.snapshot()["answers"] or {})
+        print("  コメント %d 件・まだ答えのないもの %d 件%s" % (len(cs), len(todo), "（%s）" % "・".join(todo[:12]) if todo else ""))
     wait = 'python "%s" "%s"' % (Path(__file__).with_name("live_wait.py"), a.work)
     print("  待つ: %s（終わりの知らせが来る道具）" % wait)
     print("        %s --timeout 480（知らせが来ない道具。「まだ来ていません」と出たら、同じ命令をもう一度）" % wait)

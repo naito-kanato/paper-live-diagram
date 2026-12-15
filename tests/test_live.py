@@ -5,6 +5,7 @@
 """
 import json
 import os
+import shutil
 import signal
 import socket
 import subprocess
@@ -16,7 +17,7 @@ import urllib.request
 
 import pytest
 
-from conftest import SCRIPTS, SHORT, export, run, write_json
+from conftest import ASSETS, SCRIPTS, SHORT, export, run, write_json
 
 
 def free_port():
@@ -177,6 +178,85 @@ def test_unreadable_files_are_not_empty(server):
     with pytest.raises(urllib.error.HTTPError) as e:
         get(port, "/live/comments")
     assert e.value.code == 503
+
+
+BROKEN_LIVE = '{"format": "paper-comments", "comments": [{"id": "c'      # 途中で切れた（同期の途中・書きかけ）
+
+
+def post_status(port, obj):
+    try:
+        post(port, obj)
+        return 200
+    except urllib.error.HTTPError as e:
+        return e.code
+
+
+def test_save_is_refused_while_live_json_is_unreadable(server):
+    """live.json があるのに読めないあいだは、保存（POST）も 503 で、ファイルを書きかえない（ページの分だけで上書きすると、
+    ページに無いコメントが消える）。ページの「ライブ」の行に出るよう、状態にも読めないと載せる。直れば保存できる"""
+    port, work = server["port"], server["work"]
+    p = first_p(work)
+    lp = work / "comments" / "live.json"
+    lp.parent.mkdir(exist_ok=True)
+    lp.write_text(BROKEN_LIVE, encoding="utf-8")
+    raw = lp.read_bytes()
+    assert post_status(port, export([{"id": "c9", "n": 9, "block": p, "kind": "block", "comment": "このタブだけ"}])) == 503
+    assert lp.read_bytes() == raw
+    assert get(port, "/live/state?doc=%s" % SHORT)["unreadable"] == ["live.json"]
+    write_json(lp, export([{"id": "c1", "n": 1, "block": p, "kind": "block", "comment": "前から"}]))
+    assert post_status(port, export([{"id": "c1", "n": 1, "block": p, "kind": "block", "comment": "前から"},
+                                     {"id": "c2", "n": 2, "block": p, "kind": "block", "comment": "新しい"}])) == 200
+    assert [c["id"] for c in json.loads(lp.read_text(encoding="utf-8"))["comments"]] == ["c1", "c2"]
+    assert get(port, "/live/state?doc=%s" % SHORT)["unreadable"] == []
+
+
+# ページの保存の部分（template.html の livePush〜liveComments と、コメントの形の確かめ）を node で動かし、本物のサーバーに当てる
+PAGE_SAVE_JS = r"""
+const fs=require('fs');const [,,tpl,base,lp,good,blk]=process.argv;const t=fs.readFileSync(tpl,'utf8');
+const cut=(a,b)=>t.slice(t.indexOf(a),t.indexOf(b));
+const gf=globalThis.fetch;let log=[];
+const fetch=(u,o={})=>{log.push((o.method||'GET')+' '+u.split('?')[0]);
+  return gf(base+u,Object.assign({},o,{headers:Object.assign({},o.headers,{Origin:base})}))};
+const LIVE={on:true,v:'',cv:null},DQ='doc=x',toast=()=>{},saveLocal=()=>{},liveNote=()=>{};let renders=0;const liveRender=()=>{renders++};
+let C=[{id:'cmine',n:2,block:blk,kind:'block',comment:'読めないあいだに書いた',created:'2026-12-15T10:00:00.000Z'}];
+const exportData=()=>({format:'paper-comments',version:1,doc:DOC_ID,title:'t',exported:new Date().toISOString(),comments:C});
+const DOC_ID=process.env.DOC_ID;
+eval(cut('  const ID_RE=','  function load(){')+cut('  function livePush(){','  function liveLib(){'));
+const step=async()=>{log=[];LIVE.dirty=true;await liveSend();clearTimeout(LIVE.pushT);return {log,resync:!!LIVE.resync,saved:LIVE.saved}};
+(async()=>{const raw=fs.readFileSync(lp);const out={};
+  out.first=await step();out.first.same=fs.readFileSync(lp).equals(raw);        // 保存が 503
+  out.again=await step();out.again.same=fs.readFileSync(lp).equals(raw);        // まだ読めない：送らずに読みにだけ行く
+  fs.copyFileSync(good,lp);                                                      // 読めるようになった（別のタブのコメントがある）
+  out.fixed=await step();await new Promise(r=>setTimeout(r,800));clearTimeout(LIVE.pushT);
+  out.fixed.log=log;out.fixed.renders=renders;out.fixed.ids=C.map(c=>c.id);
+  console.log(JSON.stringify(out));process.exit(0)})();
+"""
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node がない")
+def test_page_resyncs_before_saving_after_an_unreadable_live_file(server, tmp_path):
+    """ページ：保存が 503（live.json が読めない）なら印を付け、次からは送る前に作業フォルダのコメントを読みに行く。
+    読めないあいだは送らない。読めるようになったら、読みこんで重ねて（別のタブの分も残して）から送る"""
+    port, work = server["port"], server["work"]
+    p = first_p(work)
+    lp = work / "comments" / "live.json"
+    lp.parent.mkdir(exist_ok=True)
+    lp.write_text(BROKEN_LIVE, encoding="utf-8")
+    good = tmp_path / "good.json"
+    write_json(good, export([{"id": "cother", "n": 1, "block": p, "kind": "block", "comment": "別のタブで書いた"}]))
+    js = tmp_path / "save.js"
+    js.write_text(PAGE_SAVE_JS, encoding="utf-8")
+    r = subprocess.run(["node", str(js), str(ASSETS / "template.html"), "http://127.0.0.1:%d" % port, str(lp), str(good), p],
+                       capture_output=True, timeout=120, env=dict(os.environ, DOC_ID=SHORT))
+    out = json.loads(r.stdout.decode("utf-8") or "null")
+    assert out, r.stderr.decode("utf-8", "replace")
+    f, a, x = out["first"], out["again"], out["fixed"]
+    assert f["log"] == ["POST /live/comments"] and f["resync"] and f["saved"] is False and f["same"]
+    assert a["log"] == ["GET /live/comments"] and a["resync"] and a["same"]
+    assert x["log"][:2] == ["GET /live/comments", "POST /live/comments"] and not x["resync"] and x["saved"] is True
+    assert x["renders"] >= 1 and sorted(x["ids"]) == ["cmine", "cother"]
+    saved = json.loads(lp.read_text(encoding="utf-8"))
+    assert sorted(c["id"] for c in saved["comments"]) == ["cmine", "cother"]
 
 
 def test_live_wait_stops_on_unreadable(copy_built):
