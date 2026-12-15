@@ -20,7 +20,7 @@ How to use: **[how_to_use.html](how_to_use.html)** (download it and open it in a
 
 These pages are from the example in [examples/](examples/README.md): the first observation of gravitational waves (Abbott et al., *Phys. Rev. Lett.* **116**, 061102 (2016), CC BY 3.0), with five comments, one follow-up and their answers.
 
-- **Text, not retyping.** The text layer of the PDF is extracted by a script; the agent only writes small fixes (reading order, paragraph breaks, broken fractions) in `edits.json`. Figures and display equations are cropped and embedded, so the page works offline.
+- **Text, not retyping.** The text layer of the PDF is extracted by a script; the agent only writes small fixes (reading order, paragraph breaks, broken fractions) in `edits.json`. Scanned PDFs are read by OCR in a script too (Tesseract, or the OCR built into Windows; the same page always gives the same text), and the agent checks only the equations and symbols the script marks against the page images. After the review, a script lists what the fixes changed. Figures and display equations are cropped and embedded, so the page works offline.
 - **One translation per paragraph.** Switch between the original and the translation (T key); each paragraph stays in the same place, and ⇄ shows one paragraph side by side. Scripts check the translation against the original (missing blocks, numbers, tags, length).
 - **Same language, no translation.** At the start the agent states once, without waiting for a reply, what it will do: the paper's language, whether and into what it translates, how much the reader knows (beginner, some, expert; guessed from your request, "some" by default) and how the page is delivered. The table of cases is in `references/language.md`.
 - **Questions asked in advance.** After the page is built, one agent reads the paper with the reader's level in mind and lists the "holes": what the reader must fill in on their own. A second agent reads only that list and names the roots: one picture that many holes pass through. These go into the page as comments marked "AI question" (a root question is always included; how many there are depends on the paper, up to a cap: the transcribed text, without captions and equations, counted in lines of 40 characters for Japanese, Chinese and Korean and 80 for other languages, gives one question per 15 lines, at most 20. The cap is a limit, not a target). The agent first tells you the page is ready, then answers them one at a time; your own comments always go first. Answers to root questions carry sources, shown in a fold that starts closed.
@@ -54,7 +54,7 @@ Then ask, for example: "Make a readable HTML of paper.pdf" (an English paper in 
 
 - Python 3.10+ and `pip install -r requirements.txt` (PyMuPDF, Pillow, matplotlib, numpy)
 - Edge or Chrome, to check interactive diagrams (headless) and to read the page
-- Optional: Tesseract, for scanned PDFs without a text layer
+- Optional, for scanned PDFs without a text layer: Tesseract, or the OCR built into Windows (called from Windows PowerShell 5.1; needs the OCR language pack for the language you read). Without either, the agent reads the page images and transcribes them
 
 ## Tests
 

@@ -36,6 +36,7 @@
 - **localhost のポートを開く・つなぐ**（`live_server.py`・`live_wait.py`・`python -m http.server`）：「ポート … が使えません」「サーバーが動いていません」が続く
 - **画面なしの Edge・Chrome を起動する**（`jsfig_check.py`）：ブラウザが起動しない・すぐ終わる
 - **ほかの所へ書く**：ダウンロードフォルダの書き出しを拾う（`comments_read.py`）。止められたら、ユーザーに書き出しを作業フォルダの `comments/` に置いてもらう
+- **Windows の OCR を呼ぶ**（`extract.py --ocr`。中で Windows PowerShell 5.1 を起動する）：「Windows の OCR も使えません」と出る。サンドボックスの外で `extract.py` を1回走らせれば、結果は `W/ocr.json` に残り、以後はサンドボックスの中でも読み直さずに使える。外で走らせられなければ、`guide.py scan` の「OCR が使えないときだけ」の道へ
 
 止められたら、その道具の決まりで、そのコマンドだけをサンドボックスの外で走らせる（ユーザーの許可を得て）。自作の別の仕組み（別のサーバー・別の描き方）で代えない。
 

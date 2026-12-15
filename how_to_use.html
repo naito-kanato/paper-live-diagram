@@ -342,7 +342,7 @@ main{position:relative}
         <tr><td>AI エージェント</td><td>スキルを動かす本体です（Codex・Claude Code・Antigravity・GitHub Copilot・Gemini CLI など）。</td></tr>
         <tr><td>Python 3.10 以上</td><td>PDF からの取り出し・訳の確かめ・HTML・答えの図を作るプログラムを動かします（部品は PyMuPDF・Pillow・matplotlib・numpy）。</td></tr>
         <tr><td>Edge か Chrome</td><td>ページを読むのと、動かせる図を確かめるのに使います。</td></tr>
-        <tr><td>Tesseract（無くてもよい）</td><td>文字の層がないスキャンの PDF を OCR で読むときだけ。無ければ AI が頁の画像を読んで書き起こします。</td></tr>
+        <tr><td>OCR（無くてもよい）</td><td>文字の層がないスキャンの PDF を読むときだけ。Tesseract か、Windows なら最初から入っている OCR（読む言語の OCR の言語パックが要ります）。どちらも無ければ AI が頁の画像を読んで書き起こします。</td></tr>
       </tbody>
     </table>
   </div>
@@ -412,7 +412,7 @@ main{position:relative}
         <tr><td>An AI agent</td><td>Runs the skill (Codex, Claude Code, Antigravity, GitHub Copilot, Gemini CLI and others).</td></tr>
         <tr><td>Python 3.10 or later</td><td>Runs the programs that extract the PDF, check the translation and build the HTML and the answer figures (packages: PyMuPDF, Pillow, matplotlib, numpy).</td></tr>
         <tr><td>Edge or Chrome</td><td>For reading the page and for checking interactive diagrams.</td></tr>
-        <tr><td>Tesseract (optional)</td><td>Only for reading scanned PDFs without a text layer by OCR. Without it, the AI reads the page images and transcribes them.</td></tr>
+        <tr><td>OCR (optional)</td><td>Only for reading scanned PDFs without a text layer. Tesseract, or on Windows the OCR built into Windows (needs the OCR language pack for the language you read). Without either, the AI reads the page images and transcribes them.</td></tr>
       </tbody>
     </table>
   </div>
@@ -622,7 +622,7 @@ main{position:relative}
       <div class="in"><p>その所にコメントを書くか、チャットで「訳のここがおかしい」と伝えてください。AI が訳を直し、同じ誤りがほかの段落にもないか探して一緒に直します。</p>
         <p>訳を直すと、その段落で選んだ文が変わるコメントは、本文の印が外れます（一覧には「場所が見つかりません」と付いて残ります）。</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>スキャンの PDF（文字の層がない）でも使える？</summary>
-      <div class="in"><p>使えます。Tesseract が入っていれば OCR で、なければ AI が頁の画像を読んで書き起こします。そのときは誤りが残りうるので、HTML の末尾にもそう出ます。</p></div></details>
+      <div class="in"><p>使えます。スクリプトが OCR で読みます（Tesseract があればそれ、なければ Windows に最初から入っている OCR。同じ頁なら毎回同じ文になります）。AI は、スクリプトが印を付けた式・記号の所だけを頁の画像と見比べて直します。OCR がどちらも使えないときだけ、AI が頁の画像を読んで書き起こします。どちらの場合も読み違いが残りうるので、HTML の末尾にもそう出ます。</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>日本語の論文や教科書の頁は？</summary>
       <div class="in"><p>日本語で頼めば、訳を作らず、本文・図・式・コメントだけの HTML（<code>〇〇_本文.html</code>）にします。英語で頼めば英訳を作ります。コメントと答えは同じように使えます。</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>「AI の問い」は消してよい？</summary>
@@ -654,7 +654,7 @@ main{position:relative}
       <div class="in"><p>Write a comment there, or say "訳のここがおかしい" (the translation here is wrong) in the chat. The AI fixes the translation and looks for the same mistake in other paragraphs.</p>
         <p>When the translation is fixed, comments whose selected text changes in that paragraph lose their mark in the text (they stay in the list, marked as "location not found").</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>Does it work with scanned PDFs (no text layer)?</summary>
-      <div class="in"><p>Yes. With Tesseract installed, it uses OCR; otherwise the AI reads the page images and transcribes them. Errors may then remain, which is also noted at the end of the HTML.</p></div></details>
+      <div class="in"><p>Yes. A script reads it by OCR (Tesseract if installed, otherwise the OCR built into Windows; the same page always gives the same text). The AI only checks the equations and symbols the script marks against the page images. Only when neither OCR is available does the AI read the page images and transcribe them. Either way misreadings may remain, which is also noted at the end of the HTML.</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>What if the paper is in the same language as my request?</summary>
       <div class="in"><p>No translation is made; you get an HTML page with the text, figures, equations and comments only (<code>〇〇_text.html</code>, or <code>〇〇_本文.html</code> with Japanese labels). Comments and answers work the same way.</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>May I delete the "AI questions"?</summary>

@@ -15,9 +15,11 @@
 
 | ファイル | 役目 |
 |---|---|
-| `scripts/extract.py` | PDF → 頁の画像・ブロック・図の切り抜き。`edits.json` を当てる |
+| `scripts/extract.py` | PDF → 頁の画像・ブロック・図の切り抜き。`edits.json` を当てる。`outline.md` に直す所の印（⚠式・⚠字形・⚠OCR・？切れ目）。`--ocr` でスキャンを OCR で読む |
+| `scripts/ocr.py` | スキャンの OCR の部品（`extract.py`・`check.py` が使う）：どの OCR で読むか・見開きを左右に分ける・行を座標で並べる・日本語の字の間の空白を落とす・`W/ocr.json`・式と記号の疑いの印・帯の画像 `W/pages_hi/` |
+| `scripts/winocr.ps1` | Windows に入っている OCR（Windows.Media.Ocr）で頁の画像を読む（`ocr.py` が Windows PowerShell 5.1 から呼ぶ） |
 | `scripts/show.py` | ブロックの原文（と訳）を ID で出す |
-| `scripts/check.py` | 訳の抜け・数字・タグ・長さを原文と突き合わせる。分けて訳した部品（`ja_1.json` …）をまとめる |
+| `scripts/check.py` | 訳の抜け・数字・タグ・長さを原文と突き合わせる。分けて訳した部品（`ja_1.json` …）をまとめる。並べるだけの一覧（止めない）：直す前後の差（`W/edits_diff.md`）と、スキャンを書き起こしたときの OCR の文との突き合わせ |
 | `scripts/build_html.py` | HTML を作る（`assets/template.html` に流しこむ。英語の表示は `assets/ui_en.json` で置きかえる。事前のコメントを入れておく） |
 | `scripts/lang.py` | 言語の方針の定義：論文の言語・依頼の言語・訳すか・訳のファイル名・HTML の名前・表示の言語・読む人の詳しさ（`guide.py language`） |
 | `scripts/precomments.py` | 事前のコメント：穴（`holes.json`）と根（`roots.json`）を確かめ（問いの数が本文の長さで決まる上限の中か（`--cap` で上限を出す）・根の問いがある・場所が本文に当たる）、書き出しと同じ形で `comments/<short>_ai_precomments.json` に入れる |
@@ -51,7 +53,7 @@
 | `references/steps.md` | 作る流れ：置き場所・取り出す・見直す・訳す（訳し方）・確かめる・HTML・渡す |
 | `references/language.md` | 言語の方針：訳すか・何語に・ファイルの名前・ページの表示の言語・分かれの表 |
 | `references/japanese.md` | 日本語の論文・教科書だけの事情（見分け方・図の呼び方） |
-| `references/scan.md` | スキャンの PDF（OCR・manual.json・式と図の描き直し） |
+| `references/scan.md` | スキャンの PDF（OCR で読む・印の所の直し方・OCR が使えないときの manual.json・式と図の描き直し） |
 | `references/edits.md` | `edits.json` の書き方 |
 | `references/answers.md` | コメントへの答え：拾う・読む・書く・取りこむ・伝える |
 | `references/answer-forms.md` | 答えの型（テンプレ）9つと、見出し・箇条・囲み・表・数式の記法。答えを書く前に読む |
@@ -66,4 +68,4 @@
 
 ## 必要なもの
 
-Python 3.10 以上と、PyMuPDF・Pillow・matplotlib・numpy（`pip install -r requirements.txt`）。動かせる図を確かめるには Edge か Chrome。スキャンの PDF を OCR で読むときだけ Tesseract。
+Python 3.10 以上と、PyMuPDF・Pillow・matplotlib・numpy（`pip install -r requirements.txt`）。動かせる図を確かめるには Edge か Chrome。スキャンの PDF を OCR で読むときだけ、Tesseract か Windows に入っている OCR（Windows PowerShell 5.1 と、読む言語の OCR の言語パック）。
