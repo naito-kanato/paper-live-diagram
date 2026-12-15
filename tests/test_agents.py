@@ -70,10 +70,32 @@ def test_make_starter(tmp_path):
     names = zipfile.ZipFile(tmp_path / "paper-live-diagram.zip").namelist()
     for n in (".agents/skills/paper-live-diagram/SKILL.md", ".claude/skills/paper-live-diagram/SKILL.md",
               ".agents/skills/paper-live-diagram/scripts/live_server.py",
-              ".codex/rules/paper-live-diagram.rules", "はじめに.md"):
+              ".codex/rules/paper-live-diagram.rules", "how_to_use.html"):
         assert n in names, n
-    assert not any("/tools/" in n or "/.github/" in n or "/examples/" in n or "/docs/" in n or "__pycache__" in n for n in names)
+    assert {n.split("/")[0] for n in names} == {".agents", ".claude", ".codex", "how_to_use.html"}   # 一番上に見えるのは使い方だけ
+    assert not any("/tools/" in n or "/.github/" in n or "/examples/" in n or "__pycache__" in n for n in names)
+    # 一番上の使い方のページは、画像を .agents の中の docs から読む（zip の中で画像の場所が切れていない）
+    guide = zipfile.ZipFile(tmp_path / "paper-live-diagram.zip").read("how_to_use.html").decode("utf-8")
+    srcs = re.findall(r'src="([^"]+)"', guide)
+    assert srcs and 'src="docs/' not in guide
+    for src in srcs:
+        assert src.startswith(".agents/skills/paper-live-diagram/docs/") and src in names, src
     # 利用者に要らない物（テスト・変更の記録・引用の書き方・README）は入れない。LICENSE は入れる
     for n in ("tests/conftest.py", "CHANGELOG.md", "CITATION.cff", "pytest.ini", "README.md"):
         assert ".agents/skills/paper-live-diagram/" + n not in names, n
     assert ".agents/skills/paper-live-diagram/LICENSE" in names
+
+
+def test_guide_page_and_readme_gif():
+    """使い方のページ（how_to_use.html）の画像がリポジトリにあり、日英の節がそろう。README の一番上は流れの GIF"""
+    guide = (ROOT / "how_to_use.html").read_text(encoding="utf-8")
+    srcs = re.findall(r'src="([^"]+)"', guide)
+    assert "docs/flow.gif" in srcs and "docs/flow-en.gif" in srcs
+    for src in srcs:
+        assert src.startswith("docs/") and (ROOT / src).is_file(), src
+    assert guide.count('<div class="ja">') == guide.count('<div class="en">') >= 4
+    for name, gif in (("README.ja.md", "docs/flow.gif"), ("README.md", "docs/flow-en.gif")):
+        text = (ROOT / name).read_text(encoding="utf-8")
+        first_img = re.search(r"!\[[^\]]*\]\(([^)]+)\)", text).group(1)
+        assert first_img == gif, (name, first_img)
+        assert "how_to_use.html" in text, name

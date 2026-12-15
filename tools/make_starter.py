@@ -7,10 +7,12 @@ zip の中身（フォルダで包まずに一番上に置く。解凍ツール�
     .agents/skills/paper-live-diagram/        スキル（Codex・Antigravity・Gemini CLI・VS Code の Copilot が読む）
     .claude/skills/paper-live-diagram/        同じスキル（Claude Code が読む。Windows の zip にはリンクを入れられないので2組）
     .codex/rules/paper-live-diagram.rules     Codex で、ライブのサーバー・待ち受け・画面なしのブラウザだけを外で動かす決まり
-    はじめに.md                                使い方の短い案内
+    how_to_use.html                           使い方のページ（画像の場所を .agents/skills/paper-live-diagram/docs/ に書き換えた写し。
+                                              隠しフォルダの奥まで探さずに、解凍してすぐ開ける）
 
-入れるのは git が知っているファイル（コミット済みと、.gitignore に当たらない新しいファイル）のうち、スキルを使うのに要る物だけ。
-リポジトリを作る・確かめる・説明するための物（LEAVE_OUT：tools/・.github/・examples/・docs/・tests/・README・CHANGELOG・CITATION など）は入れない。
+入れるのは git が知っているファイル（コミット済みと、.gitignore に当たらない新しいファイル）のうち、スキルを使うのに要る物と、
+使い方のページの画像（docs/）だけ。リポジトリを作る・確かめる・説明するための物（LEAVE_OUT：tools/・.github/・examples/・tests/・
+README・CHANGELOG・CITATION など）は入れない。
 """
 from __future__ import annotations
 
@@ -26,27 +28,10 @@ if hasattr(sys.stdout, "reconfigure"):
 ROOT = Path(__file__).resolve().parents[1]
 NAME = "paper-live-diagram"
 SKILL_DIRS = (".agents/skills", ".claude/skills")
-LEAVE_OUT = ("tools/", ".github/", "examples/", "docs/", "tests/", "pytest.ini", "README.md", "README.ja.md",
+GUIDE = "how_to_use.html"
+LEAVE_OUT = ("tools/", ".github/", "examples/", "tests/", "pytest.ini", "README.md", "README.ja.md",
              "CHANGELOG.md", "CITATION.cff", ".gitattributes", ".gitignore")
 RULES = "assets/codex/paper-live-diagram.rules"
-
-GUIDE = """# はじめに
-
-このフォルダは、論文を読むための作業フォルダです。スキル（paper-live-diagram）が入っています。
-
-1. Python 3.10 以上を入れ、このフォルダで一度だけ部品を入れる
-   - Windows：`python -m pip install -r .agents\\skills\\paper-live-diagram\\requirements.txt`
-   - Mac・Linux：`python3 -m pip install -r .agents/skills/paper-live-diagram/requirements.txt`
-   - AI に「部品を入れて」と頼んでもかまいません
-2. 論文の PDF をこのフォルダに置き、AI エージェントでこのフォルダを開いて頼む（「paper.pdf を全文訳して、読める HTML にして」）
-   - Codex：このフォルダを「信頼する」にする（`.codex/rules/` の決まりが読まれ、ライブのサーバーなどだけがサンドボックスの外で動く）
-   - Claude Code：`.claude/skills/` を読む
-   - Antigravity・Gemini CLI・VS Code の Copilot：`.agents/skills/` を読む
-   - GitHub Copilot の CLI：`.agents/skills/paper-live-diagram` を `.github/skills/paper-live-diagram` に写す（答えの図のスクリプトは、そこも探す）
-3. コメントを付けたら「コメントの回答を再開して」、開いたまま答えてほしいときは「ライブで答えて」
-
-手順書は、どのエージェントでも読めるように中立の言葉で書いてあります（`.agents/skills/paper-live-diagram/references/agents.md`）。
-"""
 
 
 def git(*args) -> bytes:
@@ -67,8 +52,8 @@ def skill_files():
 def build(out_dir: Path) -> Path:
     files = skill_files()
     by_name = dict(files)
-    if RULES not in by_name or "SKILL.md" not in by_name:
-        raise SystemExit(f"{RULES} か SKILL.md が見つからない")
+    if RULES not in by_name or "SKILL.md" not in by_name or GUIDE not in by_name:
+        raise SystemExit(f"{RULES}・SKILL.md・{GUIDE} のどれかが見つからない")
     out_dir.mkdir(parents=True, exist_ok=True)
     zpath = out_dir / f"{NAME}.zip"
 
@@ -81,9 +66,12 @@ def build(out_dir: Path) -> Path:
     with zipfile.ZipFile(zpath, "w") as z:
         for d in SKILL_DIRS:
             for n, b in files:
+                if d != SKILL_DIRS[0] and (n.startswith("docs/") or n == GUIDE):
+                    continue   # 使い方のページとその画像は1組だけ（いちばん上のページが .agents の側を指す。2組にすると zip が倍になる）
                 add(z, f"{d}/{NAME}/{n}", b, exe=n.endswith(".sh"))
         add(z, f".codex/rules/{NAME}.rules", by_name[RULES])
-        add(z, "はじめに.md", GUIDE.encode("utf-8"))
+        guide = by_name[GUIDE].decode("utf-8").replace('src="docs/', f'src=".agents/skills/{NAME}/docs/')
+        add(z, GUIDE, guide.encode("utf-8"))
     print(f"{zpath}（{zpath.stat().st_size / 1e6:.1f} MB、{len(files)} ファイル × {len(SKILL_DIRS)} 組）")
     return zpath
 

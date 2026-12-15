@@ -1,0 +1,728 @@
+<!doctype html>
+<html lang="ja" data-lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>使い方 — paper-live-diagram</title>
+<style>
+/* 色は意味のある所だけ：濃い青＝見出し・目次・ラベル、オレンジ＝注意、赤＝やってはいけない。
+   文字の色はすべて地に対して 4.5:1 以上を実測（ライト／ダーク）。 */
+:root{
+  --bg:#F4F5F7; --surface:#FFFFFF; --surface-2:#F8F9FA;
+  --border:#DADCE0; --border-strong:#9AA0A6;
+  --text:#1B1D21; --text-2:#45484D; --text-3:#5E6166;
+  --key:#1D5791; --key-pale:#E2ECF6; --label:#3F6E9C;
+  --accent:#B04A12; --accent-line:#DD7A3C; --ban:#B3141B;
+  --note-bg:#FFF5E6;
+  --shadow:0 1px 2px rgba(20,30,40,.06),0 2px 8px rgba(20,30,40,.05);
+  --ease:.4s cubic-bezier(.22,.61,.36,1);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#16191D; --surface:#20252B; --surface-2:#1B2025;
+  --border:#3A424A; --border-strong:#6B747C;
+  --text:#F2F3F5; --text-2:#D0D3D7; --text-3:#9AA0A8;
+  --key:#7FB3E6; --key-pale:#1B2C3F; --label:#8FB8DF;
+  --accent:#F08B55; --accent-line:#E0773F; --ban:#FF9B9B;
+  --note-bg:#2E2414;
+  --shadow:0 1px 2px rgba(0,0,0,.4);
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#16191D; --surface:#20252B; --surface-2:#1B2025;
+  --border:#3A424A; --border-strong:#6B747C;
+  --text:#F2F3F5; --text-2:#D0D3D7; --text-3:#9AA0A8;
+  --key:#7FB3E6; --key-pale:#1B2C3F; --label:#8FB8DF;
+  --accent:#F08B55; --accent-line:#E0773F; --ban:#FF9B9B;
+  --note-bg:#2E2414;
+  --shadow:0 1px 2px rgba(0,0,0,.4);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{interpolate-size:allow-keywords}
+body{margin:0;background:var(--bg);color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;
+  font-size:15px;line-height:1.75;font-feature-settings:"palt" 1}
+code,kbd{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:.875em}
+code{background:var(--surface-2);padding:1px 5px;border-radius:4px;color:var(--text)}
+kbd{display:inline-block;min-width:1.6em;text-align:center;padding:0 6px;border-radius:4px;
+  border:1px solid var(--border-strong);background:var(--surface);color:var(--text);line-height:1.6}
+a{color:var(--key);text-underline-offset:2px}
+a code{color:inherit}
+svg.i{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.15em}
+
+/* ---- 骨組み：左の欄＋本文 ---- */
+.app{display:flex;min-height:100vh}
+nav.side{width:268px;flex:none;background:var(--surface);border-right:1px solid var(--border);
+  position:sticky;top:0;height:100vh;padding:22px 16px;display:flex;flex-direction:column;gap:4px}
+/* 左上：小さな印（論文の頁と、その上の図の線）と、スキルの名前。下に細い線 */
+.brand{display:flex;align-items:center;gap:11px;padding:2px 6px 16px;margin:0 0 14px;border-bottom:1px solid var(--border)}
+/* 左上の印：目次と同じ青の角丸の地に、白い線のアイコン */
+.brand .mk{width:34px;height:34px;flex:none;border-radius:9px;background:var(--key);color:var(--surface);display:grid;place-items:center}
+.brand .mk svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.brand b{display:block;font-size:.98rem;line-height:1.2;letter-spacing:.01em;white-space:nowrap}
+.brand span{display:block;font-size:.72rem;color:var(--text-3);line-height:1.3;letter-spacing:.06em}
+/* 目次：番号は地なしの2桁、選んだ章は左の縦棒と淡い地 */
+.nav-btn{position:relative;display:flex;align-items:baseline;gap:12px;width:100%;border:0;background:none;text-align:left;cursor:pointer;
+  padding:7px 10px 7px 14px;border-radius:0 6px 6px 0;font:inherit;font-size:.875rem;color:var(--text-2)}
+.nav-btn:hover{background:var(--surface-2);color:var(--text)}
+.nav-btn .n{flex:none;width:1.6em;font-size:.75rem;font-weight:700;color:var(--text-3);font-variant-numeric:tabular-nums}
+.nav-btn[aria-selected="true"]{color:var(--text);font-weight:700;background:var(--key-pale)}
+.nav-btn[aria-selected="true"]::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:3px;border-radius:2px;background:var(--key)}
+.nav-btn[aria-selected="true"] .n{color:var(--key)}
+.side .toc{display:contents}
+.side .grow{flex:1}
+.theme-btn{white-space:nowrap;display:flex;align-items:center;gap:8px;border:1px solid var(--border-strong);background:var(--surface);
+  color:var(--text-2);border-radius:999px;padding:5px 12px;font:inherit;font-size:.8125rem;cursor:pointer;align-self:flex-start}
+.theme-btn:hover{background:var(--surface-2)}
+
+main{flex:1;min-width:0;padding:40px 44px 88px}
+.tab{display:none;max-width:720px;margin:0 auto}  /* カードの中で1行 約44字 */
+.tab.active{display:block;animation:rise .18s ease-out}
+@keyframes rise{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.eyebrow{font-size:.75rem;font-weight:700;color:var(--text-3);letter-spacing:.04em;margin:0 0 2px}
+h1{font-size:1.75rem;line-height:1.35;margin:0 0 6px}
+.lead{color:var(--text-2);margin:0 0 28px}
+.card{background:var(--surface);border-radius:10px;box-shadow:var(--shadow);padding:24px 26px 20px;margin:0 0 18px}
+.card h2{font-size:1.0625rem;margin:0 0 10px;color:var(--key)}
+.card h3{font-size:.9375rem;margin:20px 0 6px;color:var(--text)}
+.card > :last-child{margin-bottom:0}
+p{margin:0 0 12px}
+ul,ol{margin:0 0 12px;padding-left:1.4em}
+li{margin:2px 0}
+
+/* 手順（番号つき） */
+ol.steps{list-style:none;padding:0;counter-reset:st}
+ol.steps > li{counter-increment:st;position:relative;padding:0 0 12px 38px}
+ol.steps > li::before{content:counter(st);position:absolute;left:0;top:2px;width:24px;height:24px;border-radius:50%;
+  background:var(--key-pale);color:var(--key);font-size:.8125rem;font-weight:700;display:grid;place-items:center}
+ol.steps > li > b:first-child{display:block}
+
+/* 2列の表（左＝何の項目か、右＝中身） */
+table.kv{width:100%;border-collapse:collapse;font-size:.875rem;margin:4px 0 12px}
+table.kv th,table.kv td{text-align:left;vertical-align:top;padding:10px 7px;border-bottom:1px solid var(--border)}
+table.kv thead th{font-size:.6875rem;font-weight:700;letter-spacing:.07em;color:var(--text-3);border-bottom:1px solid var(--border-strong)}
+table.kv td:first-child{width:30%;min-width:9em;color:var(--label);font-weight:700}
+table.kv td:first-child code{white-space:nowrap;font-weight:400}
+table.kv tr:last-child td{border-bottom:0}
+@media (max-width:760px){
+  table.kv thead{display:none}
+  table.kv td{display:block;width:auto!important;border:0;padding:2px 0}
+  table.kv tr{display:block;padding:10px 0;border-bottom:1px solid var(--border)}
+  table.kv td:first-child code{white-space:normal}
+}
+
+/* 頼み方の例（話しかける文） */
+.say{display:flex;flex-direction:column;gap:6px;margin:4px 0 12px}
+.say div{background:var(--surface-2);border-radius:6px;padding:7px 12px;font-size:.9375rem}
+.say div::before{content:"「";color:var(--text-3)}
+li .say{display:flex;margin:6px 0 4px}
+li .say span{background:var(--surface-2);border-radius:6px;padding:5px 12px;font-size:.9375rem}
+li .say span::before{content:"「";color:var(--text-3)}li .say span::after{content:"」";color:var(--text-3)}
+.goto{font-weight:600;text-decoration:none}.goto:hover{text-decoration:underline}
+.say div::after{content:"」";color:var(--text-3)}
+
+/* 注意と禁止：カードの左の線だけ（地は塗らない） */
+.caution{border-left:3px solid var(--accent-line);padding:2px 0 2px 14px;margin:10px 0 12px}
+.caution b.h{color:var(--accent)}
+.ban b.h{color:var(--ban)}
+.ban{border-left:3px solid var(--ban);padding:2px 0 2px 14px;margin:10px 0 12px}
+
+/* 流れ図 */
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 14px}
+.feats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:4px 0 14px}
+.feats div{background:var(--surface-2);border:1px solid var(--border);border-left:3px solid var(--key);border-radius:8px;padding:10px 14px}
+.feats b{display:block;color:var(--key);font-size:.9375rem;margin-bottom:3px}
+.feats p{margin:0;font-size:.8125rem;line-height:1.6;color:var(--text-2)}
+.feats details.more summary{cursor:pointer;font-size:.75rem;color:var(--key);margin-top:4px;width:max-content}
+.feats details.more p{margin-top:4px}
+@media (max-width:640px){.feats{grid-template-columns:1fr}}
+.flow .b{background:var(--key-pale);border-radius:6px;padding:6px 10px;font-size:.8125rem;line-height:1.4;text-align:center}
+.flow .b small{display:block;color:var(--text-3);font-size:.6875rem}
+.flow .b.last{background:var(--surface-2);font-weight:700}
+.flow .a{color:var(--text-3);font-size:.875rem}
+
+/* 図（スクリーンショット） */
+figure{margin:8px 0 16px}
+figure img{width:100%;height:auto;display:block;border-radius:6px;border:1px solid var(--border)}
+figcaption{font-size:.8125rem;color:var(--text-3);margin-top:6px}
+figcaption.cap-top{margin:0 0 6px}
+
+/* 開閉：普段は閉じておく補足 */
+details.fold{margin:0 0 12px}
+details.fold > summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px;font-weight:700;color:var(--text);padding:2px 0}
+details.fold > summary::-webkit-details-marker{display:none}
+details.fold > summary svg{transition:transform var(--ease);color:var(--text-3)}
+details.fold[open] > summary svg{transform:rotate(90deg)}
+details.fold::details-content{height:0;overflow:clip;overflow-clip-margin:4px;transition:height var(--ease),content-visibility var(--ease) allow-discrete}
+details.fold[open]::details-content{height:auto}
+details.fold .in{padding:6px 0 2px 22px}
+/* 見本の画面：普段は閉じておき、開くと続きが出る */
+details.fold.gallery{margin:-4px 0 4px}
+details.fold.gallery > summary{font-size:.875rem;color:var(--key)}
+details.fold.gallery .in{padding:8px 0 0}
+details.fold.gallery figure{margin:0 0 4px}
+.faq details.fold{border-bottom:1px solid var(--border);padding:8px 0;margin:0}
+.faq details.fold:last-child{border-bottom:0}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after,::details-content{animation:none!important;transition:none!important}
+}
+@media (max-width:900px){
+  .app{display:block}
+  nav.side{position:sticky;top:0;z-index:5;width:auto;height:auto;flex-direction:row;align-items:center;gap:4px;
+    overflow-x:auto;padding:8px 10px;border-right:0;border-bottom:1px solid var(--border)}
+  .brand{padding:0 10px 0 0;margin:0 6px 0 0;border-bottom:0;border-right:1px solid var(--border);align-items:center}.brand span{display:none}
+  .nav-btn[aria-selected="true"]::before{left:10px;right:10px;top:auto;bottom:0;width:auto;height:3px}
+  .nav-btn{width:auto;white-space:nowrap}.side .grow{display:none}
+  main{padding:24px 18px 64px}
+}
+@media print{
+  body{background:#fff;color:#000;font-size:10.5pt}
+  nav.side,.theme-btn{display:none}
+  main{padding:0}
+  .tab{display:block!important;max-width:none;page-break-after:always}
+  .card{box-shadow:none;border:1px solid #B8B8BB}
+  details.fold::details-content{height:auto!important;content-visibility:visible!important}
+}
+/* 言語の切り替え：日本語（既定）と英語の2つの版を持ち、片方だけを見せる */
+:root[data-lang="ja"] .en,:root[data-lang="en"] .ja{display:none!important}
+:root[data-lang="en"] .say div::before,:root[data-lang="en"] li .say span::before{content:"\201C"}
+:root[data-lang="en"] .say div::after,:root[data-lang="en"] li .say span::after{content:"\201D"}
+main{position:relative}
+.lang-btn{position:absolute;top:14px;right:18px;z-index:2}
+@media (max-width:900px){.lang-btn{position:static;width:max-content;margin:0 0 10px auto}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></symbol>
+</svg>
+<div class="app">
+<nav class="side" aria-label="使い方の目次">
+  <div class="brand"><div class="mk" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M8.5 16.5l2.5-3 2 2 2.5-4"/></svg></div><div><b>paper-live-diagram</b><span class="ja">使い方</span><span class="en">User guide</span></div></div>
+  <div class="toc" role="tablist" aria-label="章">
+  <button class="nav-btn" role="tab" data-tab="intro"><span class="n"></span><span class="ja">はじめに</span><span class="en">Introduction</span></button>
+  <button class="nav-btn" role="tab" data-tab="setup"><span class="n"></span><span class="ja">はじめ方</span><span class="en">Getting started</span></button>
+  <button class="nav-btn" role="tab" data-tab="comments"><span class="n"></span><span class="ja">コメントとライブ</span><span class="en">Comments and live</span></button>
+  <button class="nav-btn" role="tab" data-tab="faq"><span class="n"></span><span class="ja">困ったとき</span><span class="en">Troubleshooting</span></button>
+  </div>
+  <div class="grow"></div>
+  <button class="theme-btn" id="theme" type="button" aria-label="明るさの切り替え"><svg class="i"><use href="#i-theme"/></svg><span>明るさ：自動</span></button>
+</nav>
+
+<main>
+<button class="theme-btn lang-btn" id="lang" type="button" lang="en">English</button>
+<!-- ============================================================ 1 はじめに -->
+<section class="tab" id="tab-intro" role="tabpanel">
+<div class="ja">
+  <p class="eyebrow">使い方</p>
+  <h1>はじめに</h1>
+  <p class="lead">論文の PDF を、原文と日本語訳を段落ごとに対にした HTML 1ファイルにします。読みながら付けたコメントに、AI が模式図や動かせる図つきで答えます。</p>
+
+  <div class="card">
+    <h2>できること</h2>
+    <p>論文の PDF を AI エージェント（Codex や Claude Code など）に渡して、「全文訳して、読める HTML にして」と頼みます。原文（PDF から取り出した全文）と日本語訳（全文）・図・式が入った HTML ができ、
+      ページを開いたまま書いたコメントに、AI がそのページで答えます。</p>
+    <figure><img src="docs/flow.gif" alt="頼む一言から、PDF の文字を取り出して段落ごとに訳し、HTML で原文と訳を切り替え、図を囲んで書いたコメントに AI が図つきで答え、答えがそのページに出て、動かせる図のつまみを動かすまで（動く絵）"><figcaption>使う流れ。画面は、同梱の見本（重力波の初観測の論文：Abbott et al., Phys. Rev. Lett. 116, 061102 (2016)、CC BY 3.0）を、ライブで開いて撮ったものです。</figcaption></figure>
+    <div class="feats">
+      <div><b>原文は打ち直さない</b><p>PDF の文字の層をスクリプトで取り出し、AI は読む順・段落の切れ目・崩れた分数などの直しだけを書きます。打ち直すと誤字と抜けが入るためです。</p></div>
+      <div><b>訳は段落ごとに1対1</b><p>要約・省略・段落の統合をしません。切り替えても、同じ段落が同じ場所に出ます。訳のあとに、スクリプトが原文と突き合わせます。</p></div>
+      <div><b>コメントに、図つきで答える</b><p>文を選ぶ・式を押す・図を囲むと、その場にコメントを書けます。答えはコメントと1組で横の一覧に入り、要る所には模式図や、つまみで動かせる図が付きます。</p></div>
+      <div><b>ライブで、そのページに</b><p>ページを開いたまま、書いたコメントが AI に届き、答えがそのページに出ます。書き出しも再読み込みも要りません。</p></div>
+    </div>
+    <details class="fold gallery">
+      <summary><svg class="i"><use href="#i-chev"/></svg>見本の画面を見る（4枚）</summary>
+      <div class="in">
+        <figure><figcaption class="cap-top">原文。左上のボタン（T キー）で日本語訳に切り替えます。</figcaption><img src="docs/screenshot-original.png" alt="原文の表示" loading="lazy"></figure>
+        <figure><figcaption class="cap-top">日本語訳。段落の右の ⇄ で、その段落だけ原文と並べて見られます。</figcaption><img src="docs/screenshot-translation.png" alt="日本語訳の表示" loading="lazy"></figure>
+        <figure><figcaption class="cap-top">図4の一部を囲んだコメントと、略図つきの答え（横の一覧）。</figcaption><img src="docs/screenshot-answer-figure.png" alt="図4の一部へのコメントと、略図つきの答え" loading="lazy"></figure>
+        <figure><figcaption class="cap-top">組んだ数式と、つまみで動かせる図の付いた答え。</figcaption><img src="docs/screenshot-interactive.png" alt="つまみで動かせる図と、組んだ式の答え" loading="lazy"></figure>
+      </div>
+    </details>
+  </div>
+
+  <div class="card">
+    <h2>流れ</h2>
+    <div class="flow">
+      <div class="b">論文の PDF</div><span class="a">→</span>
+      <div class="b">取り出し・見直し</div><span class="a">→</span>
+      <div class="b">段落ごとに訳す<small>原文と突き合わせる</small></div><span class="a">→</span>
+      <div class="b">HTML<small>ライブの番地で開く</small></div><span class="a">→</span>
+      <div class="b">読む・コメント</div><span class="a">→</span>
+      <div class="b last">図つきの答え</div>
+    </div>
+    <p>あなたがするのは、頼むことと、読んでコメントを書くことだけです。本文が日本語の論文や教科書の頁は、訳を作らず、本文・図・式・コメントだけの HTML にします。</p>
+  </div>
+
+  <div class="card">
+    <h2>届くもの</h2>
+    <table class="kv">
+      <thead><tr><th>もの</th><th>中身</th></tr></thead>
+      <tbody>
+        <tr><td><code>〇〇_原文と日本語訳.html</code></td><td>原文・日本語訳・図・コメントの HTML 1ファイル（〇〇は論文の短い名前）。ネットにつながっていなくても開けます。本文が日本語なら <code>〇〇_本文.html</code>（訳なし）。</td></tr>
+        <tr><td>ライブの番地</td><td><code>http://localhost:87xx/</code>（論文ごとに決まった番号）。この番地で開いたページに、コメントの答えがそのまま出ます。</td></tr>
+        <tr><td><code>_paper_work/</code></td><td>中間のファイル（取り出した本文・訳・コメント・答えと図）。コメントへの答えや訳の直しで使うので、消さないでください。</td></tr>
+      </tbody>
+    </table>
+    <p>置き場所は、指定がなければ、同じ論文の資料フォルダの中か、作業フォルダの下に論文の短い名前で作ったフォルダです（PDF のあるフォルダには書きません）。</p>
+  </div>
+</div>
+<div class="en">
+  <p class="eyebrow">User guide</p>
+  <h1>Introduction</h1>
+  <p class="lead">Turns a paper PDF into one HTML page with the original text and a Japanese translation paired paragraph by paragraph. Comment as you read, and the AI answers with schematics and interactive diagrams.</p>
+
+  <div class="card">
+    <h2>What it does</h2>
+    <p>Give a paper PDF to an AI agent (such as Codex or Claude Code) and ask it to "translate it into Japanese and make a readable HTML". You get one HTML page with the original text (the whole text, extracted from the PDF), the whole Japanese translation, the figures and the equations.
+      With the page open, comments you write there are answered on that same page.</p>
+    <p>The instructions, the translation and the answers are in Japanese. Papers in Japanese and textbook pages are made into the same page without a translation.</p>
+    <figure><img src="docs/flow-en.gif" alt="From the request: the text is extracted from the PDF and translated paragraph by paragraph, the HTML switches between original and translation, a comment written by boxing part of a figure is answered by the AI with a diagram, the answer appears on the page, and a slider of an interactive diagram is moved (animated)"><figcaption>How it goes. The screens are the bundled example (the first observation of gravitational waves: Abbott et al., Phys. Rev. Lett. 116, 061102 (2016), CC BY 3.0), opened live.</figcaption></figure>
+    <div class="feats">
+      <div><b>Text, never retyped</b><p>A script extracts the text layer of the PDF; the AI only writes fixes such as reading order, paragraph breaks and broken fractions. Retyping would bring in typos and gaps.</p></div>
+      <div><b>One translation per paragraph</b><p>No summarizing, skipping or merging of paragraphs. When you switch, each paragraph stays in the same place. After translating, a script checks the translation against the original.</p></div>
+      <div><b>Answers with diagrams</b><p>Select text, click an equation or box part of a figure to comment right there. Each answer sits with its comment in the side list, with a schematic or an interactive diagram with sliders where it helps.</p></div>
+      <div><b>Live, on the same page</b><p>With the page open, your comment reaches the AI and the answer appears on that page. No export, no reload.</p></div>
+    </div>
+    <details class="fold gallery">
+      <summary><svg class="i"><use href="#i-chev"/></svg>See the example pages (4)</summary>
+      <div class="in">
+        <figure><figcaption class="cap-top">The original. Switch to the Japanese translation with the button at the top left (T key).</figcaption><img src="docs/screenshot-original.png" alt="The original text" loading="lazy"></figure>
+        <figure><figcaption class="cap-top">The Japanese translation. ⇄ to the right of a paragraph shows that paragraph next to the original.</figcaption><img src="docs/screenshot-translation.png" alt="The Japanese translation" loading="lazy"></figure>
+        <figure><figcaption class="cap-top">A comment on part of Fig. 4 and its answer with a schematic (in the side list).</figcaption><img src="docs/screenshot-answer-figure.png" alt="A comment on part of Fig. 4 and its answer with a schematic" loading="lazy"></figure>
+        <figure><figcaption class="cap-top">An answer with typeset math and an interactive diagram with sliders.</figcaption><img src="docs/screenshot-interactive.png" alt="An answer with typeset math and an interactive diagram" loading="lazy"></figure>
+      </div>
+    </details>
+  </div>
+
+  <div class="card">
+    <h2>How it goes</h2>
+    <div class="flow">
+      <div class="b">Paper PDF</div><span class="a">→</span>
+      <div class="b">Extract and review</div><span class="a">→</span>
+      <div class="b">Translate by paragraph<small>checked against the original</small></div><span class="a">→</span>
+      <div class="b">HTML<small>opened at the live address</small></div><span class="a">→</span>
+      <div class="b">Read and comment</div><span class="a">→</span>
+      <div class="b last">Answers with diagrams</div>
+    </div>
+    <p>All you do is ask, read and write comments.</p>
+  </div>
+
+  <div class="card">
+    <h2>What you get</h2>
+    <table class="kv">
+      <thead><tr><th>Item</th><th>What it is</th></tr></thead>
+      <tbody>
+        <tr><td><code>〇〇_原文と日本語訳.html</code></td><td>One HTML file with the original, the Japanese translation, the figures and the comments (〇〇 is a short name for the paper). It opens without a network connection. For a Japanese text, <code>〇〇_本文.html</code> (no translation).</td></tr>
+        <tr><td>Live address</td><td><code>http://localhost:87xx/</code> (a fixed number per paper). Answers to comments appear on the page opened at this address.</td></tr>
+        <tr><td><code>_paper_work/</code></td><td>Intermediate files (extracted text, translation, comments, answers and figures). They are used for answering comments and fixing the translation, so do not delete them.</td></tr>
+      </tbody>
+    </table>
+    <p>Unless you name a place, they go into the folder for the same paper's materials if there is one, or into a folder named after the paper under the work folder (never into the folder with the PDF).</p>
+  </div>
+</div>
+</section>
+
+<!-- ============================================================ 2 はじめ方 -->
+<section class="tab" id="tab-setup" role="tabpanel">
+<div class="ja">
+  <p class="eyebrow">使い方</p>
+  <h1>はじめ方</h1>
+  <p class="lead">一式を解凍し、Python の部品を一度だけ入れて、論文の PDF を置いて頼みます。</p>
+
+  <div class="card">
+    <h2>必要なもの</h2>
+    <table class="kv">
+      <thead><tr><th>もの</th><th>何に使うか</th></tr></thead>
+      <tbody>
+        <tr><td>AI エージェント</td><td>スキルを動かす本体です（Codex・Claude Code・Antigravity・GitHub Copilot・Gemini CLI など）。</td></tr>
+        <tr><td>Python 3.10 以上</td><td>PDF からの取り出し・訳の確かめ・HTML・答えの図を作るプログラムを動かします（部品は PyMuPDF・Pillow・matplotlib・numpy）。</td></tr>
+        <tr><td>Edge か Chrome</td><td>ページを読むのと、動かせる図を確かめるのに使います。</td></tr>
+        <tr><td>Tesseract（無くてもよい）</td><td>文字の層がないスキャンの PDF を OCR で読むときだけ。無ければ AI が頁の画像を読んで書き起こします。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>手順</h2>
+    <ol class="steps">
+      <li><b>一式をダウンロードして解凍する</b>スキル入りの作業フォルダ一式 <code>paper-live-diagram.zip</code> を、<a href="https://github.com/naito-kanato/paper-live-diagram/releases/latest/download/paper-live-diagram.zip">最新版のダウンロード</a>（GitHub の Releases）から落として解凍します。</li>
+      <li><b>Python の部品を一度だけ入れる</b>Python 3.10 以上を入れ、このフォルダで次を走らせます。AI に「部品を入れて」と頼んでもかまいません。
+        <table class="kv">
+          <tbody>
+            <tr><td>Windows</td><td><code>python -m pip install -r .agents\skills\paper-live-diagram\requirements.txt</code></td></tr>
+            <tr><td>Mac・Linux</td><td><code>python3 -m pip install -r .agents/skills/paper-live-diagram/requirements.txt</code></td></tr>
+          </tbody>
+        </table></li>
+      <li><b>PDF を置いて、AI エージェントで頼む</b>論文の PDF をこのフォルダに置き、AI エージェントでこのフォルダを開いて頼みます。
+        <div class="say"><span>paper.pdf を全文訳して、読める HTML にして</span></div>
+        <table class="kv">
+          <tbody>
+            <tr><td>Codex</td><td>このフォルダを「信頼する」にします（<code>.codex/rules/</code> の決まりが読まれ、ライブのサーバーなどだけがサンドボックスの外で動きます）。</td></tr>
+            <tr><td>Claude Code</td><td><code>.claude/skills/</code> を読みます。</td></tr>
+            <tr><td>Antigravity・Gemini CLI・VS Code の Copilot</td><td><code>.agents/skills/</code> を読みます。</td></tr>
+            <tr><td>GitHub Copilot の CLI</td><td><code>.agents/skills/paper-live-diagram</code> を <code>.github/skills/paper-live-diagram</code> に写します（答えの図のスクリプトは、そこも探します）。</td></tr>
+          </tbody>
+        </table></li>
+      <li><b>番地をブラウザで開く</b>HTML ができると、AI がライブの番地（<code>http://localhost:87xx/</code>）と HTML のファイルのパスを伝えます。番地を Chrome か Edge で開くと、一覧の件数の横に「● ライブ」と出ます。続きは「<a href="#" data-goto="comments">コメントとライブ</a>」へ。</li>
+    </ol>
+    <table class="kv">
+      <thead><tr><th>一式の中身</th><th>何のためか</th></tr></thead>
+      <tbody>
+        <tr><td><code>.agents/skills/paper-live-diagram/</code></td><td>スキル（Codex・Antigravity・Gemini CLI・VS Code の Copilot が読む）</td></tr>
+        <tr><td><code>.claude/skills/paper-live-diagram/</code></td><td>同じスキル（Claude Code が読む）</td></tr>
+        <tr><td><code>.codex/rules/paper-live-diagram.rules</code></td><td>Codex で、ライブのサーバー・待ち受け・画面なしのブラウザだけをサンドボックスの外で動かす決まり（フォルダを「信頼する」にしたときに読まれる）</td></tr>
+        <tr><td><code>how_to_use.html</code></td><td>このページ</td></tr>
+      </tbody>
+    </table>
+    <p><code>.agents</code> は名前が「.」で始まるので、エクスプローラーで見えないときは「表示 → 隠しファイル」をオンにします。
+      手順書は、どのエージェントでも読めるように中立の言葉で書いてあります（<code>.agents/skills/paper-live-diagram/references/agents.md</code>）。</p>
+    <details class="fold">
+      <summary><svg class="i"><use href="#i-chev"/></svg>自分のフォルダにスキルだけ入れるとき</summary>
+      <div class="in">
+        <p>GitHub のリポジトリのフォルダを、使うエージェントがスキルを読む場所に、<code>paper-live-diagram</code> という名前のまま置きます（フォルダ名を変えると読み込まないツールがあります）。</p>
+        <table class="kv">
+          <thead><tr><th>エージェント</th><th>置く場所（作業フォルダの中）</th></tr></thead>
+          <tbody>
+            <tr><td>Codex・Antigravity</td><td><code>.agents/skills/paper-live-diagram/</code></td></tr>
+            <tr><td>Claude Code</td><td><code>.claude/skills/paper-live-diagram/</code></td></tr>
+            <tr><td>GitHub Copilot</td><td><code>.github/skills/paper-live-diagram/</code>（VS Code なら <code>.agents/skills/</code>・<code>.claude/skills/</code> も可）</td></tr>
+            <tr><td>Gemini CLI</td><td><code>.gemini/skills/paper-live-diagram/</code> か <code>.agents/skills/paper-live-diagram/</code></td></tr>
+          </tbody>
+        </table>
+        <p>個人の場所（<code>~/.claude/skills/</code> など）とそれ以外の場所に置くときは、リポジトリの README と <code>references/agents.md</code> を見てください。</p>
+      </div>
+    </details>
+  </div>
+</div>
+<div class="en">
+  <p class="eyebrow">User guide</p>
+  <h1>Getting started</h1>
+  <p class="lead">Unzip the bundle, install the Python packages once, put a paper PDF in the folder and ask.</p>
+
+  <div class="card">
+    <h2>What you need</h2>
+    <table class="kv">
+      <thead><tr><th>Item</th><th>What it is for</th></tr></thead>
+      <tbody>
+        <tr><td>An AI agent</td><td>Runs the skill (Codex, Claude Code, Antigravity, GitHub Copilot, Gemini CLI and others).</td></tr>
+        <tr><td>Python 3.10 or later</td><td>Runs the programs that extract the PDF, check the translation and build the HTML and the answer figures (packages: PyMuPDF, Pillow, matplotlib, numpy).</td></tr>
+        <tr><td>Edge or Chrome</td><td>For reading the page and for checking interactive diagrams.</td></tr>
+        <tr><td>Tesseract (optional)</td><td>Only for reading scanned PDFs without a text layer by OCR. Without it, the AI reads the page images and transcribes them.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Steps</h2>
+    <ol class="steps">
+      <li><b>Download and unzip the bundle</b>Get <code>paper-live-diagram.zip</code>, a work folder with the skill installed, from <a href="https://github.com/naito-kanato/paper-live-diagram/releases/latest/download/paper-live-diagram.zip">the latest release</a> (GitHub Releases), and unzip it.</li>
+      <li><b>Install the Python packages once</b>Install Python 3.10 or later and run this in the folder. You can also ask the AI to install them.
+        <table class="kv">
+          <tbody>
+            <tr><td>Windows</td><td><code>python -m pip install -r .agents\skills\paper-live-diagram\requirements.txt</code></td></tr>
+            <tr><td>Mac, Linux</td><td><code>python3 -m pip install -r .agents/skills/paper-live-diagram/requirements.txt</code></td></tr>
+          </tbody>
+        </table></li>
+      <li><b>Put the PDF in the folder and ask your agent</b>Put the paper PDF in this folder, open the folder in your AI agent and ask:
+        <div class="say"><span>Translate paper.pdf into Japanese and make a readable HTML</span></div>
+        <table class="kv">
+          <tbody>
+            <tr><td>Codex</td><td>Mark this folder as trusted (the rules in <code>.codex/rules/</code> are read, and only the live server and the like run outside the sandbox).</td></tr>
+            <tr><td>Claude Code</td><td>Reads <code>.claude/skills/</code>.</td></tr>
+            <tr><td>Antigravity, Gemini CLI, Copilot in VS Code</td><td>Read <code>.agents/skills/</code>.</td></tr>
+            <tr><td>GitHub Copilot CLI</td><td>Copy <code>.agents/skills/paper-live-diagram</code> to <code>.github/skills/paper-live-diagram</code> (the answer-figure script looks there too).</td></tr>
+          </tbody>
+        </table></li>
+      <li><b>Open the address in your browser</b>When the HTML is ready, the AI gives you the live address (<code>http://localhost:87xx/</code>) and the path of the HTML file. Open the address in Chrome or Edge; "● ライブ" (live) appears next to the comment count. Continue with "<a href="#" data-goto="comments">Comments and live</a>".</li>
+    </ol>
+    <table class="kv">
+      <thead><tr><th>In the bundle</th><th>What it is for</th></tr></thead>
+      <tbody>
+        <tr><td><code>.agents/skills/paper-live-diagram/</code></td><td>The skill (read by Codex, Antigravity, Gemini CLI and Copilot in VS Code)</td></tr>
+        <tr><td><code>.claude/skills/paper-live-diagram/</code></td><td>The same skill (read by Claude Code)</td></tr>
+        <tr><td><code>.codex/rules/paper-live-diagram.rules</code></td><td>Rules that let Codex run only the live server, the live waiter and the headless browser outside the sandbox (read when the folder is trusted)</td></tr>
+        <tr><td><code>how_to_use.html</code></td><td>This page</td></tr>
+      </tbody>
+    </table>
+    <p>Names starting with "." are hidden on some systems; in Windows Explorer, turn on "View → Hidden items".
+      The instructions are written in neutral words so that any agent can follow them (<code>.agents/skills/paper-live-diagram/references/agents.md</code>).</p>
+    <details class="fold">
+      <summary><svg class="i"><use href="#i-chev"/></svg>Installing only the skill in your own folder</summary>
+      <div class="in">
+        <p>Put the repository folder where your agent looks for skills, keeping the name <code>paper-live-diagram</code> (some tools skip a skill whose folder name differs).</p>
+        <table class="kv">
+          <thead><tr><th>Agent</th><th>Place (inside the work folder)</th></tr></thead>
+          <tbody>
+            <tr><td>Codex, Antigravity</td><td><code>.agents/skills/paper-live-diagram/</code></td></tr>
+            <tr><td>Claude Code</td><td><code>.claude/skills/paper-live-diagram/</code></td></tr>
+            <tr><td>GitHub Copilot</td><td><code>.github/skills/paper-live-diagram/</code> (VS Code also reads <code>.agents/skills/</code> and <code>.claude/skills/</code>)</td></tr>
+            <tr><td>Gemini CLI</td><td><code>.gemini/skills/paper-live-diagram/</code> or <code>.agents/skills/paper-live-diagram/</code></td></tr>
+          </tbody>
+        </table>
+        <p>For personal places (such as <code>~/.claude/skills/</code>) and other places, see the repository README and <code>references/agents.md</code>.</p>
+      </div>
+    </details>
+  </div>
+</div>
+</section>
+
+<!-- ============================================================ 3 コメントとライブ -->
+<section class="tab" id="tab-comments" role="tabpanel">
+<div class="ja">
+  <p class="eyebrow">使い方</p>
+  <h1>コメントとライブ</h1>
+  <p class="lead">ライブの番地で開いたページでコメントを書くと、そのまま AI に届き、答えがそのページに出ます。</p>
+
+  <div class="card">
+    <h2>ページの操作</h2>
+    <table class="kv">
+      <thead><tr><th>操作</th><th>すること</th></tr></thead>
+      <tbody>
+        <tr><td>左上のボタン・<kbd>T</kbd></td><td>原文と日本語訳を切り替える</td></tr>
+        <tr><td>段落の右の ⇄</td><td>その段落だけ、原文と訳を並べて見る</td></tr>
+        <tr><td>「コメント」ボタン・<kbd>C</kbd></td><td>コメントモード。文を選ぶ・式を押す・図をドラッグで囲むと、コメントを書ける（モードでないときは選んでも何も起きない）</td></tr>
+        <tr><td>一覧の「＋ コメントを足す」</td><td>答えへの追加の質問（番号は <code>#3-1</code> のように付く）</td></tr>
+        <tr><td>一覧の ← →・<kbd>[</kbd> <kbd>]</kbd></td><td>前に選んでいたコメントへ戻る・進む</td></tr>
+        <tr><td>一覧の上の「A−」「A＋」・左の縁のドラッグ</td><td>一覧の文字の大きさと幅</td></tr>
+      </tbody>
+    </table>
+    <p>本文の印と一覧の印は、答えがそろえば緑、まだ答えのないコメントは「未回答」、前に見たときから増えた答えには青い「未読」の印が付きます。
+      ライブでは、AI が答えを書いているあいだは「回答中」、ほかの答えを書いているあいだに届いた分は「順番待ち」と出ます。
+      絞り込み（すべて・今回の回答・未読の答え・未回答）もあります。</p>
+    <p>答えが付いたコメントは、直すことも消すこともできません（質問の文が変わると、答えと合わなくなるため）。続きは「＋ コメントを足す」で書きます。</p>
+    <figure><img src="docs/screenshot-answer-figure.png" alt="図4の一部へのコメントと、略図つきの答え" loading="lazy"><figcaption>図4の右を囲んだコメントと、その答え（横の一覧）。答えには、模式図や、つまみで動かせる図が付きます。</figcaption></figure>
+  </div>
+
+  <div class="card">
+    <h2>ライブ（既定）</h2>
+    <ol class="steps">
+      <li><b>番地を開く</b>AI が HTML を作ってライブのサーバーを始め、番地（<code>http://localhost:87xx/</code>）と HTML のファイルのパスを伝えます。あとから頼んでも始まります。
+        <div class="say"><span>ライブで答えて</span></div></li>
+      <li><b>コメントを書く</b>書いたコメントは、そのまま作業フォルダの <code>comments/live.json</code> に保存され、AI に届きます。「書き出し」は押さなくてかまいません。</li>
+      <li><b>答えを読む</b>答えはページに自動で出ます。再読み込みも要りません。コマンドの終わりに知らせが来ないエージェントでは、AI が待っていないことがあるので、そのときは「ライブで」と言ってください。</li>
+      <li><b>終える</b>区切りで AI が HTML を作り直すと、ライブで足した答えと図も全部入ります（ページに「新しい版を読みこむ」のボタンが出ます）。終えるときは AI がサーバーを止めます。止めたあとに書いたコメントはブラウザに残り、次に始めたときに保存されます。</li>
+    </ol>
+    <p>サーバーはこの PC の中（127.0.0.1）からしかつながらず、ほかのサイトのページからの書き込みは断ります。</p>
+  </div>
+
+  <div class="card">
+    <h2>ライブでないとき（書き出しの流れ）</h2>
+    <p>HTML のファイルをじかに開いたとき・サーバーが立たないとき・「ライブじゃなくて」と頼んだときは、この流れになります。</p>
+    <ol class="steps">
+      <li><b>書き出す</b>ページでコメントを書き、一覧の「書き出し」を押します（ダウンロードフォルダに <code>〇〇_コメント.json</code> ができます）。</li>
+      <li><b>AI に言う</b>コメントをチャットに貼る必要はありません。AI は書き出しを作業フォルダに移し、まだ答えていない分だけに答えて、HTML を作り直します。
+        <div class="say"><span>コメントの回答を再開して</span></div></li>
+      <li><b>読み込み直す</b>ページを読み込み直して、左の「今回の回答」を押すと、今回の分だけが出ます。</li>
+    </ol>
+    <p>コメントはブラウザに保存されます。HTML の名前と論文の短い名前が同じなら、作り直してもコメントはそのまま付きます。</p>
+  </div>
+
+  <div class="card">
+    <h2>頼み方の例</h2>
+    <div class="say">
+      <div>paper.pdf を全文訳して、読める HTML にして</div>
+      <div>この教科書の節を読める HTML に（日本語の本文は訳なし）</div>
+      <div>コメントの回答を再開して（「コメントした」でも可）</div>
+      <div>訳のここがおかしい</div>
+      <div>ライブで答えて</div>
+    </div>
+  </div>
+</div>
+<div class="en">
+  <p class="eyebrow">User guide</p>
+  <h1>Comments and live</h1>
+  <p class="lead">On the page opened at the live address, a comment you write reaches the AI as it is, and the answer appears on that page.</p>
+
+  <div class="card">
+    <h2>Using the page</h2>
+    <table class="kv">
+      <thead><tr><th>Action</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td>Top-left button, <kbd>T</kbd></td><td>Switch between the original and the Japanese translation</td></tr>
+        <tr><td>⇄ to the right of a paragraph</td><td>Show that paragraph in the original and the translation side by side</td></tr>
+        <tr><td>"コメント" (Comment) button, <kbd>C</kbd></td><td>Comment mode. Select text, click an equation or drag over a figure to write a comment (outside the mode, selecting does nothing)</td></tr>
+        <tr><td>"＋ コメントを足す" in the list</td><td>A follow-up question on an answer (numbered like <code>#3-1</code>)</td></tr>
+        <tr><td>← → in the list, <kbd>[</kbd> <kbd>]</kbd></td><td>Go back and forth between comments you selected</td></tr>
+        <tr><td>"A−" "A＋" above the list, drag its left edge</td><td>Text size and width of the list</td></tr>
+      </tbody>
+    </table>
+    <p>Marks in the text and in the list turn green when answered; comments without an answer show "未回答" (unanswered), and answers added since you last looked get a blue "未読" (unread) mark.
+      In live mode, "回答中" (answering) shows while the AI writes an answer, and "順番待ち" (waiting) for comments that arrive while it answers another one.
+      You can also filter the list (all, this round's answers, unread, unanswered).</p>
+    <p>A comment that has an answer can no longer be edited or deleted (if the question changed, it would no longer match the answer). Write a follow-up with "＋ コメントを足す" instead.</p>
+    <figure><img src="docs/screenshot-answer-figure.png" alt="A comment on part of Fig. 4 and its answer with a schematic" loading="lazy"><figcaption>A comment made by boxing the right half of Fig. 4, and its answer in the side list. Answers come with schematics or interactive diagrams with sliders.</figcaption></figure>
+  </div>
+
+  <div class="card">
+    <h2>Live (default)</h2>
+    <ol class="steps">
+      <li><b>Open the address</b>The AI builds the HTML, starts the live server and gives you the address (<code>http://localhost:87xx/</code>) and the path of the HTML file. You can also start it later by asking:
+        <div class="say"><span>ライブで答えて (answer live)</span></div></li>
+      <li><b>Write comments</b>Each comment is saved to <code>comments/live.json</code> in the work folder as you write it, and reaches the AI. You do not need to press "書き出し" (export).</li>
+      <li><b>Read the answers</b>Answers appear on the page by themselves, with no reload. In agents that are not notified when a command ends, the AI may not be waiting; then say "ライブで" (live).</li>
+      <li><b>Finish</b>When the AI rebuilds the HTML at a break, the answers and figures added live are all included (a "新しい版を読みこむ" (load the new version) button appears on the page). At the end the AI stops the server. Comments written after that stay in the browser and are saved the next time live mode starts.</li>
+    </ol>
+    <p>The server accepts connections only from this PC (127.0.0.1) and refuses writes from pages on other sites.</p>
+  </div>
+
+  <div class="card">
+    <h2>Without live mode (the export flow)</h2>
+    <p>This is the flow when you open the HTML file directly, when the server cannot start, or when you ask for "not live".</p>
+    <ol class="steps">
+      <li><b>Export</b>Write comments on the page and press "書き出し" (export) in the list (<code>〇〇_コメント.json</code> appears in your Downloads folder).</li>
+      <li><b>Tell the AI</b>You do not need to paste the comments into the chat. The AI moves the export into the work folder, answers only the comments not yet answered and rebuilds the HTML.
+        <div class="say"><span>コメントの回答を再開して (resume answering comments)</span></div></li>
+      <li><b>Reload</b>Reload the page and press "今回の回答" (this round's answers) on the left to see only the new answers.</li>
+    </ol>
+    <p>Comments are saved in the browser. As long as the HTML name and the paper's short name stay the same, they stay attached after a rebuild.</p>
+  </div>
+
+  <div class="card">
+    <h2>Example requests</h2>
+    <div class="say">
+      <div>Translate paper.pdf into Japanese and make a readable HTML</div>
+      <div>Make this textbook section a readable HTML (Japanese text, no translation)</div>
+      <div>Resume answering comments ("I commented" works too)</div>
+      <div>The translation here is wrong</div>
+      <div>Answer live</div>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ============================================================ 4 困ったとき -->
+<section class="tab" id="tab-faq" role="tabpanel">
+<div class="ja">
+  <p class="eyebrow">使い方</p>
+  <h1>困ったとき</h1>
+  <p class="lead">よくある質問です。押すと開きます。</p>
+
+  <div class="card faq">
+    <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>書いたコメントが見えない</summary>
+      <div class="in"><p>コメントはブラウザに保存されます。書いたときと同じブラウザで開いてください。</p>
+        <p>ライブのページ（<code>http://localhost:…</code>）と、ファイルをじかに開いたページ（<code>file://</code>）は、ブラウザの中のコメントの置き場が別です。
+          前のページで書いたコメントを引きつぐには、先にそのページで「書き出し」を押してから、ライブを始めてもらいます。始めたあとに前のページで書いた分は、ライブのページの「読み込み」で足せます。</p></div></details>
+    <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>コメントを書いたのに、答えが来ない</summary>
+      <div class="in"><p>コマンドの終わりに知らせが来ないエージェントでは、AI が待っていないことがあります。「ライブで」と言ってください。</p>
+        <p>ページに「ライブが止まっています」と出ているときは、サーバーが止まっています（エージェントのセッションを閉じると止まることがあります）。「ライブで答えて」と頼めば、もう一度始まります。止まっているあいだに書いたコメントはブラウザに残り、始めたときに保存されます。</p></div></details>
+    <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>ライブにならない（「ポート … が使えません」など）</summary>
+      <div class="in"><p>サンドボックスの中で動くエージェントでは、ポートを開けない・localhost につながらないことがあります。Codex なら、作業フォルダを「信頼する」にすると、<code>.codex/rules/</code> の決まりでライブのサーバーなどだけがサンドボックスの外で動きます。</p>
+        <p>それもできないときは、書き出しの流れになります（「<a href="#" data-goto="comments">コメントとライブ</a>」）。</p></div></details>
+    <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>ページに「… が読めません」と出る</summary>
+      <div class="in"><p>作業フォルダの <code>answers.json</code> か <code>comments/live.json</code> が、あるのに読めないときに出ます（クラウドの同期の途中など）。ページは、前に読めた答えを出したままにします。
+        同期の途中なら、終わってからもう一度待ってもらいます。空のファイルで書き直さないでください（前の答えが全部消えます）。</p></div></details>
+    <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>訳がおかしい所がある</summary>
+      <div class="in"><p>その所にコメントを書くか、チャットで「訳のここがおかしい」と伝えてください。AI が訳を直し、同じ誤りがほかの段落にもないか探して一緒に直します。</p>
+        <p>訳を直すと、その段落で選んだ文が変わるコメントは、本文の印が外れます（一覧には「場所が見つかりません」と付いて残ります）。</p></div></details>
+    <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>スキャンの PDF（文字の層がない）でも使える？</summary>
+      <div class="in"><p>使えます。Tesseract が入っていれば OCR で、なければ AI が頁の画像を読んで書き起こします。そのときは誤りが残りうるので、HTML の末尾にもそう出ます。</p></div></details>
+    <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>日本語の論文や教科書の頁は？</summary>
+      <div class="in"><p>訳を作らず、本文・図・式・コメントだけの HTML（<code>〇〇_本文.html</code>）にします。コメントと答えは同じように使えます。</p></div></details>
+    <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>できた HTML を人に渡したり、公開したりしてよい？</summary>
+      <div class="in"><p>HTML には論文の全文と図が入ります。共有や公開の前に、論文のライセンスを確かめてください。HTML の末尾には、論文のライセンスに "Creative Commons" などの記載があればそれが、なければ「自分の学習のための写し。配布・公開はしない」と出ます。</p></div></details>
+  </div>
+</div>
+<div class="en">
+  <p class="eyebrow">User guide</p>
+  <h1>Troubleshooting</h1>
+  <p class="lead">Common questions. Click one to open it.</p>
+
+  <div class="card faq">
+    <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>The comments I wrote are gone</summary>
+      <div class="in"><p>Comments are saved in the browser. Open the page in the same browser you wrote them in.</p>
+        <p>The live page (<code>http://localhost:…</code>) and the file opened directly (<code>file://</code>) keep comments in different places in the browser.
+          To carry over comments from the file page, press "書き出し" (export) there first, then have live mode started. Comments written on the file page after that can be added on the live page with "読み込み" (import).</p></div></details>
+    <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>I wrote a comment, but no answer comes</summary>
+      <div class="in"><p>In agents that are not notified when a command ends, the AI may not be waiting. Say "ライブで" (live).</p>
+        <p>If the page says "ライブが止まっています" (live is stopped), the server has stopped (it may stop when the agent's session is closed). Ask "ライブで答えて" (answer live) to start it again. Comments written while it was stopped stay in the browser and are saved when it starts.</p></div></details>
+    <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>Live mode does not start ("port … cannot be used" and the like)</summary>
+      <div class="in"><p>Agents that run in a sandbox may be unable to open a port or reach localhost. In Codex, mark the work folder as trusted; the rules in <code>.codex/rules/</code> then let only the live server and the like run outside the sandbox.</p>
+        <p>If that is not possible either, the export flow is used (see "<a href="#" data-goto="comments">Comments and live</a>").</p></div></details>
+    <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>The page says "… が読めません" (cannot be read)</summary>
+      <div class="in"><p>This shows when <code>answers.json</code> or <code>comments/live.json</code> in the work folder exists but cannot be read (for example, in the middle of a cloud sync). The page keeps showing the answers it read before.
+        If a sync is in progress, have the AI wait again after it finishes. Do not overwrite the file with an empty one (all earlier answers would be lost).</p></div></details>
+    <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>Part of the translation is wrong</summary>
+      <div class="in"><p>Write a comment there, or say "訳のここがおかしい" (the translation here is wrong) in the chat. The AI fixes the translation and looks for the same mistake in other paragraphs.</p>
+        <p>When the translation is fixed, comments whose selected text changes in that paragraph lose their mark in the text (they stay in the list, marked as "location not found").</p></div></details>
+    <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>Does it work with scanned PDFs (no text layer)?</summary>
+      <div class="in"><p>Yes. With Tesseract installed, it uses OCR; otherwise the AI reads the page images and transcribes them. Errors may then remain, which is also noted at the end of the HTML.</p></div></details>
+    <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>What about Japanese papers and textbook pages?</summary>
+      <div class="in"><p>No translation is made; you get an HTML page with the text, figures, equations and comments only (<code>〇〇_本文.html</code>). Comments and answers work the same way.</p></div></details>
+    <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>May I share or publish the HTML?</summary>
+      <div class="in"><p>The HTML contains the full text and figures of the paper. Check the paper's license before sharing or publishing it. At the end of the HTML, the license is shown if the paper states one such as "Creative Commons"; otherwise it says that it is a copy for your own study, not to be distributed or published.</p></div></details>
+  </div>
+</div>
+</section>
+</main>
+</div>
+
+<script>
+(function(){
+  function store(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
+  /* ---- タブ。URL の # には入れず、?tab=&lang= を replaceState で残す ---- */
+  var root=document.documentElement;
+  var tabs=[].slice.call(document.querySelectorAll('.nav-btn'));
+  /* 言語ごとの画面の言葉。other＝言語ボタンに出す、もう一方の言語の名前 */
+  var TEXT={
+    ja:{title:'使い方 — paper-live-diagram',other:'English',otherCode:'en',nav:'使い方の目次',toc:'章',theme:'明るさの切り替え',
+      themePre:'明るさ：',names:{auto:'自動',light:'明るい',dark:'暗い'}},
+    en:{title:'How to use — paper-live-diagram',other:'日本語',otherCode:'ja',nav:'Guide contents',toc:'Chapters',theme:'Switch theme',
+      themePre:'Theme: ',names:{auto:'auto',light:'light',dark:'dark'}}
+  };
+  var ql=(location.search.match(/[?&]lang=(en|ja)(?![a-z])/)||[])[1];
+  var lang=ql||store('paper_guide_lang')||'ja';if(!TEXT[lang])lang='ja';
+  var cur='';
+  function save(){try{history.replaceState(null,'','?tab='+cur+'&lang='+lang)}catch(e){}}
+  function show(name,keep){
+    var btn=tabs.filter(function(b){return b.dataset.tab===name})[0]||tabs[0];
+    cur=btn.dataset.tab;
+    tabs.forEach(function(b){b.setAttribute('aria-selected',b===btn)});
+    document.querySelectorAll('.tab').forEach(function(t){t.classList.toggle('active',t.id==='tab-'+cur)});
+    try{btn.scrollIntoView({inline:'nearest',block:'nearest'})}catch(e){}
+    save();if(!keep)window.scrollTo(0,0);
+  }
+  tabs.forEach(function(b,i){b.querySelector('.n').textContent=String(i+1).padStart(2,'0')});
+
+  /* ---- 明るさ：自動（OS に従う）→ 明るい → 暗い ---- */
+  var themeBtn=document.getElementById('theme'),label=themeBtn.querySelector('span');
+  var modes=['auto','light','dark'];
+  function apply(m){if(m==='auto')root.removeAttribute('data-theme');else root.setAttribute('data-theme',m);label.textContent=TEXT[lang].themePre+TEXT[lang].names[m]}
+  var theme=store('paper_guide_theme')||'auto';if(modes.indexOf(theme)<0)theme='auto';
+  themeBtn.addEventListener('click',function(){theme=modes[(modes.indexOf(theme)+1)%3];store('paper_guide_theme',theme);apply(theme)});
+
+  /* ---- 言語：日本語（既定）／英語。?lang= → 前に選んだもの → 日本語 ---- */
+  var langBtn=document.getElementById('lang');
+  function setLang(l){
+    lang=(l==='en')?'en':'ja';var T=TEXT[lang];
+    root.setAttribute('data-lang',lang);root.lang=lang;document.title=T.title;
+    langBtn.textContent=T.other;langBtn.lang=T.otherCode;
+    document.querySelector('nav.side').setAttribute('aria-label',T.nav);
+    document.querySelector('.toc').setAttribute('aria-label',T.toc);
+    themeBtn.setAttribute('aria-label',T.theme);
+    apply(theme);
+    if(cur)save();
+  }
+  langBtn.addEventListener('click',function(){setLang(lang==='ja'?'en':'ja');store('paper_guide_lang',lang)});
+  setLang(lang);
+
+  tabs.forEach(function(b){b.setAttribute('aria-controls','tab-'+b.dataset.tab);b.addEventListener('click',function(){show(b.dataset.tab)})});
+  document.querySelectorAll('[data-goto]').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();show(a.dataset.goto)})});
+  var qt=(location.search.match(/[?&]tab=([a-z-]+)/)||[])[1];
+  show(qt||'intro');
+
+  /* ---- 開いた中身を押しても閉じる（文字を選んでいる途中は閉じない） ---- */
+  document.querySelectorAll('details.fold .in').forEach(function(el){
+    el.style.cursor='pointer';
+    el.addEventListener('click',function(e){
+      if(e.target.closest('a,button,code'))return;
+      var s=window.getSelection();if(s&&!s.isCollapsed)return;
+      el.closest('details').open=false;
+    });
+  });
+})();
+</script>
+</body>
+</html>

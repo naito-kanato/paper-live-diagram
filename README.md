@@ -4,17 +4,21 @@
 
 **Live diagrams for the papers you read.** An agent skill (Codex, Claude Code, Antigravity, GitHub Copilot, Gemini CLI) that turns a paper PDF into one HTML page: the original text and a full Japanese translation paired paragraph by paragraph, the figures, and comments. Comment on a sentence or drag over part of a figure, and the AI answers on the same page, with a schematic or an interactive diagram you can play with. The page is handed over live by default (a localhost address plus the HTML file path): with the page open, your comment reaches the agent as you write it, and the answer appears without reloading.
 
-Version 0.1.0 (2026-12-15). **[Download the latest release](https://github.com/naito-kanato/paper-live-diagram/releases/latest/download/paper-live-diagram.zip)** (a work folder with the skill installed). Changes: [CHANGELOG.md](CHANGELOG.md) (in Japanese).
+![From a paper PDF and one request: the text is extracted from the PDF and translated paragraph by paragraph, the HTML switches between original and translation, a comment written by boxing part of a figure is answered by the AI with a diagram, the answer appears on the open page, and a slider of an interactive diagram is moved (the example paper, animated)](docs/flow-en.gif)
+
+Version 0.2.0 (2026-12-15). **[Download the latest release](https://github.com/naito-kanato/paper-live-diagram/releases/latest/download/paper-live-diagram.zip)** (a work folder with the skill installed). Changes: [CHANGELOG.md](CHANGELOG.md) (in Japanese).
+
+How to use: **[how_to_use.html](how_to_use.html)** (download it and open it in a browser; it is also in the zip; switch to English with the button at the top right).
+
+> **The instructions, the translation and the answers are in Japanese.** The skill translates papers into Japanese; Japanese papers and textbook pages are made into the same page without a translation.
+
+## What it does
 
 ![The Japanese translation with the comment list open: a comment on part of Fig. 4 and its answer with a schematic](docs/screenshot-answer-figure.png)
 
 ![An answer with typeset math and an interactive diagram with sliders](docs/screenshot-interactive.png)
 
-The pages above are from the example in [examples/](examples/README.md): the first observation of gravitational waves (Abbott et al., *Phys. Rev. Lett.* **116**, 061102 (2016), CC BY 3.0), with five comments, one follow-up and their answers.
-
-> **The instructions, the translation and the answers are in Japanese.** The skill translates papers into Japanese; Japanese papers and textbook pages are made into the same page without a translation.
-
-## What it does
+These pages are from the example in [examples/](examples/README.md): the first observation of gravitational waves (Abbott et al., *Phys. Rev. Lett.* **116**, 061102 (2016), CC BY 3.0), with five comments, one follow-up and their answers.
 
 - **Text, not retyping.** The text layer of the PDF is extracted by a script; the agent only writes small fixes (reading order, paragraph breaks, broken fractions) in `edits.json`. Figures and display equations are cropped and embedded, so the page works offline.
 - **One translation per paragraph.** Switch between the original and the translation (T key); each paragraph stays in the same place, and ⇄ shows one paragraph side by side. Scripts check the translation against the original (missing blocks, numbers, tags, length).
@@ -40,7 +44,7 @@ The script that draws answer figures finds the skill in the places in the table 
 
 The instructions are written in neutral words (【画像を見る】 "look at an image", 【並行して頼む】 "hand work to another agent", 【知らせを待つ】 "run in the background and wait for the notice"…), so the same steps work in any agent. `references/agents.md` maps them to each tool and says what to do when a tool is missing. In live mode, agents that are notified when a background command ends wait in the background; agents that are not start the server with `--detach` and repeat `live_wait.py --timeout` in the foreground.
 
-The download link at the top is a ready-to-use work folder as a zip; `python tools/make_starter.py` builds the same zip (the skill under both `.agents` and `.claude`, the Codex rules and a short guide).
+The download link at the top is a ready-to-use work folder as a zip; `python tools/make_starter.py` builds the same zip (the skill under both `.agents` and `.claude`, the Codex rules and the usage page `how_to_use.html`).
 
 Then ask, for example: "Translate paper.pdf into Japanese and make a readable HTML" or 「この論文を全文訳して」. To answer comments live: 「ライブで答えて」.
 

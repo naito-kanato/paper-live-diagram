@@ -4,13 +4,11 @@
 
 **論文に、ライブで図解が付く。** 論文の PDF を、原文と日本語訳を段落ごとに対にした HTML 1ファイルにし、読みながら付けたコメントに、AI が模式図や動かせる図つきで答えるスキルです。AI は HTML を**ライブ**で渡します（既定）。ページを開いたまま、コメントを書くとすぐ AI に届き、答えがそのページに出ます（書き出しも再読み込みも要りません）。
 
-版 0.1.0（2026-12-15）。**[最新版をダウンロード](https://github.com/naito-kanato/paper-live-diagram/releases/latest/download/paper-live-diagram.zip)**（スキル入りの作業フォルダの一式）。変更の記録は [CHANGELOG.md](CHANGELOG.md)。
+![論文の PDF と頼む一言から、PDF の文字を取り出して段落ごとに訳し、HTML で原文と訳を切り替え、図を囲んで書いたコメントに AI が図つきで答え、答えが開いたページに出て、動かせる図のつまみを動かすまで（見本の論文で、動く絵）](docs/flow.gif)
 
-![日本語訳と、横のコメントの一覧。図4の一部を囲んだコメントに、略図つきの答えが付いている](docs/screenshot-answer-figure.png)
+版 0.2.0（2026-12-15）。**[最新版をダウンロード](https://github.com/naito-kanato/paper-live-diagram/releases/latest/download/paper-live-diagram.zip)**（スキル入りの作業フォルダの一式）。変更の記録は [CHANGELOG.md](CHANGELOG.md)。
 
-![組んだ数式と、つまみで動かせる図の付いた答え](docs/screenshot-interactive.png)
-
-上の画面は、[examples/](examples/README.md) の見本です（重力波の初観測：Abbott et al., *Phys. Rev. Lett.* **116**, 061102 (2016)、CC BY 3.0。コメント5件と追加のコメント1件、その答え）。
+使い方の説明は **[how_to_use.html](how_to_use.html)** にあります（ダウンロードしてブラウザで開く。zip の一式にも入っています。右上で日本語と英語を切り替えます）。
 
 Codex・Claude Code・Antigravity・GitHub Copilot・Gemini CLI などの AI エージェントで使うスキルです。頼むだけで、次の1ファイルができます。
 
@@ -19,6 +17,12 @@ Codex・Claude Code・Antigravity・GitHub Copilot・Gemini CLI などの AI エ
 - 文を選ぶ・式を押す・図をドラッグで囲むと、その場にコメントを書ける。答えはコメントと1組で、横の一覧に入る
 
 ## できること
+
+![日本語訳と、横のコメントの一覧。図4の一部を囲んだコメントに、略図つきの答えが付いている](docs/screenshot-answer-figure.png)
+
+![組んだ数式と、つまみで動かせる図の付いた答え](docs/screenshot-interactive.png)
+
+この画面は、[examples/](examples/README.md) の見本です（重力波の初観測：Abbott et al., *Phys. Rev. Lett.* **116**, 061102 (2016)、CC BY 3.0。コメント5件と追加のコメント1件、その答え）。
 
 ### 原文は打ち直さない
 
@@ -67,7 +71,7 @@ AI が最初に読む `SKILL.md` は、何を作るか・大事な考え方・�
 
 手順書は、特定のエージェントに頼らない中立の言葉（【画像を見る】【並行して頼む】【知らせを待つ】など）で書いてあり、どのエージェントでも同じ手順で動くようにしてあります。ツールごとに何に当たるか・無いときどうするかは、`references/agents.md` の**対応表**にまとめてあります。ライブは、コマンドの終わりに知らせが来るエージェントではバックグラウンドで待ち、知らせが来ないエージェントでは、サーバーを `--detach` で切り離して起動し、待ち受けを `--timeout` 付きで前景でくり返します。
 
-スキル入りの作業フォルダの一式（`.agents`・`.claude` の2組と `.codex/rules`・`はじめに.md`）は、上の「最新版をダウンロード」の zip です。リポジトリから `python tools/make_starter.py` でも作れます。
+スキル入りの作業フォルダの一式（`.agents`・`.claude` の2組と `.codex/rules`・使い方のページ `how_to_use.html`）は、上の「最新版をダウンロード」の zip です。リポジトリから `python tools/make_starter.py` でも作れます。
 
 ### 必要なもの
 
@@ -146,6 +150,7 @@ AI が最初に読む `SKILL.md` は、何を作るか・大事な考え方・�
 | `references/` | 細かい決まり：作る流れと訳し方（`steps.md`）・日本語の本文（`japanese.md`）・スキャンの PDF（`scan.md`）・`edits.json` の書き方（`edits.md`）・コメントへの答え（`answers.md`）・答えの型（`answer-forms.md`）・答えの図（`figures.md`・`jsfig.md`）・ライブ（`live.md`）・ページの振る舞い（`page.md`）・道具の一覧（`tools.md`）・エージェントごとの道具の対応表（`agents.md`） |
 | `assets/briefs/訳の担当.md` | 長い論文を分けて訳すときの、別のエージェントへの依頼文の雛形 |
 | `assets/codex/paper-live-diagram.rules` | Codex で、サンドボックスの外で要るコマンドだけを確認なしで動かす決まり |
+| `how_to_use.html` | 使い方のページ（日本語と英語。画像は `docs/`） |
 | `tools/make_starter.py` | 配る側の道具：スキル入りの作業フォルダの一式を zip にする（一式には入らない） |
 | `examples/` | 見本（重力波の初観測の論文。コメントと答えつき） |
 | `tests/` | テスト |
@@ -159,7 +164,7 @@ pip install -r requirements.txt pytest
 python -m pytest -q
 ```
 
-テストの中で小さな英文と日本語の PDF を作り、取り出し → `edits.json` → 訳 → 突き合わせ → HTML、コメントの拾い方、答えの取りこみ（`--replace`・`--fig`）、ライブのサーバー（コメントの保存・答えの変わり目の知らせ・`--detach` と `--stop`）と待ち受け（`--timeout` の終わり方）、手順書に特定のエージェントの言葉が残っていないこと、`SKILL.md` が要点だけの長さで全部の手順書を地図に載せていること、手順書とスクリプトが指す `guide.py <名前> <節>` が本当にあること、`next_step.py` が作業フォルダの状態から正しい次の1手を出し、`check_done.py` が古い HTML・訳の抜け・確かめていない図を ✘ にし、ライブの番地を出すこと、Codex の決まり、配布の一式、答えの図のスクリプトがスキルを見つけること（置き場所・環境変数・ホーム）、answers.json や書き出しが読めないときに答えを消さず ✘ で止まること、Python と JavaScript に分かれた定義（図の色と線・式の命令）がそろっていることを確かめます。動かせる図の確かめは、Edge も Chrome もない PC では飛ばします。ネットワークは localhost だけを使います。GitHub に push すると、GitHub Actions が Ubuntu と Windows で走らせます。
+テストの中で小さな英文と日本語の PDF を作り、取り出し → `edits.json` → 訳 → 突き合わせ → HTML、コメントの拾い方、答えの取りこみ（`--replace`・`--fig`）、ライブのサーバー（コメントの保存・答えの変わり目の知らせ・`--detach` と `--stop`）と待ち受け（`--timeout` の終わり方）、手順書に特定のエージェントの言葉が残っていないこと、`SKILL.md` が要点だけの長さで全部の手順書を地図に載せていること、手順書とスクリプトが指す `guide.py <名前> <節>` が本当にあること、`next_step.py` が作業フォルダの状態から正しい次の1手を出し、`check_done.py` が古い HTML・訳の抜け・確かめていない図を ✘ にし、ライブの番地を出すこと、Codex の決まり、配布の一式（いちばん上の使い方のページから、画像が zip の中で切れていないこと）、答えの図のスクリプトがスキルを見つけること（置き場所・環境変数・ホーム）、answers.json や書き出しが読めないときに答えを消さず ✘ で止まること、Python と JavaScript に分かれた定義（図の色と線・式の命令）がそろっていることを確かめます。動かせる図の確かめは、Edge も Chrome もない PC では飛ばします。ネットワークは localhost だけを使います。GitHub に push すると、GitHub Actions が Ubuntu と Windows で走らせます。
 
 ## 注意
 
