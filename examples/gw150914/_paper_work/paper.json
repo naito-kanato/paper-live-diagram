@@ -2623,18 +2623,7 @@
  "pages": 16,
  "glyph_aps": true,
  "edits_log": {
-  "replace_multi": [
-   [
-    "b022",
-    "_f",
-    2
-   ],
-   [
-    "b053",
-    "ˆρ",
-    2
-   ]
-  ],
+  "replace_multi": [],
   "replace_big": [
    [
     "b014",

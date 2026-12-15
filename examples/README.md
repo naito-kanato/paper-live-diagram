@@ -7,8 +7,8 @@ B. P. Abbott et al., "Observation of Gravitational Waves from a Binary Black Hol
 | 原文 | 日本語訳 |
 |---|---|
 | ![原文の表示](../docs/screenshot-original.png) | ![日本語訳の表示](../docs/screenshot-translation.png) |
-| **コメントと答えの図** | **動かせる図の答え** |
-| ![図4の一部へのコメントと、略図つきの答え](../docs/screenshot-answer-figure.png) | ![つまみで動かせる図と、組んだ式の答え](../docs/screenshot-interactive.png) |
+| **根の問いと略図の答え** | **動かせる図の答え** |
+| ![根の問い #3 と、略図つきの答え](../docs/screenshot-answer-figure.png) | ![根の問い #2 と、▶ で動く図の答え](../docs/screenshot-interactive.png) |
 
 ### 何が見えるか
 
@@ -48,7 +48,7 @@ python examples/gw150914/_paper_work/ans_figs.py            # 略図（ans/*.png
 python scripts/jsfig_check.py examples/gw150914/_paper_work # 動かせる図（ans/*.js）を画面なしの Edge・Chrome で確かめ、止まった図を作り直す
 ```
 
-README の画像（`docs/screenshot-*.png`、1600×1000）は、撮るスクリプトがありません。テンプレートや見本を直して HTML を作り直したら、ブラウザで開き、原文・日本語訳・#3 の答え（略図）・#2 の答え（動かせる図）を出した画面を撮って、同じ名前・同じ大きさで置きかえます。
+README の画像（`docs/screenshot-*.png`、1600×1000、256 色の PNG）は、撮るスクリプトがありません。テンプレートや見本を直して HTML を作り直したら、ブラウザで開き、原文・日本語訳（どちらも II. 観測の頭、一覧は閉じる）・#3 の答え（略図）・#2 の答え（動かせる図）を出した画面を撮って、同じ名前・同じ大きさで置きかえます。
 
 `_paper_work/` の中身：
 

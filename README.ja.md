@@ -4,7 +4,7 @@
 
 **論文に、ライブで図解が付く。** 論文の PDF を、原文と訳を段落ごとに対にした HTML 1ファイルにし、読みながら付けたコメントに、AI が模式図や動かせる図つきで答えるスキルです。論文と頼む言葉の言語が同じなら訳さず、違えば頼む言葉の言語に訳します。AI は HTML を**ライブ**で渡します（既定）。ページを開いたまま、コメントを書くとすぐ AI に届き、答えがそのページに出ます（書き出しも再読み込みも要りません）。
 
-![論文の PDF と頼む一言から、PDF の文字を取り出して段落ごとに訳し、HTML で原文と訳を切り替え、図を囲んで書いたコメントに AI が図つきで答え、答えが開いたページに出て、動かせる図のつまみを動かすまで（見本の論文で、動く絵）](docs/flow.gif)
+![論文の PDF と頼む一言から、AI が設定を一度だけ伝え、AI の問い（根の問いが先）が入った完成のページで原文と訳を切り替え、「完成品ができました」と伝えてから問いに1件ずつ答え、読む人が文を選んで・図を囲んでコメントすると、動かせる図つきの答えが開いたページに出て、つまみを動かすまで（見本の論文で、動く絵）](docs/flow.gif)
 
 版 0.2.0（2026-12-15）。**[最新版をダウンロード](https://github.com/naito-kanato/paper-live-diagram/releases/latest/download/paper-live-diagram.zip)**（スキル入りの作業フォルダの一式）。変更の記録は [CHANGELOG.md](CHANGELOG.md)。
 
@@ -19,11 +19,11 @@ Codex・Claude Code・Antigravity・GitHub Copilot・Gemini CLI などの AI エ
 
 ## できること
 
-![日本語訳と、横のコメントの一覧。図4の一部を囲んだコメントに、略図つきの答えが付いている](docs/screenshot-answer-figure.png)
+![日本語訳と、横のコメントの一覧。AI の根の問い（「本物だ」と言える確かさ）に、略図つきの答えが付いている](docs/screenshot-answer-figure.png)
 
 ![組んだ数式と、つまみで動かせる図の付いた答え](docs/screenshot-interactive.png)
 
-この画面は、[examples/](examples/README.md) の見本です（重力波の初観測：Abbott et al., *Phys. Rev. Lett.* **116**, 061102 (2016)、CC BY 3.0。コメント5件と追加のコメント1件、その答え）。
+この画面は、[examples/](examples/README.md) の見本です（重力波の初観測：Abbott et al., *Phys. Rev. Lett.* **116**, 061102 (2016)、CC BY 3.0。AI の問い 18 件（うち根の問い 3 件）と、その答え）。
 
 ### 原文は打ち直さない
 

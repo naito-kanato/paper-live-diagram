@@ -4,7 +4,7 @@
 
 **Live diagrams for the papers you read.** An agent skill (Codex, Claude Code, Antigravity, GitHub Copilot, Gemini CLI) that turns a paper PDF into one HTML page: the original text and a full translation paired paragraph by paragraph, the figures, and comments. If the paper and your request are in the same language, nothing is translated; otherwise the paper is translated into the language of your request. Comment on a sentence or drag over part of a figure, and the AI answers on the same page, with a schematic or an interactive diagram you can play with. The page is handed over live by default (a localhost address plus the HTML file path): with the page open, your comment reaches the agent as you write it, and the answer appears without reloading.
 
-![From a paper PDF and one request: the text is extracted from the PDF and translated paragraph by paragraph, the HTML switches between original and translation, a comment written by boxing part of a figure is answered by the AI with a diagram, the answer appears on the open page, and a slider of an interactive diagram is moved (the example paper, animated)](docs/flow-en.gif)
+![From a paper PDF and one request (an English paper asked in English, so no translation): the AI states its settings once, the finished page already holds the AI's own questions (root questions first), the AI says the page is ready and answers them one by one on the open page, the reader selects a sentence and boxes part of a figure to comment, and the answers appear on the page with an interactive diagram whose slider is moved (the example paper, animated)](docs/flow-en.gif)
 
 Version 0.2.0 (2026-12-15). **[Download the latest release](https://github.com/naito-kanato/paper-live-diagram/releases/latest/download/paper-live-diagram.zip)** (a work folder with the skill installed). Changes: [CHANGELOG.md](CHANGELOG.md) (in Japanese).
 
@@ -14,11 +14,11 @@ How to use: **[how_to_use.html](how_to_use.html)** (download it and open it in a
 
 ## What it does
 
-![The Japanese translation with the comment list open: a comment on part of Fig. 4 and its answer with a schematic](docs/screenshot-answer-figure.png)
+![The Japanese translation with the comment list open: one of the AI's root questions (how sure "real" is) and its answer with a schematic](docs/screenshot-answer-figure.png)
 
 ![An answer with typeset math and an interactive diagram with sliders](docs/screenshot-interactive.png)
 
-These pages are from the example in [examples/](examples/README.md): the first observation of gravitational waves (Abbott et al., *Phys. Rev. Lett.* **116**, 061102 (2016), CC BY 3.0), with five comments, one follow-up and their answers.
+These pages are from the example in [examples/](examples/README.md): the first observation of gravitational waves (Abbott et al., *Phys. Rev. Lett.* **116**, 061102 (2016), CC BY 3.0), with the AI's 18 questions (3 of them root questions) and their answers.
 
 - **Text, not retyping.** The text layer of the PDF is extracted by a script; the agent only writes small fixes (reading order, paragraph breaks, broken fractions) in `edits.json`. Scanned PDFs are read by OCR in a script too (Tesseract, or the OCR built into Windows; the same page always gives the same text), and the agent checks the equations and symbols the script marks against the page images. Misreadings that get no mark (a wrong voicing mark in Japanese, a dropped character) are caught by the agent that translates, or, when nothing is translated, by one read-through of the text; only what the page image confirms is fixed. After the review, a script lists what the fixes changed. Figures and display equations are cropped and embedded, so the page works offline.
 - **One translation per paragraph.** Switch between the original and the translation (T key); each paragraph stays in the same place, and ⇄ shows one paragraph side by side. Scripts check the translation against the original (missing blocks, numbers, tags, length).
