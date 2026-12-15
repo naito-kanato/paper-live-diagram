@@ -226,6 +226,26 @@ def ans_file(work, rel):
     return p if p.suffix.lower() in ANS_EXT else None
 
 
+SKILL_FILE = "skill_path.txt"     # 作業フォルダに書くスキルの場所（assets/ans_figs_start.py の SKILL_FILE と同じ名前）
+
+
+def note_skill(work):
+    """作業フォルダに、いま使っているスキルのフォルダ（SKILL.md のある所）を書く。書きかえたら True。
+    作業フォルダがスキルの外（一時フォルダ・別のドライブ）にあっても、W/ans_figs.py（assets/ans_figs_start.py の写し）が
+    これを読んでスキルを見つける。next_step.py が走るたびに今の場所に合わせる（同期で別の PC に移っても、その PC の場所になる）"""
+    work = Path(work)
+    if not work.is_dir():
+        return False
+    p, here = work / SKILL_FILE, str(Path(__file__).resolve().parent.parent)
+    try:
+        if p.exists() and p.read_text(encoding="utf-8").strip() == here:
+            return False
+        p.write_text(here + "\n", encoding="utf-8")
+        return True
+    except OSError:
+        return False
+
+
 def unchecked_js(answers):
     """まだ jsfig_check.py で確かめていない動かせる図（js はあるが、止まった図 fig がない答え）→ [(キー, js)]"""
     return [(k, v["js"]) for k, v in answers.items() if isinstance(v, dict) and v.get("js") and not v.get("fig")]

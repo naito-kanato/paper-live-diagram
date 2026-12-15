@@ -5,12 +5,13 @@
 使い方:
     python show.py 作業フォルダ b025 b029..b031      指定したブロック
     python show.py 作業フォルダ --need               訳すブロックを全部（h2 h3 abstract p caption）
-    python show.py 作業フォルダ --need b040..b090    訳すブロックのうち、この範囲
+    python show.py 作業フォルダ --need b040..b090    訳すブロックのうち、この範囲（端は本文に無い ID でもよい：その間を出す）
     python show.py 作業フォルダ b025 --ja            訳も並べる
 スキャンの PDF では、ブロックごとに帯の画像の名前（帯 p03L_2 → W/pages_hi/p03L_2.png）も出す（印の所・通し読みの疑いの所を見比べる用）。
 """
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -22,6 +23,24 @@ except Exception:
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lang  # noqa: E402
 from livelib import TRANSLATE  # noqa: E402
+
+
+def id_key(bid):
+    """ブロックの ID（b045・split の切れ端 b045a）→ 並べるための (番号, 切れ端)。ID の形でなければ None"""
+    m = re.fullmatch(r"b(\d+)([a-z]*)", bid or "")
+    return (int(m.group(1)), len(m.group(2)), m.group(2)) if m else None
+
+
+def span(order, x, y):
+    """範囲 x..y のブロック（本文の順）。端は範囲の境として扱い、本文に無い ID（drop・merge で消えた・--need で出ない種類）でもよい：
+    x はその ID から後ろ、y はその ID までの、本文にあるブロック。読めない ID・左が右より後ろなら None"""
+    kx, ky = id_key(x), id_key(y)
+    if kx is None or ky is None or kx > ky:
+        return None
+    if x in order and y in order:          # 両端が本文にあれば、本文の順で切る（move で動かしたブロックも、その場所で）
+        i, j = order.index(x), order.index(y)
+        return order[i:j + 1] if i <= j else None
+    return [b for b in order if id_key(b) is not None and kx <= id_key(b) <= ky]
 
 
 def main():
@@ -40,9 +59,10 @@ def main():
     for it in a.ids:
         if ".." in it:
             x, y = it.split("..")
-            if x not in order or y not in order:
-                sys.exit("範囲 %s の端がありません" % it)
-            want.extend(order[order.index(x):order.index(y) + 1])
+            rng = span(order, x, y)
+            if rng is None:
+                sys.exit("範囲 %s を読めません（b010..b045 の形。左の ID が右より前）" % it)
+            want.extend(rng)
         else:
             want.append(it)
     if not want:

@@ -40,7 +40,7 @@ Put this folder where your agent looks for skills, keeping the name `paper-live-
 | GitHub Copilot | `.github/skills/paper-live-diagram/` (VS Code also reads `.agents/skills/` and `.claude/skills/`) | `~/.copilot/skills/paper-live-diagram/` |
 | Gemini CLI | `.gemini/skills/paper-live-diagram/` or `.agents/skills/paper-live-diagram/` | under `~/.gemini/skills/` or `~/.agents/skills/` |
 
-The script that draws answer figures finds the skill in the places in the table (in the folders above the work folder and in your home folder), so they need no setup. Only if you put it anywhere else, set `PAPER_LIVE_DIAGRAM_HOME` to the skill folder (the full list of places is in `references/agents.md`).
+The script that draws answer figures finds the skill from the location written into the work folder (`next_step.py` writes it during the steps) and from the places in the table (in the folders above the work folder and in your home folder), so it needs no setup (the full list of places is in `references/agents.md`).
 
 **Codex:** copy `assets/codex/paper-live-diagram.rules` to `.codex/rules/` in the folder where you read papers (or `~/.codex/rules/`) and mark the folder as trusted. Only the live server, the live waiter and the headless browser check then run outside the sandbox without asking (inside the sandbox, localhost ports and the browser may be blocked).
 

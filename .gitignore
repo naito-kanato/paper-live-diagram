@@ -18,6 +18,7 @@ __pycache__/
 **/_paper_work/live_working.json
 **/_paper_work/live_server.log
 **/_paper_work/live_server.json
+**/_paper_work/skill_path.txt
 *.tmp[0-9]*
 
 # HTML の「書き出し」（ダウンロードフォルダや作業フォルダに落ちるコメント）

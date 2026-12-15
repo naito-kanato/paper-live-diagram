@@ -49,6 +49,23 @@ OCR_LOW = 0.85      # OCR の文との一致がこれより低いブロックを
 BODY = ("title", "h2", "h3", "abstract", "p", "caption")
 
 
+SENT_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z(\[])")      # 原文の文の切れ目（ピリオドなどのあとの空白、次が大文字・括弧）
+SENT_WORDS = 4      # 文とみなす語の数の下限。略語の点で切れた切れ端（"Phys. Rev." の "Rev."・"et al." のあと）を文にしない
+
+
+def untranslated(src, tr):
+    """原文の文のうち、訳にそのまま残っているもの（訳し忘れ）。無ければ ""。
+    前は、訳の中のラテン文字の割合（7割を越える）で見ていたので、謝辞のような固有名（機関名・人名は原綴りで残す決まり）の
+    多い段落が、訳してあっても当たった（見本の論文の謝辞：ラテン文字 7 割・かなと漢字 245 字）。固有名は原文の文の一部でしかなく、
+    原文の文が丸ごと残ることはないので、文の単位で見る（段落の一部だけ訳し忘れた所も当たる）"""
+    norm = lambda s: re.sub(r"\s+", " ", unicodedata.normalize("NFKC", s)).strip()
+    t = norm(tr)
+    for s in SENT_END.split(norm(src)):
+        if len(re.findall(r"[A-Za-z]{2,}", s)) >= SENT_WORDS and s in t:
+            return s
+    return ""
+
+
 def changed(a, b):
     """a → b で変わった字の数（置きかえ・足した・消した字。並びの差は数えない）"""
     import difflib
@@ -286,10 +303,10 @@ def main():
                 warn.append("%s：訳が短い（原文 %d 字 → 訳 %d 字）。要約や抜けがないか" % (bid, len(en_p), len(ja_p)))
             elif r > 1.2:
                 warn.append("%s：訳が長い（原文 %d 字 → 訳 %d 字）。足した説明がないか" % (bid, len(en_p), len(ja_p)))
-        if p["to"] == "ja" and len(ja_p) > 40 and b["type"] != "h2" and b["type"] != "h3":
-            asc = sum(1 for c in ja_p if c.isascii() and c.isalpha())
-            if asc / len(ja_p) > 0.7:
-                warn.append("%s：英語のまま" % bid)
+        if p["to"] == "ja" and b["type"] != "h2" and b["type"] != "h3":
+            left = untranslated(en_p, ja_p)
+            if left:
+                warn.append("%s：英語のまま（原文の文が訳にそのまま残っている：「%s」）" % (bid, head(left, 50)))
         elif p["to"] != "ja" and len(ja_p) > 40 and ja_p == unicodedata.normalize("NFKC", en_p):
             warn.append("%s：原文のまま" % bid)
     done = len(need) - sum(1 for e in err if "訳がない" in e)

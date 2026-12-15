@@ -41,6 +41,48 @@ def test_show(built):
     assert "訳: これは試しの訳である。" in r.out
 
 
+def test_show_range_ends_need_not_be_shown(tmp_path):
+    """範囲の端が本文に無い ID（drop した・merge で消えた）でも、範囲の境として扱う（前は「端がありません」で止まった）"""
+    import sys
+    sys.path.insert(0, str(SCRIPTS))
+    import show
+    order = ["b005", "b007", "b008", "b045", "b045a", "b045z", "b045aa", "b046", "b120"]
+    assert show.span(order, "b006", "b045a") == ["b007", "b008", "b045", "b045a"]
+    assert show.span(order, "b045", "b100") == ["b045", "b045a", "b045z", "b045aa", "b046"]
+    assert show.span(order, "b001", "b004") == []
+    assert show.span(order, "b046", "b008") is None and show.span(order, "x1", "b008") is None
+    moved = ["b005", "b021", "b011", "b012"]            # move で動かしたブロック（両端があれば本文の順）
+    assert show.span(moved, "b005", "b011") == ["b005", "b021", "b011"]
+
+
+def test_show_range_with_dropped_end(built):
+    work = built["work"]
+    r = run("show.py", work, "--need", "b001..b200")       # b001・b002 は drop してある
+    assert r.returncode == 0 and "[b0" in r.out
+    r = run("show.py", work, "b200..b001", check=False)
+    assert r.returncode != 0 and "範囲 b200..b001 を読めません" in r.err
+
+
+def test_check_untranslated_sentences_not_proper_names(copy_built):
+    """「英語のまま」は、原文の文が訳に丸ごと残っている所（段落の一部の訳し忘れも）。固有名（機関名など、原綴りで残す決まり）が
+    多くてラテン文字の割合が高い訳は当たらない（前はラテン文字の割合で見ていて、謝辞の段落が当たった）"""
+    work = copy_built["work"]
+    data = json.loads((work / "paper.json").read_text(encoding="utf-8"))
+    ps = [b for b in data["blocks"] if b["type"] == "p"]
+    ja = json.loads((work / "ja.json").read_text(encoding="utf-8"))
+    ja[ps[0]["id"]] = ps[0]["html"]                                                     # 丸ごと訳し忘れ
+    last = ps[1]["html"].rstrip().split(". ")[-1]                                       # 段落の最後の文だけ訳し忘れ
+    ja[ps[1]["id"]] = ja[ps[1]["id"]] + " " + last
+    ja[ps[2]["id"]] = ("著者らは、Natural Sciences and Engineering Research Council of Canada、Science and Technology Facilities "
+                       "Council of the United Kingdom、Max Planck Society for the Advancement of Science、"
+                       "Australian Research Council の支援に感謝する。" + ja[ps[2]["id"]])     # 固有名の多い訳
+    write_json(work / "ja.json", ja)
+    r = run("check.py", work, check=False)
+    assert "%s：英語のまま（原文の文が訳にそのまま残っている" % ps[0]["id"] in r.out, r.out
+    assert "%s：英語のまま" % ps[1]["id"] in r.out and last[:30] in r.out, r.out
+    assert "%s：英語のまま" % ps[2]["id"] not in r.out, r.out
+
+
 def test_check_reports_missing_translation(copy_built):
     work = copy_built["work"]
     ja = json.loads((work / "ja.json").read_text(encoding="utf-8"))

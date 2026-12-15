@@ -90,6 +90,40 @@ def test_env_var_wins(tmp_path, home):
     assert same(used, other / "scripts" / "figstyle.py")
 
 
+def test_finds_skill_written_in_work_folder(tmp_path, home):
+    """作業フォルダがスキルの外（一時フォルダなど）にあっても、作業フォルダの skill_path.txt（next_step.py が書く）から見つける。
+    上のフォルダにあるスキルより先に使う（いま使っているスキルの場所なので）"""
+    fake_skill(tmp_path / "proj", "paper-live-diagram")
+    skill = tmp_path / "somewhere" / "paper-live-diagram"
+    (skill / "scripts").mkdir(parents=True)
+    shutil.copy(SCRIPTS / "figstyle.py", skill / "scripts" / "figstyle.py")
+    work = tmp_path / "proj" / "w"
+    work.mkdir(parents=True)
+    (work / "skill_path.txt").write_text(str(skill) + "\n", encoding="utf-8")
+    r, used = run_ans_figs(work, home)
+    assert r.returncode == 0, r.out + r.err
+    assert same(used, skill / "scripts" / "figstyle.py")
+    # 書いてある場所に無ければ（別の PC に同期した など）、ほかの探し方に戻る
+    (work / "skill_path.txt").write_text(str(tmp_path / "gone") + "\n", encoding="utf-8")
+    r, used = run_ans_figs(work, home)
+    assert r.returncode == 0 and same(used, tmp_path / "proj" / ".claude" / "skills" / "paper-live-diagram" / "scripts" / "figstyle.py")
+
+
+def test_next_step_writes_skill_path(tmp_path):
+    """next_step.py が、作業フォルダにこのスキルの場所を書く（名前は ans_figs_start.py と同じ）。無い作業フォルダは作らない"""
+    work = tmp_path / "w"
+    work.mkdir()
+    r = run("next_step.py", work, "--no-live")
+    assert (work / "skill_path.txt").read_text(encoding="utf-8").strip() == str(ROOT.resolve())
+    assert "skill_path.txt に書きました" in r.out
+    assert "skill_path.txt に書きました" not in run("next_step.py", work, "--no-live").out      # 同じなら書かない
+    run("next_step.py", tmp_path / "none", "--no-live", check=False)
+    assert not (tmp_path / "none").exists()
+    sys.path.insert(0, str(SCRIPTS))
+    import livelib
+    assert 'SKILL_FILE = "%s"' % livelib.SKILL_FILE in (ASSETS / "ans_figs_start.py").read_text(encoding="utf-8")
+
+
 def test_not_found_message(tmp_path, home):
     # 上のフォルダに本物のスキルが置かれている PC でも試せるよう、見つからないときだけを確かめる
     r, used = run_ans_figs(tmp_path / "lonely" / "w", home)

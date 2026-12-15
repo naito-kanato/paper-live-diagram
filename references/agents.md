@@ -55,5 +55,5 @@
 | GitHub Copilot | `.github/skills/paper-live-diagram/`（VS Code なら `.agents/skills/`・`.claude/skills/` も可） | `~/.copilot/skills/paper-live-diagram/` |
 | Gemini CLI | `.gemini/skills/paper-live-diagram/` か `.agents/skills/paper-live-diagram/` | `~/.gemini/skills/`・`~/.agents/skills/` の下 |
 
-答えの図のスクリプト（`W/ans_figs.py`）は、上のフォルダとホームの `.claude/skills/`・`.agents/skills/`・`.codex/skills/`・`.github/skills/`・`.gemini/skills/`・`.copilot/skills/` の下からこのスキルを探す。上の表の場所に置けば、環境変数は要らない。
-それ以外の所に置いたときだけ、環境変数 `PAPER_LIVE_DIAGRAM_HOME` にスキルのフォルダを入れる（入れないと「スキルが見つかりません」と出る）。
+答えの図のスクリプト（`W/ans_figs.py`）は、まず作業フォルダの `skill_path.txt`（`next_step.py` が走るたびに、いま使っているスキルの場所を書く）からこのスキルを見つける。作業フォルダがスキルの外（一時フォルダ・別のドライブ）にあっても、手順どおり `next_step.py` を走らせていれば見つかる。無ければ、上のフォルダとホームの `.claude/skills/`・`.agents/skills/`・`.codex/skills/`・`.github/skills/`・`.gemini/skills/`・`.copilot/skills/` の下を探す。
+「スキルが見つかりません」と出たら、`python S/scripts/next_step.py W` を走らせてからもう一度。環境変数 `PAPER_LIVE_DIAGRAM_HOME`（スキルのフォルダ）を入れると、それがいちばん先に使われる。

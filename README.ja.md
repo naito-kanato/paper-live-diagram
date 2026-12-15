@@ -74,7 +74,7 @@ AI が最初に読む `SKILL.md` は、何を作るか・大事な考え方・�
 | GitHub Copilot | `.github/skills/paper-live-diagram/`（VS Code なら `.agents/skills/`・`.claude/skills/` も可） | `~/.copilot/skills/paper-live-diagram/` |
 | Gemini CLI | `.gemini/skills/paper-live-diagram/` か `.agents/skills/paper-live-diagram/` | `~/.gemini/skills/`・`~/.agents/skills/` の下 |
 
-答えの図を描くスクリプトは、上の表の場所（作業フォルダから上のフォルダとホーム）からこのスキルを探すので、設定は要りません。それ以外の場所に置いたときだけ、環境変数 `PAPER_LIVE_DIAGRAM_HOME` にスキルのフォルダを入れてください（探す場所の一覧は `references/agents.md`）。
+答えの図を描くスクリプトは、作業フォルダに書かれたスキルの場所（手順の中で `next_step.py` が自動で書きます）と、上の表の場所（作業フォルダから上のフォルダとホーム）からこのスキルを探すので、設定は要りません（探す場所の一覧は `references/agents.md`）。
 
 **Codex で使うとき**は、`assets/codex/paper-live-diagram.rules` を、論文を読むフォルダの `.codex/rules/` に写し（全部のフォルダで使うなら `~/.codex/rules/`）、そのフォルダを「信頼する」にします。ライブのサーバー・待ち受けと、動かせる図を確かめる画面なしのブラウザだけが、確認なしでサンドボックスの外で動きます（サンドボックスの中では、localhost のポートやブラウザの起動が止められることがあるためです）。
 

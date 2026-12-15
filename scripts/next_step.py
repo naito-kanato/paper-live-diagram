@@ -273,6 +273,8 @@ def main(argv=None):
     ap.add_argument("--level", help="--start：読む人の詳しさ（初学者・多少・かなり。書かなければ多少）")
     ap.add_argument("--file", action="store_true", help="--start：ライブにせず、ファイルで渡す")
     a = ap.parse_args(argv)
+    if livelib.note_skill(a.work):     # 答えの図のスクリプト（W/ans_figs.py）が、作業フォルダの置き場所によらずスキルを見つけるため
+        print("（スキルの場所を %s に書きました：答えの図のスクリプトがここからスキルを読む）" % (Path(a.work) / livelib.SKILL_FILE))
     if a.start:
         if not a.request:
             sys.exit("--start には --request <依頼の言語> を付ける（依頼文の言語）")

@@ -15,15 +15,18 @@ import numpy as np  # noqa: F401
 SKILL_NAME = "paper-live-diagram"
 SKILL_BASES = (".claude", ".agents", ".codex", ".github", ".gemini", ".copilot")   # <フォルダ>/<これ>/skills/<名前>/scripts を探す
 SKILL_ENV = "PAPER_LIVE_DIAGRAM_HOME"                   # スキルのフォルダ（SKILL.md のある所。scripts でもよい）
+SKILL_FILE = "skill_path.txt"                           # 作業フォルダの、スキルの場所を書いたファイル（next_step.py が書く）
 
 
 def _skill_scripts():
     """スキルの scripts（figstyle.py のある所）を探す。見つからなければ None。
 
-    1. 環境変数 PAPER_LIVE_DIAGRAM_HOME
-    2. このファイルから上へたどって、<フォルダ>/.claude/skills/<名前>/scripts（.agents・.codex・.github・.gemini・.copilot も）。
+    1. 環境変数 PAPER_LIVE_DIAGRAM_HOME（書いてあれば、それを使う）
+    2. このファイルと同じフォルダ（作業フォルダ）の skill_path.txt（next_step.py が、走るたびに今のスキルの場所を書く。
+       作業フォルダがスキルの外・一時フォルダにあっても見つかる）
+    3. このファイルから上へたどって、<フォルダ>/.claude/skills/<名前>/scripts（.agents・.codex・.github・.gemini・.copilot も）。
        たどる途中にスキルのフォルダそのもの（SKILL.md と scripts/figstyle.py）があれば、それ（リポジトリの見本 examples/ など）
-    3. ホームの ~/.claude/skills/<名前>/scripts（~/.agents・~/.codex・~/.github・~/.gemini・~/.copilot も）
+    4. ホームの ~/.claude/skills/<名前>/scripts（~/.agents・~/.codex・~/.github・~/.gemini・~/.copilot も）
     """
     def ok(d):
         return d if d and os.path.isfile(os.path.join(d, "figstyle.py")) else None
@@ -40,6 +43,15 @@ def _skill_scripts():
     if env:
         env = os.path.abspath(os.path.expanduser(env))
         hit = ok(os.path.join(env, "scripts")) or ok(env)
+        if hit:
+            return hit
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), SKILL_FILE), encoding="utf-8") as f:
+            noted = f.read().strip()
+    except OSError:
+        noted = ""
+    if noted:
+        hit = ok(os.path.join(noted, "scripts"))
         if hit:
             return hit
     tails = [os.path.join(b, "skills", SKILL_NAME, "scripts") for b in SKILL_BASES]
@@ -66,8 +78,10 @@ def _skill_scripts():
 
 _S = _skill_scripts()
 if not _S:
-    sys.exit("スキル（%s）の scripts が見つかりません。上のフォルダとホームの .claude・.agents・.codex・.github・.gemini・.copilot の skills を探しました。"
-             "ほかの場所に置いたときは、環境変数 %s にスキルのフォルダを入れる。" % (SKILL_NAME, SKILL_ENV))
+    sys.exit("スキル（%s）の scripts が見つかりません。このフォルダの %s（python <スキル>/scripts/next_step.py <作業フォルダ> が書く）・"
+             "上のフォルダとホームの .claude・.agents・.codex・.github・.gemini・.copilot の skills を探しました。"
+             "next_step.py を走らせてから、もう一度（それでも見つからなければ、環境変数 %s にスキルのフォルダを入れる）。"
+             % (SKILL_NAME, SKILL_FILE, SKILL_ENV))
 sys.path.insert(0, _S)
 from figstyle import COL, LW, anim, arrow, blank, label, run, save  # noqa: E402,F401   anim は動く図（GIF）
 from figstyle import fig as gfig  # noqa: E402,F401   グラフ用（軸あり）。模式図は blank

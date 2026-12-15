@@ -301,6 +301,24 @@ def test_edit_report_lists_changes_without_stopping(copy_built):
     assert ps[1]["id"] in md.split("## set")[1].split("## ")[0]
 
 
+def test_replace_all_mark_silences_the_notice(copy_built):
+    """[古い, 新しい, "all"] は、何か所にも当たるのを承知の置きかえ：「！」で知らせず、差の一覧の「何か所にも当たった」にも出さない。
+    手順の「！がなくなるまで」と合うように（意図した置きかえで ！ が残らない）"""
+    work, pdf = copy_built["work"], copy_built["pdf"]
+    ed = json.loads((work / "edits.json").read_text(encoding="utf-8"))
+    p = next(b for b in blocks(work) if b["type"] == "p" and b["html"].count("the") > 1)
+    ed["replace"] = {p["id"]: [["the", "THE", "all"]]}
+    write_json(work / "edits.json", ed)
+    r = run("extract.py", pdf, work, "--no-pages")
+    assert "か所に当たり" not in r.out and "の3つ目" not in r.out, r.out
+    assert "THE" in next(b for b in blocks(work) if b["id"] == p["id"])["html"]
+    assert "何か所にも当たった replace 0" in run("check.py", work, check=False).out
+    ed["replace"] = {p["id"]: [["the", "THE", "every"]]}         # 印は "all" だけ
+    write_json(work / "edits.json", ed)
+    r = run("extract.py", pdf, work, "--no-pages")
+    assert "の3つ目は \"all\" だけ" in r.out and "か所に当たり" in r.out, r.out
+
+
 def test_edits_md_documents_every_key():
     """apply_edits が受け付けるキーは、どれも edits.md の表にある（set も。書いていないキーを AI が使わないように）"""
     import re

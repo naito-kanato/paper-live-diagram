@@ -855,14 +855,18 @@ def apply_edits(data, ed):
         k = find(bid)
         if k is None:
             continue
-        for old, new in pairs:
+        for pair in pairs:
+            old, new = pair[0], pair[1]
+            every = pair[2:] == ["all"]      # [古い, 新しい, "all"]：何か所にも当たるのを承知で、全部を置きかえる（知らせない）
+            if len(pair) > 2 and not every:
+                warn.append("replace: %s の「%s」の3つ目は \"all\" だけ書ける（全部に当てる印）：%s" % (bid, old, pair[2:]))
             n = blocks[k]["html"].count(old) if old else 0
             if n == 0:
                 warn.append("replace: %s に「%s」がありません" % (bid, old))
-            elif n > 1:
+            elif n > 1 and not every:
                 # 置きかえは、そのブロックの中で当たった所を全部。1か所のつもりなら、前後の字を足して1か所にしぼる
-                warn.append("replace: %s の「%s」は %d か所に当たり、全部を置きかえました（1か所だけなら、前後の字を足してしぼる）"
-                            % (bid, old, n))
+                warn.append("replace: %s の「%s」は %d か所に当たり、全部を置きかえました（1か所だけなら、前後の字を足してしぼる。"
+                            "全部のつもりなら [古い, 新しい, \"all\"]）" % (bid, old, n))
                 log["replace_multi"].append([bid, old, n])
             if max(len(strip_tags(old)), len(strip_tags(new))) >= REPLACE_BIG:
                 log["replace_big"].append([bid, old, new])
