@@ -13,7 +13,7 @@
 
 訳のほかに、並べるだけの一覧（止めない。数を減らすための物ではなく、意図した直しかを人と AI が見るための物）：
 - 直す前後の差：取り出した文（raw.json）と edits.json を当てた文（paper.json）のブロックごとの差・消した本文・set・大きな replace・
-  何か所にも当たった replace（全部を W/edits_diff.md に。画面には多い順に少しだけ）
+  何か所にも当たった replace（全部を W/edits_diff.md に。画面には多い順に少しだけ）。edits.json の doubts（直さなかった疑い）も
 - スキャンを AI が書き起こした（manual.json）とき：OCR の文（ocr.json）とブロックごとに突き合わせ、一致の低いブロック
 """
 import argparse
@@ -134,6 +134,10 @@ def edits_report(work, data):
         screen.append("  ・set %s：「%s」→「%s」" % (bid, head(plain(old), 20), head(plain(new), 20)))
     if lost:
         screen.append("  ・行き先の分からないブロック（edits.json の drop にも merge にも無いのに無い）：%s" % "・".join(lost))
+    doubts = ed.get("doubts") if isinstance(ed.get("doubts"), dict) else {}
+    if doubts:
+        screen.append("直さなかった疑い（edits.json の doubts）%d 件：渡すときに、自信のない所として伝える（全部は %s）"
+                      % (len(doubts), (work / "edits_diff.md").name))
     md = ["# 直す前後の差（raw.json → paper.json）", "",
           "check.py が書く。並べるだけの一覧で、止めない。数を減らすための物ではなく、意図した直しかを見るための物。",
           "字はタグ（<i> <sub> など）を除いて数える。split の切れ端（b045a）は、もとのブロック（b045）にまとめて比べる。", "",
@@ -158,6 +162,8 @@ def edits_report(work, data):
           [(b, head(plain(o)), c) for b, o, c in multi])
     if lost:
         table("行き先の分からないブロック", ["ID"], [(i,) for i in lost])
+    table("直さなかった疑い（edits.json の doubts。通し読み・訳の担当の印から画像と見比べて、直さなかった所と理由）",
+          ["ID", "疑いと理由"], [(k, str(v)) for k, v in doubts.items()])
     return screen, md
 
 

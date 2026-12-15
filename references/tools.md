@@ -9,7 +9,7 @@
 |---|---|
 | `scripts/next_step.py` | 今どこまで済み、次に何をするか（作業フォルダのファイルから決める）。始めるとき・迷ったとき・止まったあと・引き継いだときに最初に。取り出した直後に `--start --request <依頼の言語>` で設定を書き、「この設定で進めます」の一覧を出す |
 | `scripts/guide.py` | 手順書（SKILL.md・references）の、今要る節だけを出す |
-| `scripts/check_done.py` | 渡す前の確認（設定・HTML が新しいか・訳の検査・事前のコメント・答えの図・まだ答えていないコメント・ライブ）。✘ が1つでもあれば直してから渡す |
+| `scripts/check_done.py` | 渡す前の確認（設定・HTML が新しいか・訳の検査・事前のコメント・答えの図・まだ答えていないコメント・ライブ・訳さない OCR の論文の通し読みの跡）。✘ が1つでもあれば直してから渡す |
 
 ## 作る道具
 
@@ -18,7 +18,7 @@
 | `scripts/extract.py` | PDF → 頁の画像・ブロック・図の切り抜き。`edits.json` を当てる。`outline.md` に直す所の印（⚠式・⚠字形・⚠OCR・？切れ目）。`--ocr` でスキャンを OCR で読む |
 | `scripts/ocr.py` | スキャンの OCR の部品（`extract.py`・`check.py` が使う）：どの OCR で読むか・見開きを左右に分ける・行を座標で並べる・日本語の字の間の空白を落とす・`W/ocr.json`・式と記号の疑いの印・帯の画像 `W/pages_hi/` |
 | `scripts/winocr.ps1` | Windows に入っている OCR（Windows.Media.Ocr）で頁の画像を読む（`ocr.py` が Windows PowerShell 5.1 から呼ぶ） |
-| `scripts/show.py` | ブロックの原文（と訳）を ID で出す |
+| `scripts/show.py` | ブロックの原文（と訳）を ID で出す（スキャンは帯の画像の名前も） |
 | `scripts/check.py` | 訳の抜け・数字・タグ・長さを原文と突き合わせる。分けて訳した部品（`ja_1.json` …）をまとめる。並べるだけの一覧（止めない）：直す前後の差（`W/edits_diff.md`）と、スキャンを書き起こしたときの OCR の文との突き合わせ |
 | `scripts/build_html.py` | HTML を作る（`assets/template.html` に流しこむ。英語の表示は `assets/ui_en.json` で置きかえる。事前のコメントを入れておく） |
 | `scripts/lang.py` | 言語の方針の定義：論文の言語・依頼の言語・訳すか・訳のファイル名・HTML の名前・表示の言語・読む人の詳しさ（`guide.py language`） |
@@ -63,6 +63,7 @@
 | `references/page.md` | ページの振る舞い（一覧・たたみ式・未読・絞り込み）。テンプレートを直すときに保つ形 |
 | `references/agents.md` | 中立の言葉とエージェントごとの道具の対応表・置き場所・サンドボックスでの注意 |
 | `assets/briefs/訳の担当.md` | 長い論文を分けて訳すときの、別のエージェントへの依頼文の雛形 |
+| `assets/briefs/通し読みの担当.md` | 訳さない長い論文で、本文を一度通して読み、印の付かない読み違いを探す担当への依頼文の雛形 |
 | `assets/briefs/穴探しの担当.md` | 事前のコメントの穴（読む人が補わないといけない前提）を探す担当への依頼文の雛形 |
 | `assets/briefs/根の担当.md` | 穴の一覧だけを読んで根（多くの穴が通る1つの像）をまとめる担当への依頼文の雛形 |
 

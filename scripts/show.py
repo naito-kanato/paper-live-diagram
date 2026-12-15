@@ -7,6 +7,7 @@
     python show.py 作業フォルダ --need               訳すブロックを全部（h2 h3 abstract p caption）
     python show.py 作業フォルダ --need b040..b090    訳すブロックのうち、この範囲
     python show.py 作業フォルダ b025 --ja            訳も並べる
+スキャンの PDF では、ブロックごとに帯の画像の名前（帯 p03L_2 → W/pages_hi/p03L_2.png）も出す（印の所・通し読みの疑いの所を見比べる用）。
 """
 import argparse
 import json
@@ -53,7 +54,7 @@ def main():
         tag = b["type"] + ("→" + b["fig"] if b.get("fig") else "") + (" ⚠式" if b.get("warn") else "")
         if b.get("ocr"):        # OCR の読み違いの疑いの所（extract.py。帯の画像と見比べる）
             tag += " ⚠OCR（%s）" % "・".join(b["ocr"])
-        print("[%s] %s p.%s" % (b["id"], tag, b["page"]))
+        print("[%s] %s p.%s%s" % (b["id"], tag, b["page"], "・帯 %s" % b["band"] if b.get("band") else ""))   # 帯：W/pages_hi/<帯>.png（スキャン）
         print(b["html"])
         if a.ja:
             print("  訳: " + (ja.get(b["id"]) or "（なし）"))

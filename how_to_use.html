@@ -622,7 +622,7 @@ main{position:relative}
       <div class="in"><p>その所にコメントを書くか、チャットで「訳のここがおかしい」と伝えてください。AI が訳を直し、同じ誤りがほかの段落にもないか探して一緒に直します。</p>
         <p>訳を直すと、その段落で選んだ文が変わるコメントは、本文の印が外れます（一覧には「場所が見つかりません」と付いて残ります）。</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>スキャンの PDF（文字の層がない）でも使える？</summary>
-      <div class="in"><p>使えます。スクリプトが OCR で読みます（Tesseract があればそれ、なければ Windows に最初から入っている OCR。同じ頁なら毎回同じ文になります）。AI は、スクリプトが印を付けた式・記号の所だけを頁の画像と見比べて直します。OCR がどちらも使えないときだけ、AI が頁の画像を読んで書き起こします。どちらの場合も読み違いが残りうるので、HTML の末尾にもそう出ます。</p></div></details>
+      <div class="in"><p>使えます。スクリプトが OCR で読みます（Tesseract があればそれ、なければ Windows に最初から入っている OCR。同じ頁なら毎回同じ文になります）。AI は、スクリプトが印を付けた式・記号の所を頁の画像と見比べて直します。印の付かない読み違い（濁点の取り違え・字の落ちなど）は、訳すときは訳す AI が、訳さないときは本文を一度通して読む AI が拾い、画像で確かめた所だけを直します。OCR がどちらも使えないときだけ、AI が頁の画像を読んで書き起こします。どちらの場合も読み違いが残りうるので、HTML の末尾にもそう出ます。</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>日本語の論文や教科書の頁は？</summary>
       <div class="in"><p>日本語で頼めば、訳を作らず、本文・図・式・コメントだけの HTML（<code>〇〇_本文.html</code>）にします。英語で頼めば英訳を作ります。コメントと答えは同じように使えます。</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>「AI の問い」は消してよい？</summary>
@@ -647,14 +647,14 @@ main{position:relative}
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>Live mode does not start ("port … cannot be used" and the like)</summary>
       <div class="in"><p>Agents that run in a sandbox may be unable to open a port or reach localhost. In Codex, mark the work folder as trusted; the rules in <code>.codex/rules/</code> then let only the live server and the like run outside the sandbox.</p>
         <p>If that is not possible either, the export flow is used (see "<a href="#" data-goto="comments">Comments and live</a>").</p></div></details>
-    <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>The page says "… が読めません" (cannot be read)</summary>
+    <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>The page says "Cannot read …" ("… が読めません" with Japanese labels)</summary>
       <div class="in"><p>This shows when <code>answers.json</code> or <code>comments/live.json</code> in the work folder exists but cannot be read (for example, in the middle of a cloud sync). The page keeps showing the answers it read before. While <code>live.json</code> cannot be read, your comments are not saved to the work folder but stay in the browser; once it can be read again, the page merges them with the saved ones before saving.
         If a sync is in progress, have the AI wait again after it finishes. Do not overwrite the file with an empty one (all earlier answers would be lost).</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>Part of the translation is wrong</summary>
       <div class="in"><p>Write a comment there, or say "訳のここがおかしい" (the translation here is wrong) in the chat. The AI fixes the translation and looks for the same mistake in other paragraphs.</p>
         <p>When the translation is fixed, comments whose selected text changes in that paragraph lose their mark in the text (they stay in the list, marked as "location not found").</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>Does it work with scanned PDFs (no text layer)?</summary>
-      <div class="in"><p>Yes. A script reads it by OCR (Tesseract if installed, otherwise the OCR built into Windows; the same page always gives the same text). The AI only checks the equations and symbols the script marks against the page images. Only when neither OCR is available does the AI read the page images and transcribe them. Either way misreadings may remain, which is also noted at the end of the HTML.</p></div></details>
+      <div class="in"><p>Yes. A script reads it by OCR (Tesseract if installed, otherwise the OCR built into Windows; the same page always gives the same text). The AI checks the equations and symbols the script marks against the page images. Misreadings that get no mark (a wrong voicing mark in Japanese, a dropped character) are caught by the AI that translates, or, when nothing is translated, by one read-through of the text; only what the page image confirms is fixed. Only when neither OCR is available does the AI read the page images and transcribe them. Either way misreadings may remain, which is also noted at the end of the HTML.</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>What if the paper is in the same language as my request?</summary>
       <div class="in"><p>No translation is made; you get an HTML page with the text, figures, equations and comments only (<code>〇〇_text.html</code>, or <code>〇〇_本文.html</code> with Japanese labels). Comments and answers work the same way.</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>May I delete the "AI questions"?</summary>

@@ -93,6 +93,11 @@ def status(work, downloads=None, live=True):
               edits_newer=_mtime(work / "edits.json") > _mtime(work / "paper.json") + SLACK,
               tr=bool(p["tr"]) and (work / p["tr"]).exists(),
               tr_parts=[x.name for x in lang.tr_parts(work, p)])
+    # 通し読み（guide.py steps 2b）：訳さない OCR の論文は、印の付かない読み違い（濁点・字の落ち）を読む人がいない。
+    # 跡は edits.json の doubts（直さなかった疑い。無くても {}）。中身の良し悪しは見ない（読んだかは意味の判断。check_done は ⚠ まで）
+    ed = livelib.read_json(work / "edits.json", {}) if st["edits"] else {}
+    st["doubts"] = ed.get("doubts") if isinstance(ed, dict) and isinstance(ed.get("doubts"), dict) else None
+    st["need_read"] = bool(data.get("ocr")) and p["mono"] and st["doubts"] is None
     html = find_html(work, doc)
     st["html"] = html
     ai_path = livelib.ai_export_path(work, doc)
@@ -155,6 +160,8 @@ def plan(st):
         return rows, ("取り出し直す：python %s/scripts/extract.py 論文.pdf %s --no-pages（警告！がなくなるまで）" % (S, w),
                       "guide.py steps 2")
     rows.append(("✔", "2. 見直す（edits.json）"))
+    if st["need_read"]:          # 止めない（次の1手は変えない）。跡を書かせるための線にしない
+        rows.append(("⚠", "2b. 通し読みの跡が無い（訳さない OCR の論文。印の付かない読み違いを読む：guide.py steps 2b）"))
     if st["mono"]:
         rows.append(("✔", "3. 訳す：論文と依頼が同じ言語（%s）なので訳さない" % lang.name(p["src"])))
     elif st["tr_parts"]:

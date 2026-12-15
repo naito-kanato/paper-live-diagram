@@ -88,3 +88,19 @@ def test_guide_cli():
 def test_code_fence_is_not_a_heading(tmp_path):
     lines, secs = guide.sections("## a\n```\n## not\n```\n## b\n")
     assert [h for _, h, _, _ in secs] == ["a", "b"]
+
+
+def test_odd_source_marks_and_readthrough_are_written_down():
+    """訳の担当は原文のおかしな所に印を付けて返す（原文は直さない）。頼んだ側の直し方と通し読み（2b）は steps にあり、
+    画像で確かめた所だけ直す・直さなかった疑いは doubts・件数の目安は無い。通し読みの担当は edits.json を書かない"""
+    briefs = ROOT / "assets" / "briefs"
+    tr = (briefs / "訳の担当.md").read_text(encoding="utf-8")
+    assert "原文のおかしな所の印" in tr and "原文（paper.json・edits.json）は直さない" in tr and "steps 3" in tr
+    s3 = guide.section("steps", "3")
+    assert "原文のおかしな所の印" in s3 and "2b" in s3 and "doubts" in s3
+    s2b = guide.section("steps", "2b")
+    assert s2b and "画像で確かめた所だけ" in s2b and "doubts" in s2b and "件数の目安は無い" in s2b
+    assert "show.py" in s2b and "通し読みの担当" in s2b
+    rd = (briefs / "通し読みの担当.md").read_text(encoding="utf-8")
+    assert "edits.json も直さない" in rd and "件数の目安は無い" in rd and "pages_hi" in rd
+    assert "直さなかった疑い" in guide.section("steps", "6")

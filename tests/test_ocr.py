@@ -194,6 +194,47 @@ def test_ocr_marks_clear_when_fixed_with_tags(tmp_path):
     assert "a0" not in bs[tail["id"]].get("ocr", []) and not bs[eq["id"]].get("ocr")
 
 
+def test_readthrough_trace_for_untranslated_ocr(tmp_path):
+    """訳さない OCR の論文：通し読みの跡（edits.json の doubts）が無いと next_step・check_done が ⚠（✘ にはしない）。
+    doubts があれば ✔ と数、check.py が edits_diff.md に並べる。show.py は印の無いブロックにも帯の画像の名前を出す。訳すなら ⚠ は出ない"""
+    pdf = make_scan(tmp_path / "scan.pdf")
+    work = tmp_path / "w"
+    work.mkdir()
+    fake_ocr(work, pdf, shuffle=False)
+    ocr_args = ("--ocr", "jpn", "--ocr-engine", "windows", "--no-pages")
+    run("extract.py", pdf, work, *ocr_args)
+    run("next_step.py", work, "--start", "--request", "ja", "--no-live", "--downloads", tmp_path)
+    write_json(work / "edits.json", {"meta": {"short": "Scan2026_test", "title": "振り子"}})
+    run("extract.py", pdf, work, *ocr_args)
+    args = ("--no-live", "--downloads", tmp_path)
+    assert "⚠ 2b. 通し読みの跡が無い" in run("next_step.py", work, *args).out
+    r = run("check_done.py", work, *args, check=False)
+    assert "⚠ 通し読み：跡が無い" in r.out and "✘ 通し読み" not in r.out, r.out
+    plain = next(b for b in blocks(work) if b["type"] == "p" and not b.get("ocr"))
+    out = run("show.py", work, plain["id"]).out
+    assert "帯 p01L_" in out or "帯 p01R_" in out, out
+    # 通し読みをした：直さなかった疑いを理由つきで
+    write_json(work / "edits.json", {"meta": {"short": "Scan2026_test", "title": "振り子"},
+                                     "doubts": {plain["id"]: "「こま」：画像でもそう読める。分野の言い方か"}})
+    run("extract.py", pdf, work, *ocr_args)
+    assert "通し読み" not in run("next_step.py", work, *args).out
+    r = run("check_done.py", work, *args, check=False)
+    assert "✔ 通し読み：直さなかった疑い 1 件" in r.out and "⚠ 通し読み" not in r.out, r.out
+    r = run("check.py", work)
+    assert "直さなかった疑い（edits.json の doubts）1 件" in r.out, r.out
+    md = (work / "edits_diff.md").read_text(encoding="utf-8")
+    assert "画像でもそう読める" in md.split("## 直さなかった疑い")[1]
+    # 疑いが無くても {} が跡になる
+    write_json(work / "edits.json", {"meta": {"short": "Scan2026_test", "title": "振り子"}, "doubts": {}})
+    run("extract.py", pdf, work, *ocr_args)
+    assert "通し読み：跡が無い" not in run("check_done.py", work, *args, check=False).out
+    # 訳すとき（英語の依頼）：通し読みはしない（訳の担当の印から直す）ので、跡が無くても ⚠ を出さない
+    write_json(work / "edits.json", {"meta": {"short": "Scan2026_test", "title": "振り子"}})
+    run("extract.py", pdf, work, *ocr_args)
+    run("next_step.py", work, "--start", "--request", "en", *args)
+    assert "通し読み" not in run("check_done.py", work, *args, check=False).out
+
+
 def test_manual_transcription_compared_with_ocr(tmp_path):
     """AI が頁を読んで書いた manual.json も、OCR の文と突き合わせ、一致の低いブロック（OCR に無い文）を並べる。止めない"""
     pdf = make_scan(tmp_path / "scan.pdf")

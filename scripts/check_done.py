@@ -7,6 +7,8 @@
 
 確かめること（✘ が1つでもあれば終了コード 1。直してから渡す）
   1. 取り出しと設定と見直し：paper.json・settings.json（next_step.py --start）・edits.json があり、edits.json を直したあとに取り出し直している
+  1b. 通し読み：訳さない OCR の論文で、edits.json に doubts（通し読みの跡）が無ければ ⚠。跡があるかしか見ず、読んだ中身は
+      見られない（✘ にすると、読まずに跡だけ書いて通す）。直さなかった疑いがあれば数を出す
   2. 訳：check.py が ✘ を出さない（訳さない論文なら、タグの閉じ忘れだけ）。⚠ の数も出す（1つずつ見たか）
   3. HTML：出力フォルダ（作業フォルダの1つ上）にこの論文の HTML があり、訳・答え・事前のコメントより新しい
   3b. 事前のコメント：precomments.py の確かめが ✘ 0（根の問いがある・場所が本文に当たる）で、ページに入れてある
@@ -65,6 +67,11 @@ def results(work, downloads=None, live=True):
         res.append(("✘", "見直し", "edits.json を直したあとに取り出し直していない（extract.py … --no-pages）"))
     else:
         res.append(("✔", "見直し", "edits.json"))
+    if st.get("need_read"):
+        res.append(("⚠", "通し読み", "跡が無い（edits.json に doubts が無い）。訳さない OCR の論文は、印の付かない読み違い"
+                                     "（濁点・字の落ち）を誰も読んでいない（guide.py steps 2b）"))
+    elif st.get("doubts"):
+        res.append(("✔", "通し読み", "直さなかった疑い %d 件（edits_diff.md。渡すときに自信のない所として伝える）" % len(st["doubts"])))
     if not st["mono"] and not st["tr"] and not st["tr_parts"]:
         res.append(("✘", "訳", "%s がない（guide.py steps 3）" % p["tr"]))
     else:

@@ -12,7 +12,7 @@
     paper.json      段落（ブロック）と図の一覧。build_html.py と check.py が読む
     outline.md      ブロックの一覧（ID・種類・頁・範囲・書き出し・直す所の印）。直す所を探す用
     raw.json        edits.json を当てる前のブロック（check.py が、直す前後の差を出すのに使う）
-    スキャンのとき：pages_hi/（帯の画像。印の所を読む用）・ocr.json（OCR の結果。ocr.py）
+    スキャンのとき：pages_hi/（帯の画像。印の所・通し読みの疑いの所を読む用。ブロックの帯の名前は paper.json の band）・ocr.json（OCR の結果。ocr.py）
 
 作業フォルダに edits.json があれば、取り出した結果に当ててから paper.json を書く。
 ブロックの ID は edits.json を当てる前の順で決まるので、何度やり直しても変わらない。
@@ -1015,7 +1015,7 @@ def breaks(blocks):
     return out
 
 
-def write_outline(data, path, bands=None, doc=None):
+def write_outline(data, path, bands=None):
     cut = breaks(data["blocks"])
     rows = ["# ブロックの一覧（%d 個。本文の文字 %.1f pt）" % (len(data["blocks"]), data["body_size"]), "",
             "種類: title 題 / h2・h3 見出し / abstract 要旨 / p 段落 / caption 図の説明 / eq 式（画像にする） / "
@@ -1034,9 +1034,8 @@ def write_outline(data, path, bands=None, doc=None):
         typ = b["type"] + ("→" + b["fig"] if b.get("fig") else "") + (" ⚠式" if b.get("warn") else "") \
             + (" ⚠字形（%s）" % "・".join(b["glyph"]) if b.get("glyph") else "")
         if b.get("ocr"):
-            band = ocrmod.band_of(doc[b["page"] - 1].rect.width, doc[b["page"] - 1].rect.height, b["bbox"]) if doc else None
             marks = [m.replace("|", "¦") for m in b["ocr"]]
-            typ += " ⚠OCR（%s%s%s）" % ("帯 p%02d%s：" % (b["page"], band) if band else "", "・".join(marks[:8]),
+            typ += " ⚠OCR（%s%s%s）" % ("帯 %s：" % b["band"] if b.get("band") else "", "・".join(marks[:8]),
                                         " ほか %d" % (len(marks) - 8) if len(marks) > 8 else "")
         if b["id"] in cut:
             typ += " ？切れ目（%s）" % "・".join(cut[b["id"]])
@@ -1155,6 +1154,13 @@ def main():
     bands = None
     if data.get("scan"):     # 帯の画像（スキャンの字を読む用。--no-pages でも、無い帯だけは作る）
         bands = ocrmod.write_bands(doc, work / "pages_hi")
+        for b in data["blocks"]:     # ブロックの帯の名前（outline.md の ⚠OCR と show.py が出す。通し読みで、印の無い所も画像と見比べる）
+            if not 1 <= b["page"] <= len(doc):
+                continue
+            pg = doc[b["page"] - 1].rect
+            tail = ocrmod.band_of(pg.width, pg.height, b["bbox"])
+            if tail:
+                b["band"] = "p%02d%s" % (b["page"], tail)
 
     for old in (work / "figs").glob("*.webp"):
         old.unlink()
@@ -1186,7 +1192,7 @@ def main():
                 b["file"], b["w"], b["h"] = name, size[0], size[1]
 
     (work / "paper.json").write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-    write_outline(data, work / "outline.md", bands, doc)
+    write_outline(data, work / "outline.md", bands)
 
     n = collections.Counter(b["type"] for b in data["blocks"])
     print("頁 %d・ブロック %d（%s）・図 %d" % (
