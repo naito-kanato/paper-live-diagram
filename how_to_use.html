@@ -219,11 +219,11 @@ main{position:relative}
 <div class="ja">
   <p class="eyebrow">使い方</p>
   <h1>はじめに</h1>
-  <p class="lead">論文の PDF を、原文と日本語訳を段落ごとに対にした HTML 1ファイルにします。読みながら付けたコメントに、AI が模式図や動かせる図つきで答えます。</p>
+  <p class="lead">論文の PDF を、原文と訳を段落ごとに対にした HTML 1ファイルにします（論文と頼む言葉の言語が同じなら訳さず、違えば頼む言葉の言語に訳します）。読みながら付けたコメントに、AI が模式図や動かせる図つきで答えます。</p>
 
   <div class="card">
     <h2>できること</h2>
-    <p>論文の PDF を AI エージェント（Codex や Claude Code など）に渡して、「全文訳して、読める HTML にして」と頼みます。原文（PDF から取り出した全文）と日本語訳（全文）・図・式が入った HTML ができ、
+    <p>論文の PDF を AI エージェント（Codex や Claude Code など）に渡して、「全文訳して、読める HTML にして」と頼みます。原文（PDF から取り出した全文）と訳（全文）・図・式が入った HTML ができ、
       ページを開いたまま書いたコメントに、AI がそのページで答えます。</p>
     <figure><img src="docs/flow.gif" alt="頼む一言から、PDF の文字を取り出して段落ごとに訳し、HTML で原文と訳を切り替え、図を囲んで書いたコメントに AI が図つきで答え、答えがそのページに出て、動かせる図のつまみを動かすまで（動く絵）"><figcaption>使う流れ。画面は、同梱の見本（重力波の初観測の論文：Abbott et al., Phys. Rev. Lett. 116, 061102 (2016)、CC BY 3.0）を、ライブで開いて撮ったものです。</figcaption></figure>
     <div class="feats">
@@ -231,6 +231,7 @@ main{position:relative}
       <div><b>訳は段落ごとに1対1</b><p>要約・省略・段落の統合をしません。切り替えても、同じ段落が同じ場所に出ます。訳のあとに、スクリプトが原文と突き合わせます。</p></div>
       <div><b>コメントに、図つきで答える</b><p>文を選ぶ・式を押す・図を囲むと、その場にコメントを書けます。答えはコメントと1組で横の一覧に入り、要る所には模式図や、つまみで動かせる図が付きます。</p></div>
       <div><b>ライブで、そのページに</b><p>ページを開いたまま、書いたコメントが AI に届き、答えがそのページに出ます。書き出しも再読み込みも要りません。</p></div>
+      <div><b>つまずきそうな所に、先に問い</b><p>読む人の詳しさの目で、別の AI の担当が「自分で補わないといけない前提」と、その根を探し、「AI の問い」としてページに入れておきます（数は本文の長さで上限が決まり、15行ごとに1件・多くても20件）。渡したあと、1件ずつ答えが付きます（あなたのコメントが先）。</p></div>
     </div>
     <details class="fold gallery">
       <summary><svg class="i"><use href="#i-chev"/></svg>見本の画面を見る（4枚）</summary>
@@ -248,12 +249,12 @@ main{position:relative}
     <div class="flow">
       <div class="b">論文の PDF</div><span class="a">→</span>
       <div class="b">取り出し・見直し</div><span class="a">→</span>
-      <div class="b">段落ごとに訳す<small>原文と突き合わせる</small></div><span class="a">→</span>
-      <div class="b">HTML<small>ライブの番地で開く</small></div><span class="a">→</span>
+      <div class="b">段落ごとに訳す<small>言語が違うときだけ</small></div><span class="a">→</span>
+      <div class="b">HTML<small>先に問いを入れる</small></div><span class="a">→</span>
       <div class="b">読む・コメント</div><span class="a">→</span>
       <div class="b last">図つきの答え</div>
     </div>
-    <p>あなたがするのは、頼むことと、読んでコメントを書くことだけです。本文が日本語の論文や教科書の頁は、訳を作らず、本文・図・式・コメントだけの HTML にします。</p>
+    <p>あなたがするのは、頼むことと、読んでコメントを書くことだけです。AI ははじめに「この設定で進めます」と、論文の言語・訳すか・読む人の詳しさ（初学者・多少・かなり）・渡し方を一度だけ伝え、返事を待たずに進みます（違っていたら、そのとき言えば直ります）。論文と頼む言葉の言語が同じ（日本語の論文や教科書の頁を日本語で頼んだときなど）なら、訳を作らず、本文・図・式・コメントだけの HTML にします。</p>
   </div>
 
   <div class="card">
@@ -261,7 +262,7 @@ main{position:relative}
     <table class="kv">
       <thead><tr><th>もの</th><th>中身</th></tr></thead>
       <tbody>
-        <tr><td><code>〇〇_原文と日本語訳.html</code></td><td>原文・日本語訳・図・コメントの HTML 1ファイル（〇〇は論文の短い名前）。ネットにつながっていなくても開けます。本文が日本語なら <code>〇〇_本文.html</code>（訳なし）。</td></tr>
+        <tr><td><code>〇〇_原文と日本語訳.html</code></td><td>原文・日本語訳・図・コメントの HTML 1ファイル（〇〇は論文の短い名前）。ネットにつながっていなくても開けます。訳さないときは <code>〇〇_本文.html</code>。表示が英語のときは <code>〇〇_original_and_English.html</code>・<code>〇〇_text.html</code> など。</td></tr>
         <tr><td>ライブの番地</td><td><code>http://localhost:87xx/</code>（論文ごとに決まった番号）。この番地で開いたページに、コメントの答えがそのまま出ます。</td></tr>
         <tr><td><code>_paper_work/</code></td><td>中間のファイル（取り出した本文・訳・コメント・答えと図）。コメントへの答えや訳の直しで使うので、消さないでください。</td></tr>
       </tbody>
@@ -276,15 +277,16 @@ main{position:relative}
 
   <div class="card">
     <h2>What it does</h2>
-    <p>Give a paper PDF to an AI agent (such as Codex or Claude Code) and ask it to "translate it into Japanese and make a readable HTML". You get one HTML page with the original text (the whole text, extracted from the PDF), the whole Japanese translation, the figures and the equations.
+    <p>Give a paper PDF to an AI agent (such as Codex or Claude Code) and ask it to "make a readable HTML of this paper". You get one HTML page with the original text (the whole text, extracted from the PDF), the figures and the equations, and a full translation when the paper is in another language than your request.
       With the page open, comments you write there are answered on that same page.</p>
-    <p>The instructions, the translation and the answers are in Japanese. Papers in Japanese and textbook pages are made into the same page without a translation.</p>
+    <p>The page follows the language of your request: an English paper requested in English gets no translation, a Japanese paper requested in English is translated into English. The page is labeled in English or Japanese (a request in another language gives English labels and a translation into that language). The instructions for the agent are written in Japanese.</p>
     <figure><img src="docs/flow-en.gif" alt="From the request: the text is extracted from the PDF and translated paragraph by paragraph, the HTML switches between original and translation, a comment written by boxing part of a figure is answered by the AI with a diagram, the answer appears on the page, and a slider of an interactive diagram is moved (animated)"><figcaption>How it goes. The screens are the bundled example (the first observation of gravitational waves: Abbott et al., Phys. Rev. Lett. 116, 061102 (2016), CC BY 3.0), opened live.</figcaption></figure>
     <div class="feats">
       <div><b>Text, never retyped</b><p>A script extracts the text layer of the PDF; the AI only writes fixes such as reading order, paragraph breaks and broken fractions. Retyping would bring in typos and gaps.</p></div>
       <div><b>One translation per paragraph</b><p>No summarizing, skipping or merging of paragraphs. When you switch, each paragraph stays in the same place. After translating, a script checks the translation against the original.</p></div>
       <div><b>Answers with diagrams</b><p>Select text, click an equation or box part of a figure to comment right there. Each answer sits with its comment in the side list, with a schematic or an interactive diagram with sliders where it helps.</p></div>
       <div><b>Live, on the same page</b><p>With the page open, your comment reaches the AI and the answer appears on that page. No export, no reload.</p></div>
+      <div><b>Questions asked in advance</b><p>With the reader's level in mind, separate AI agents find what a reader must fill in on their own, and its roots, and put them on the page as "AI questions" (the number is capped by the length of the text: one per 15 lines, at most 20). After the page is handed over, they are answered one by one (your comments go first).</p></div>
     </div>
     <details class="fold gallery">
       <summary><svg class="i"><use href="#i-chev"/></svg>See the example pages (4)</summary>
@@ -302,12 +304,12 @@ main{position:relative}
     <div class="flow">
       <div class="b">Paper PDF</div><span class="a">→</span>
       <div class="b">Extract and review</div><span class="a">→</span>
-      <div class="b">Translate by paragraph<small>checked against the original</small></div><span class="a">→</span>
-      <div class="b">HTML<small>opened at the live address</small></div><span class="a">→</span>
+      <div class="b">Translate by paragraph<small>only if the languages differ</small></div><span class="a">→</span>
+      <div class="b">HTML<small>questions put in first</small></div><span class="a">→</span>
       <div class="b">Read and comment</div><span class="a">→</span>
       <div class="b last">Answers with diagrams</div>
     </div>
-    <p>All you do is ask, read and write comments.</p>
+    <p>All you do is ask, read and write comments. At the start the AI states once what it will do (the paper's language, whether and into what it translates, the reader's level: beginner, some or expert, and how the page is delivered) and goes on without waiting; if something is off, just say so.</p>
   </div>
 
   <div class="card">
@@ -315,7 +317,7 @@ main{position:relative}
     <table class="kv">
       <thead><tr><th>Item</th><th>What it is</th></tr></thead>
       <tbody>
-        <tr><td><code>〇〇_原文と日本語訳.html</code></td><td>One HTML file with the original, the Japanese translation, the figures and the comments (〇〇 is a short name for the paper). It opens without a network connection. For a Japanese text, <code>〇〇_本文.html</code> (no translation).</td></tr>
+        <tr><td><code>〇〇_original_and_English.html</code></td><td>One HTML file with the original, the translation, the figures and the comments (〇〇 is a short name for the paper). It opens without a network connection. Without a translation, <code>〇〇_text.html</code>; with Japanese labels, <code>〇〇_原文と日本語訳.html</code> or <code>〇〇_本文.html</code>.</td></tr>
         <tr><td>Live address</td><td><code>http://localhost:87xx/</code> (a fixed number per paper). Answers to comments appear on the page opened at this address.</td></tr>
         <tr><td><code>_paper_work/</code></td><td>Intermediate files (extracted text, translation, comments, answers and figures). They are used for answering comments and fixing the translation, so do not delete them.</td></tr>
       </tbody>
@@ -499,7 +501,7 @@ main{position:relative}
   <div class="card">
     <h2>ライブ（既定）</h2>
     <ol class="steps">
-      <li><b>番地を開く</b>AI が HTML を作ってライブのサーバーを始め、番地（<code>http://localhost:87xx/</code>）と HTML のファイルのパスを伝えます。あとから頼んでも始まります。
+      <li><b>番地を開く</b>AI が HTML を作ってライブのサーバーを始め、「完成品ができました」と番地（<code>http://localhost:87xx/</code>）と HTML のファイルのパスを伝えます。そのあと、先に入れた「AI の問い」に1件ずつ答えていきます（あなたのコメントが来れば、そちらが先）。あとから頼んでも始まります。
         <div class="say"><span>ライブで答えて</span></div></li>
       <li><b>コメントを書く</b>書いたコメントは、そのまま作業フォルダの <code>comments/live.json</code> に保存され、AI に届きます。「書き出し」は押さなくてかまいません。</li>
       <li><b>答えを読む</b>答えはページに自動で出ます。再読み込みも要りません。コマンドの終わりに知らせが来ないエージェントでは、AI が待っていないことがあるので、そのときは「ライブで」と言ってください。</li>
@@ -524,7 +526,8 @@ main{position:relative}
     <h2>頼み方の例</h2>
     <div class="say">
       <div>paper.pdf を全文訳して、読める HTML にして</div>
-      <div>この教科書の節を読める HTML に（日本語の本文は訳なし）</div>
+      <div>この教科書の節を読める HTML に（日本語の本文を日本語で頼めば訳なし）</div>
+      <div>初学者向けに、この論文を読める HTML にして（先に入れる問いが変わる）</div>
       <div>コメントの回答を再開して（「コメントした」でも可）</div>
       <div>訳のここがおかしい</div>
       <div>ライブで答えて</div>
@@ -559,7 +562,7 @@ main{position:relative}
   <div class="card">
     <h2>Live (default)</h2>
     <ol class="steps">
-      <li><b>Open the address</b>The AI builds the HTML, starts the live server and gives you the address (<code>http://localhost:87xx/</code>) and the path of the HTML file. You can also start it later by asking:
+      <li><b>Open the address</b>The AI builds the HTML, starts the live server and tells you the page is ready, with the address (<code>http://localhost:87xx/</code>) and the path of the HTML file. It then answers the "AI questions" one by one (your comments go first). You can also start it later by asking:
         <div class="say"><span>ライブで答えて (answer live)</span></div></li>
       <li><b>Write comments</b>Each comment is saved to <code>comments/live.json</code> in the work folder as you write it, and reaches the AI. You do not need to press "書き出し" (export).</li>
       <li><b>Read the answers</b>Answers appear on the page by themselves, with no reload. In agents that are not notified when a command ends, the AI may not be waiting; then say "ライブで" (live).</li>
@@ -583,8 +586,9 @@ main{position:relative}
   <div class="card">
     <h2>Example requests</h2>
     <div class="say">
-      <div>Translate paper.pdf into Japanese and make a readable HTML</div>
-      <div>Make this textbook section a readable HTML (Japanese text, no translation)</div>
+      <div>Make a readable HTML of paper.pdf (an English paper: no translation)</div>
+      <div>Translate this Japanese paper into English and make a readable HTML</div>
+      <div>I'm new to this field; help me read paper.pdf (the questions put in first change)</div>
       <div>Resume answering comments ("I commented" works too)</div>
       <div>The translation here is wrong</div>
       <div>Answer live</div>
@@ -620,7 +624,9 @@ main{position:relative}
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>スキャンの PDF（文字の層がない）でも使える？</summary>
       <div class="in"><p>使えます。Tesseract が入っていれば OCR で、なければ AI が頁の画像を読んで書き起こします。そのときは誤りが残りうるので、HTML の末尾にもそう出ます。</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>日本語の論文や教科書の頁は？</summary>
-      <div class="in"><p>訳を作らず、本文・図・式・コメントだけの HTML（<code>〇〇_本文.html</code>）にします。コメントと答えは同じように使えます。</p></div></details>
+      <div class="in"><p>日本語で頼めば、訳を作らず、本文・図・式・コメントだけの HTML（<code>〇〇_本文.html</code>）にします。英語で頼めば英訳を作ります。コメントと答えは同じように使えます。</p></div></details>
+    <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>「AI の問い」は消してよい？</summary>
+      <div class="in"><p>ふつうのコメントと同じように消せます。消した問いには、答えが付きません。答えの下の「出典」は、はじめは閉じています（押すと開く）。</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>できた HTML を人に渡したり、公開したりしてよい？</summary>
       <div class="in"><p>HTML には論文の全文と図が入ります。共有や公開の前に、論文のライセンスを確かめてください。HTML の末尾には、論文のライセンスに "Creative Commons" などの記載があればそれが、なければ「自分の学習のための写し。配布・公開はしない」と出ます。</p></div></details>
   </div>
@@ -649,8 +655,10 @@ main{position:relative}
         <p>When the translation is fixed, comments whose selected text changes in that paragraph lose their mark in the text (they stay in the list, marked as "location not found").</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>Does it work with scanned PDFs (no text layer)?</summary>
       <div class="in"><p>Yes. With Tesseract installed, it uses OCR; otherwise the AI reads the page images and transcribes them. Errors may then remain, which is also noted at the end of the HTML.</p></div></details>
-    <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>What about Japanese papers and textbook pages?</summary>
-      <div class="in"><p>No translation is made; you get an HTML page with the text, figures, equations and comments only (<code>〇〇_本文.html</code>). Comments and answers work the same way.</p></div></details>
+    <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>What if the paper is in the same language as my request?</summary>
+      <div class="in"><p>No translation is made; you get an HTML page with the text, figures, equations and comments only (<code>〇〇_text.html</code>, or <code>〇〇_本文.html</code> with Japanese labels). Comments and answers work the same way.</p></div></details>
+    <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>May I delete the "AI questions"?</summary>
+      <div class="in"><p>Yes, like any comment. A deleted question is not answered. The "Sources" under an answer start closed (click to open).</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>May I share or publish the HTML?</summary>
       <div class="in"><p>The HTML contains the full text and figures of the paper. Check the paper's license before sharing or publishing it. At the end of the HTML, the license is shown if the paper states one such as "Creative Commons"; otherwise it says that it is a copy for your own study, not to be distributed or published.</p></div></details>
   </div>

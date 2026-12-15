@@ -5,6 +5,9 @@ var PF=(function(){
 'use strict';
 var COL={text:'#545455',ink:'#222222',blue:'#215F99',lblue:'#4E95D9',red:'#C0504D',hot:'#FF0000',green:'#4EA72E',orange:'#E97132',purple:'#7A5CA8',
   gray:'#9A9A9A',pale:'#DCE9F7',warm:'#FBE1E1',lilac:'#E9E1F3',sand:'#E8C07D',light:'#F2F2F2'};
+/* 画面の言葉（英語の表示のページは、template.html が words() で差しかえる） */
+var WD={play:'動かす・止める',fail:'動かせる図が描けません',sep:'、'};
+function words(o){for(var k in o)if(o[k])WD[k]=o[k]}
 var LW={curve:2.5,shape:1.5,thin:1.0,arrow:2.0},DASH=[3,3],LONG=[9,5];
 var SANS='"Meiryo","Yu Gothic","Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans CJK JP",sans-serif';
 var SERIF='"Times New Roman","Cambria",Times,serif';
@@ -102,7 +105,7 @@ function state(def,key){var s=ST[key];if(s)return s;s=ST[key]={p:{},ver:0,playin
 function render(ctx,def,p,W){var Hh=Math.round(W*def.h/def.w);ctx.setTransform(1,0,0,1,0,0);ctx.setLineDash([]);ctx.fillStyle='#fff';ctx.fillRect(0,0,W,Hh);var g=G(ctx,def,W);def.draw(g,p);return g}
 function paint(i){var c=i.cv,def=i.def,cw=c.clientWidth;if(!cw)return false;var dpr=Math.min(3,window.devicePixelRatio||1),W=Math.round(cw*dpr),Hh=Math.round(W*def.h/def.w);
   if(c.width!==W||c.height!==Hh){c.width=W;c.height=Hh}
-  try{render(c.getContext('2d'),def,i.st.p,W)}catch(e){i.st.playing=false;if(window.console)console.warn('動かせる図 '+def.name+' が描けません',e)}
+  try{render(c.getContext('2d'),def,i.st.p,W)}catch(e){i.st.playing=false;if(window.console)console.warn(WD.fail+': '+def.name,e)}
   return true}
 function fmt(q,v){if(q.show===false)return '';if(q.fmt)return q.fmt(v);var d=q.digits!=null?q.digits:2;return v.toFixed(d)+(q.unit||'')}
 function sync(i){var s=i.st;i.rows.forEach(function(r){var v=s.p[r.q.id];if(document.activeElement!==r.inp||s.playing)r.inp.value=v;r.out.textContent=fmt(r.q,v)});
@@ -120,13 +123,13 @@ function instOf(cv){for(var i=0;i<INST.length;i++)if(INST[i].cv===cv)return INST
 /* 図を1つ作る：canvas と、つまみの列。失敗したら null（呼ぶ側は、止まった図のままにする） */
 function build(name,key,alt,cls){var def=REG[name];if(!def)return null;var st=state(def,key);
   try{var t=document.createElement('canvas');t.width=240;t.height=Math.round(240*def.h/def.w);render(t.getContext('2d'),def,st.p,240)}
-  catch(e){if(window.console)console.warn('動かせる図 '+name+' が描けません（止まった図を出す）',e);return null}
+  catch(e){if(window.console)console.warn(WD.fail+': '+name,e);return null}
   var cv=document.createElement('canvas');cv.className=cls||'jsfig';cv.setAttribute('role','img');cv.setAttribute('aria-label',alt||'');cv.dataset.js=name;
   cv.style.aspectRatio=def.w+' / '+def.h;cv.width=720;cv.height=Math.round(720*def.h/def.w);
   var ctl=document.createElement('div');ctl.className='jsctl';var inst={cv:cv,ctl:ctl,def:def,st:st,key:key,ver:-1,dirty:true,vis:!window.IntersectionObserver,rows:[],btn:null};
   def.params.forEach(function(q){var row=document.createElement('label');row.className='jsrow';
     var isP=def.play&&def.play.id===q.id,b=document.createElement(isP?'button':'span');b.className=isP?'jsplay':'jsplay none';
-    if(isP){b.type='button';b.title='動かす・止める';b.addEventListener('click',function(e){e.preventDefault();st.playing=!st.playing;if(st.playing)st.u=toU(def,st.p[q.id]);touch(st);need()});inst.btn=b}
+    if(isP){b.type='button';b.title=WD.play;b.addEventListener('click',function(e){e.preventDefault();st.playing=!st.playing;if(st.playing)st.u=toU(def,st.p[q.id]);touch(st);need()});inst.btn=b}
     var nm=document.createElement('span');nm.className='jsl';nm.textContent=q.label||q.id;
     var inp=document.createElement('input');inp.type='range';inp.min=q.min;inp.max=q.max;inp.step=q.step||(q.max-q.min)/200;inp.value=st.p[q.id];inp.setAttribute('aria-label',q.label||q.id);
     var out=document.createElement('output');
@@ -145,7 +148,7 @@ function pause(cv){var i=instOf(cv);if(i&&i.st.playing){i.st.playing=false;touch
 /* いまの絵を画像にする（範囲コメントの切り抜き用）。つまみの値も返す */
 function snap(cv,maxW){var i=instOf(cv);if(!i)return null;var W=maxW||960,t=document.createElement('canvas');t.width=W;t.height=Math.round(W*i.def.h/i.def.w);
   try{render(t.getContext('2d'),i.def,i.st.p,W);var url=t.toDataURL('image/webp',0.85);if(url.indexOf('data:image/webp')!==0)url=t.toDataURL('image/jpeg',0.88);
-    return {url:url,w:t.width,h:t.height,knobs:i.def.params.map(function(q){var v=i.st.p[q.id];return (q.label||q.id)+'='+(q.show===false?v.toFixed(3):fmt(q,v))}).join('、')}}
+    return {url:url,w:t.width,h:t.height,knobs:i.def.params.map(function(q){var v=i.st.p[q.id];return (q.label||q.id)+'='+(q.show===false?v.toFixed(3):fmt(q,v))}).join(WD.sep)}}
   catch(e){return null}}
-return {reg:reg,has:has,build:build,mount:mount,pause:pause,snap:snap,render:render,lin:lin,besselJ:besselJ,COL:COL,LW:LW,DASH:DASH,LONG:LONG,_reg:REG,_runs:runs};
+return {reg:reg,has:has,build:build,mount:mount,pause:pause,snap:snap,render:render,words:words,lin:lin,besselJ:besselJ,COL:COL,LW:LW,DASH:DASH,LONG:LONG,_reg:REG,_runs:runs};
 })();

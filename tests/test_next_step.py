@@ -33,8 +33,8 @@ def test_empty_work_folder_says_extract(tmp_path):
     assert "次：取り出す" in r.out and "guide.py steps 1" in r.out
 
 
-def test_order_of_steps(copy_built, tmp_path):
-    work = copy_built["work"]
+def test_order_of_steps(copy_full, tmp_path):
+    work = copy_full["work"]
     args = ("--no-live", "--downloads", tmp_path)
     # できあがった作業フォルダ：渡す
     r = run("next_step.py", work, *args)
@@ -57,8 +57,8 @@ def test_order_of_steps(copy_built, tmp_path):
     assert "edits.json を書き" in run("next_step.py", work, *args).out
 
 
-def test_comments_and_check_done(copy_built, tmp_path):
-    work = copy_built["work"]
+def test_comments_and_check_done(copy_full, tmp_path):
+    work = copy_full["work"]
     dl = tmp_path / "dl"
     dl.mkdir()
     args = ("--no-live", "--downloads", dl)
@@ -71,16 +71,16 @@ def test_comments_and_check_done(copy_built, tmp_path):
     assert "comments_read.py" in run("next_step.py", work, "--short", *args).out
     run("comments_read.py", work, "--downloads", dl)
     r = run("next_step.py", work, *args)
-    assert "まだ答えていないコメント 1 件（#1）" in r.out and "guide.py answers" in r.out
+    assert "読む人のコメントで、まだ答えていないもの 1 件（#1）" in r.out and "guide.py answers" in r.out
     r = run("check_done.py", work, *args)          # 未回答は ⚠（✘ にはしない）
-    assert r.returncode == 0 and "⚠ コメント：まだ答えていないコメント 1 件" in r.out
+    assert r.returncode == 0 and "⚠ コメント：まだ答えていない読む人のコメント 1 件" in r.out
     # 答えたが、HTML を作り直していない：✘
     write_json(work / "answers.json", {"#1": "振り子の減り方を測った、という話。"})
     newer(work / "answers.json")
     r = run("check_done.py", work, *args, check=False)
     assert r.returncode == 1 and "✘ HTML" in r.out and "直してから渡す" in r.out
-    run("build_html.py", work, copy_built["html"])
-    newer(copy_built["html"], 10)
+    run("build_html.py", work, copy_full["html"])
+    newer(copy_full["html"], 10)
     r = run("check_done.py", work, *args)
     assert "✔ コメント：1 件・まだ答えていないもの 0 件" in r.out
     # 確かめていない動かせる図・ない図：✘
@@ -88,15 +88,15 @@ def test_comments_and_check_done(copy_built, tmp_path):
     (work / "ans" / "wave.js").write_text("PF.reg('wave',{});", encoding="utf-8")
     write_json(work / "answers.json", {"#1": {"text": "動かせる図。", "js": "ans/wave.js", "alt": "動かせる図。波"},
                                        "#2": {"text": "図。", "fig": "ans/none.png", "alt": "図"}})
-    run("build_html.py", work, copy_built["html"], check=False)
-    newer(copy_built["html"], 15)
+    run("build_html.py", work, copy_full["html"], check=False)
+    newer(copy_full["html"], 15)
     r = run("check_done.py", work, *args, check=False)
     assert r.returncode == 1 and "#1 の動かせる図 ans/wave.js を確かめていない" in r.out and "#2 の ans/none.png がない" in r.out
     assert "guide.py figures" in run("next_step.py", work, *args).out
 
 
-def test_check_done_finds_translation_errors(copy_built, tmp_path):
-    work = copy_built["work"]
+def test_check_done_finds_translation_errors(copy_full, tmp_path):
+    work = copy_full["work"]
     ja = json.loads((work / "ja.json").read_text(encoding="utf-8"))
     ja.pop(first_p(work))                   # 訳の抜け
     write_json(work / "ja.json", ja)
@@ -104,9 +104,9 @@ def test_check_done_finds_translation_errors(copy_built, tmp_path):
     assert r.returncode == 1 and "✘ 訳：check.py の ✘" in r.out
 
 
-def test_live_is_reported(copy_built, tmp_path):
+def test_live_is_reported(copy_full, tmp_path):
     """ライブのサーバーが動いていれば、番地を渡すものに出す（--detach の記録からポートを読む）"""
-    work = copy_built["work"]
+    work = copy_full["work"]
     port = free_port()
     r = run("live_server.py", work, "--port", port, "--detach", timeout=90)
     pid = json.loads((work / "live_server.json").read_text(encoding="utf-8")).get("pid") if (work / "live_server.json").exists() else 0
@@ -127,15 +127,15 @@ def test_live_is_reported(copy_built, tmp_path):
                 pass
 
 
-def test_unreadable_files_are_not_zero(copy_built, tmp_path):
+def test_unreadable_files_are_not_zero(copy_full, tmp_path):
     """answers.json・書き出しがあるのに読めないときは、「答え 0 件」「コメント 0 件 ✔」にせず ✘ で知らせる"""
-    work = copy_built["work"]
+    work = copy_full["work"]
     args = ("--no-live", "--downloads", tmp_path)
     write_json(work / "comments" / "a_コメント.json",
                export([{"id": "c1", "n": 1, "block": first_p(work), "kind": "block", "comment": "要点は？"}]))
     write_json(work / "answers.json", {"#1": "答え。"})
-    run("build_html.py", work, copy_built["html"])
-    newer(copy_built["html"], 10)
+    run("build_html.py", work, copy_full["html"])
+    newer(copy_full["html"], 10)
     r = run("check_done.py", work, *args)
     assert "✔ コメント：1 件・まだ答えていないもの 0 件" in r.out, r.out
     # 書き出しの、いちばん新しいものが読めない：✔ にしない

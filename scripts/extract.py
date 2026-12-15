@@ -49,8 +49,27 @@ SECT_RE = re.compile(r"^(?:(?P<roman>[IVX]{1,6})\.\s+[A-Z][A-Z0-9 ,:;&()’'\-�
                      r"|(?P<letter>[A-Z])\.\s+[A-Z][a-z]+(?:\s+[A-Za-z][\w\-–]*){1,8}"
                      r"|(?P<caps>[A-Z][A-Z\-]{5,}(?:\s+[A-Z][A-Z\-]+){0,3}))$")
 SENT_END_RE = re.compile(r"[.!?。．][\"'”’)\]]?\s*$")
-PAGE_DPI = 100
-FIG_DPI = 220
+EQNO_RE = re.compile(r"^\(\s*[A-Za-z]?\d+(?:\.\d+)?[a-z]?\s*\)$")     # 式の番号「(1)」「(2.3)」「(A1)」
+
+# ---- 数の線。B は本文の字の大きさ（pt）、W・H は頁の幅・高さ。
+# どの値も、取り出しを作ったときに決めたもので、根拠の測りは記録にない（見本の論文と tests/ の合成の論文で通ることだけを確かめてある）。
+# 変えるときは、テスト全体と見本の作り直し（examples/README.md）で、ほかの論文の形が崩れないかを見る。
+PAGE_DPI = 100        # 頁の画像（pages/）。1 px = 0.72 pt で、範囲を pt で読み取りやすい。目で確かめる用なので軽く
+FIG_DPI = 220         # 図の切り抜き。ページの幅いっぱいでも、高い解像度の画面で文字がつぶれない程度（幅は FIG_MAX_W で頭打ち）
+FIG_MAX_W = 2000      # 切り抜きの幅の上限（px）。HTML に埋めこむので、大きな図で重くしない
+EQ_DPI = 260          # 式の切り抜きと、TeX から描き直す式（render_tex）。同じ値で描くので、2つが同じ大きさで並ぶ
+HF_TOP = 0.075        # 頁の上の端の帯（高さの 7.5%）。ここで多くの頁に同じ文が出れば、ヘッダー（本文から外す）
+HF_BOTTOM = 0.925     # 頁の下の端の帯。フッター・頁番号
+HEAD_MIN = 0.04       # ヘッダーが見つからないときの、本文の上の端（図の上の端の下限）
+FOOT_MAX = 0.96       # フッターが見つからないときの、本文の下の端（表の下の端の上限）
+SMALL = 0.93          # 本文より小さい字（所属・脚注・図の中の字）：B の 93% 未満。同じ字の大きさの揺れは本文に残す
+LARGE = 1.12          # 本文より大きい字（要旨など）：B の 112% より大きい
+PARA_GAP = 1.55       # 行の間が、ふだんの行の送りの 1.55 倍より空いたら、新しい段落
+COL_GUTTER = 20       # 頁のまん中から左右 20 pt をまたぐブロックは、段抜き（段をまたぐ見出し・図・式）
+
+
+class ExtractError(Exception):
+    """取り出しを続けられない（理由は、読む人への文。main がそのまま出して止まる）"""
 
 
 # ---------------------------------------------------------------- 頁から文字の切れ端（frag）を集める
@@ -58,8 +77,8 @@ def page_frags(page, ocr=None):
     if ocr:
         try:
             tp = page.get_textpage_ocr(flags=fitz.TEXT_PRESERVE_WHITESPACE, language=ocr, dpi=300, full=True)
-        except Exception as e:
-            sys.exit("OCR を動かせません（Tesseract が入っていないか、言語データがありません）: %s ／ "
+        except Exception as e:      # Tesseract が無い・言語データが無いときの例外は、PyMuPDF の版で型が違うので広く受ける
+            raise ExtractError("OCR を動かせません（Tesseract が入っていないか、言語データがありません）: %s ／ "
                      "Tesseract を入れるか、references/scan.md の手順（頁の画像を読んで manual.json を書く。guide.py scan）で進める" % e)
         d = page.get_text("dict", flags=fitz.TEXT_PRESERVE_WHITESPACE, textpage=tp)
     else:
@@ -271,21 +290,19 @@ def join_lines(lines_runs, vocab, vocab_h):
 
 
 # ---------------------------------------------------------------- 図の範囲
-def graphics_rects(page):
+def graphics_rects(page, warn=None):
+    """頁の画像と線画の範囲。読めない頁は、黙って飛ばさず warn（文の一覧）に足す（その頁の図の範囲が欠けうる）。
+    PyMuPDF は壊れた頁の中身で、版によって型の違う例外を出すので、Exception で受けて、何が起きたかを残す"""
     rs = []
     W, H = page.rect.width, page.rect.height
-    try:
-        for im in page.get_image_info():
-            rs.append(tuple(im["bbox"]))
-    except Exception:
-        pass
-    try:
-        for dr in page.get_cdrawings():
-            r = dr.get("rect")
-            if r:
-                rs.append(tuple(r))
-    except Exception:
-        pass
+    for what, get in (("画像", lambda: [tuple(im["bbox"]) for im in page.get_image_info()]),
+                      ("線画", lambda: [tuple(dr["rect"]) for dr in page.get_cdrawings() if dr.get("rect")])):
+        try:
+            rs.extend(get())
+        except Exception as e:
+            if warn is not None:
+                warn.append("%d 頁の%sの範囲を読めませんでした（この頁の図の範囲が欠けうる。pages/ の画像で確かめ、"
+                            "欠けていたら edits.json の figures で範囲を書く）: %s" % (page.number + 1, what, str(e)[:80]))
     out = []
     for x0, y0, x1, y1 in rs:
         if (x1 - x0) * (y1 - y0) > 0.7 * W * H:
@@ -296,6 +313,19 @@ def graphics_rects(page):
             continue
         out.append((max(0, x0), max(0, y0), min(W, x1), min(H, y1)))
     return out
+
+
+def two_cols(frags, mid):
+    """頁が2段組みか：まん中の左にある行と、まん中より右だけにある行が、同じ高さに並んでいるか。
+    式の番号「(1)」だけが右に並ぶのは、段とみなさない（1段組みの頁の、番号つきの式）"""
+    left = [f for f in frags if (f["x0"] + f["x1"]) / 2 < mid]
+    right = [f for f in frags if f["x0"] >= mid and not EQNO_RE.match(f["text"].strip())]
+    for b in right:
+        for a in left:
+            h = min(a["y1"] - a["y0"], b["y1"] - b["y0"])
+            if h > 0 and overlap(a["y0"], a["y1"], b["y0"], b["y1"]) > 0.5 * h:
+                return True
+    return False
 
 
 def fig_id(prefix, num):
@@ -311,7 +341,8 @@ def fig_label(prefix, num):
 
 
 # ---------------------------------------------------------------- 取り出しの本体
-def extract(pdf, ocr=None):
+def extract(pdf, ocr=None, warn=None):
+    """warn：止めるほどではないが、読む人が知るべきこと（文の一覧に足す。main が「！」で出す）"""
     doc = fitz.open(pdf)
     pages = []
     all_frags = []
@@ -329,7 +360,7 @@ def extract(pdf, ocr=None):
     seen = collections.Counter()
     for pno, fr in enumerate(pages):
         H = doc[pno].rect.height
-        for key in {norm_hf(f["text"]) for f in fr if f["y1"] < 0.075 * H or f["y0"] > 0.925 * H}:
+        for key in {norm_hf(f["text"]) for f in fr if f["y1"] < HF_TOP * H or f["y0"] > HF_BOTTOM * H}:
             seen[key] += 1
     need = max(2, len(doc) // 3)
     hf = {k for k, v in seen.items() if v >= need}
@@ -348,20 +379,20 @@ def extract(pdf, ocr=None):
         page = doc[pno]
         W, H = page.rect.width, page.rect.height
         mid = W / 2
-        head_bottom = 0.04 * H
+        head_bottom = HEAD_MIN * H
         keep = []
         for f in fr:
-            edge = f["y1"] < 0.075 * H or f["y0"] > 0.925 * H
+            edge = f["y1"] < HF_TOP * H or f["y0"] > HF_BOTTOM * H
             if edge and norm_hf(f["text"]) in hf:
-                if f["y1"] < 0.075 * H:
+                if f["y1"] < HF_TOP * H:
                     head_bottom = max(head_bottom, f["y1"] + 2)
                 continue
             keep.append(f)
         fr = keep
-        foot_top = min([f["y0"] for f in pages[pno] if f["y0"] > 0.925 * H and norm_hf(f["text"]) in hf] + [0.96 * H]) - 2
+        foot_top = min([f["y0"] for f in pages[pno] if f["y0"] > HF_BOTTOM * H and norm_hf(f["text"]) in hf] + [FOOT_MAX * H]) - 2
 
         def is_body(f):
-            return (not f["rot"]) and f["size"] >= 0.93 * B and (f["x1"] - f["x0"]) > 110
+            return (not f["rot"]) and f["size"] >= SMALL * B and (f["x1"] - f["x0"]) > 110
 
         # --- 図の説明文の始まり
         caps = []
@@ -377,7 +408,7 @@ def extract(pdf, ocr=None):
             if f["y0"] > f["by0"] + 2:      # ブロックの先頭の行だけ
                 continue
             caps.append((f, m))
-        gr = graphics_rects(page)
+        gr = graphics_rects(page, warn)
         fig_boxes = []
         cap_frags = set()
         capinfo = []
@@ -501,9 +532,13 @@ def extract(pdf, ocr=None):
                 continue
             rest.append(f)
 
-        # --- 段組み：頁のまん中をまたぐブロックは段抜き。段抜きを境に帯に分け、帯の中は左の段→右の段
+        # --- 段組み：頁のまん中をまたぐブロックは段抜き。段抜きを境に帯に分け、帯の中は左の段→右の段。
+        # 2段組みとみなすのは、まん中の左右に、同じ高さで並んだ文字がある頁だけ（two_cols）。1段組みの頁で左右に分けると、
+        # まん中より少し右に置かれた式が、その下の短い行（「where m is …」）より後ろに回ってしまう。
+        # 限界：段は最大2つ。3段組み以上や、段の境が頁のまん中から大きくずれた組み方は、読む順が崩れうる（outline.md で確かめ、edits.json の move で直す）
         def full(f):
-            return f["bx0"] < mid - 20 and f["bx1"] > mid + 20
+            return f["bx0"] < mid - COL_GUTTER and f["bx1"] > mid + COL_GUTTER
+        two = two_cols([f for f in rest if not full(f)], mid)
         fulls = sorted({(round(f["by0"], 1), f["block"]) for f in rest if full(f)})
         full_idx = {bno: i for i, (_, bno) in enumerate(fulls)}
         groups = collections.defaultdict(list)
@@ -513,7 +548,7 @@ def extract(pdf, ocr=None):
             else:
                 cy = (f["y0"] + f["y1"]) / 2
                 k = sum(1 for y, _ in fulls if y < cy)
-                key = (2 * k, 0 if (f["x0"] + f["x1"]) / 2 < mid else 1)
+                key = (2 * k, 0 if not two or (f["x0"] + f["x1"]) / 2 < mid else 1)
             groups[key].append(f)
         for key in sorted(groups):
             lines = sorted(visual_lines(groups[key]), key=lambda l: (l["y0"], l["x0"]))
@@ -551,9 +586,9 @@ def extract(pdf, ocr=None):
             return "eq"
         if l["boldfrac"] >= 0.8 and s >= 0.98 * B and len(l["text"]) < 140:
             return "head"
-        if s < 0.93 * B:
+        if s < SMALL * B:
             return "small"
-        if s > 1.12 * B:
+        if s > LARGE * B:
             return "large"
         return "body"
 
@@ -696,7 +731,7 @@ def extract(pdf, ocr=None):
                 start(l, typ, cls)
         elif 4 < l["dx"] <= 30 and cur["last"]["dx"] <= 4 and len(cur["lines"]) >= 1:
             start(l, typ, cls)          # 字下げ＝新しい段落
-        elif l["by"] - cur["last"]["by"] > 1.55 * pitch * (l["size"] / B) and not (
+        elif l["by"] - cur["last"]["by"] > PARA_GAP * pitch * (l["size"] / B) and not (
                 (stacked(l) or stacked(cur["last"])) and l["by"] - cur["last"]["by"] < 2.6 * pitch):
             start(l, typ, cls)          # 行間が空いている（分数のある行は行間が広がるので別扱い）
         elif abs(l["size"] - cur["size"]) > 0.6:
@@ -859,7 +894,8 @@ def apply_edits(data, ed):
 
 
 # ---------------------------------------------------------------- 画像
-def crop(doc, page_no, bbox, path, dpi=FIG_DPI, max_w=2000, trim=True):
+def crop(doc, page_no, bbox, path, dpi=FIG_DPI, max_w=FIG_MAX_W, trim=True):
+    """頁の範囲を切り抜いて WebP にする → (幅, 高さ)。範囲が頁の外・小さすぎる（3 pt 未満）なら None（呼ぶ側が知らせる）"""
     from PIL import Image
     page = doc[page_no - 1]
     r = fitz.Rect(bbox) & page.rect
@@ -881,7 +917,7 @@ def crop(doc, page_no, bbox, path, dpi=FIG_DPI, max_w=2000, trim=True):
     return im.size
 
 
-def use_image(src, path, max_w=2000):
+def use_image(src, path, max_w=FIG_MAX_W):
     """描き直した図（PNG など）を、切り抜きの代わりに使う"""
     from PIL import Image
     if not Path(src).exists():
@@ -893,8 +929,9 @@ def use_image(src, path, max_w=2000):
     return im.size
 
 
-def render_tex(tex, path, dpi=260, size=9.5):
-    """式を TeX（matplotlib の mathtext）から描く。切り抜きの式と同じ大きさで出るよう、260 dpi・本文の字の大きさで描く"""
+def render_tex(tex, path, dpi=EQ_DPI, size=9.5):
+    """式を TeX（matplotlib の mathtext）から描く。切り抜きの式と同じ大きさで出るよう、EQ_DPI・本文の字の大きさで描く。
+    描けなければ None（理由はここで出す）"""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -956,7 +993,11 @@ def main():
         except json.JSONDecodeError as e:
             sys.exit("edits.json が JSON として読めません: %s" % e)
 
-    doc, data = extract(a.pdf, a.ocr)
+    early = []         # 取り出しの途中で見つけたこと（最後に「！」で出す）
+    try:
+        doc, data = extract(a.pdf, a.ocr, early)
+    except ExtractError as e:
+        sys.exit(str(e))
     man = work / "manual.json"
     if man.exists():
         # スキャンの PDF で、頁の画像を読んで手で書いたブロック（references/scan.md）
@@ -978,9 +1019,9 @@ def main():
     data["glyph_aps"] = aps
     (work / "raw.json").write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
 
-    warn = []
+    warn = list(early)
     if ed is not None:
-        warn = apply_edits(data, ed)
+        warn += apply_edits(data, ed)
     else:
         data["meta"] = {}
     left = glyphs.mark(data["blocks"], aps)       # 直しきれない化けの疑い（edits.json を当てたあとの文で）
@@ -1005,6 +1046,8 @@ def main():
                 print("  ！図 %s の src がありません: %s" % (f["id"], work / f["src"]))
         elif f.get("bbox"):
             size = crop(doc, f["page"], f["bbox"], work / name)
+            if not size:
+                warn.append("図 %s を切り抜けませんでした（範囲 %s が頁の外か、小さすぎる）" % (f["id"], f["bbox"]))
         if size:
             f["file"], f["w"], f["h"] = name, size[0], size[1]
     for b in data["blocks"]:
@@ -1014,7 +1057,10 @@ def main():
                 size = render_tex(b["tex"], work / name)
             else:
                 x0, y0, x1, y1 = b["bbox"]
-                size = crop(doc, b["page"], [x0 - 3, y0 - 3, x1 + 3, y1 + 3], work / name, dpi=260)
+                size = crop(doc, b["page"], [x0 - 3, y0 - 3, x1 + 3, y1 + 3], work / name, dpi=EQ_DPI)
+                if not size:
+                    warn.append("式 %s を切り抜けませんでした（範囲 %s が頁の外か、小さすぎる）。HTML では式の文のまま出る。"
+                                "edits.json の image で範囲を書くか、tex で描き直す" % (b["id"], b["bbox"]))
             if size:
                 b["file"], b["w"], b["h"] = name, size[0], size[1]
 

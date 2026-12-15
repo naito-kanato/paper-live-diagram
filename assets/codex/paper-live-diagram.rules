@@ -8,8 +8,11 @@
 # サンドボックスの中では、localhost のポートを開く・つなぐことと、画面なしのブラウザを起動することが止められることがある。ここで許すのは次のものだけ：
 #   live_server.py（ライブのサーバー。--detach・--stop も）・live_wait.py（ライブの待ち受け。サーバーにつなぐ）
 #   jsfig_check.py（動かせる図を、画面なしの Edge・Chrome で描いて確かめる）
-#   python -m http.server --bind 127.0.0.1（HTML をブラウザで確かめるときだけ、この PC の中だけで立てる）
 # 「python」だけを許すと、どんなプログラムでも外で動くので、そうしない。
+# python -m http.server は許さない（決まりは頭の一致なので、後ろに --directory を足すと、どのフォルダでも出せてしまう）。
+#   HTML をブラウザで確かめるために立てるときは、その都度、許可を得て外で動かす。
+# 注意：下のスクリプトと .venv の Python は、論文を読むフォルダの中の物を指す。そのフォルダの中身を信じられるとき
+#   （自分で置いたスキル・仮想環境だけのとき）にだけ、ここに置く。
 
 LIVE = [
     ".agents/skills/paper-live-diagram/scripts/live_server.py",
@@ -56,10 +59,4 @@ prefix_rule(
     pattern = [PY, "-X", "utf8", JSFIG],
     decision = "allow",
     justification = "paper-live-diagram：動かせる図を、画面なしの Edge・Chrome で描いて確かめる",
-)
-
-prefix_rule(
-    pattern = [PY, "-m", "http.server", "--bind", "127.0.0.1"],
-    decision = "allow",
-    justification = "paper-live-diagram：作った HTML をブラウザで確かめるために、この PC の中だけでページを出す",
 )

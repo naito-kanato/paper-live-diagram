@@ -12,11 +12,14 @@
 answers_add.json の形（answers.json と同じ）:
     {"#12": "答えの文", "#12-1": {"text": "答えの文", "fig": "ans/名前.png", "alt": "図が何を示すかの1文"}}
     動かせる図は、"js": "ans/名前.js" を足す（fig は、jsfig_check.py が作る止まった図 ans/名前.png）。
+    出典は "src": ["著者 (年) 雑誌 巻, 頁", "https://…", …]（論文の外の事実を使ったとき。ページでは答えの下に、閉じた折りたたみで出る）。
 キーは、コメントの番号（"#12"）、追加のコメントの番号（"#12-1"）、または書き出しにある id。
 
 確かめること（✘ があれば取りこまない）:
     ✘ 答えの文が空 ／ 図のファイルがない ／ 図に alt がない ／ 同じキーの答えが前にある（--replace なし）
     ✘ 動かせる図（js）のファイルがない ／ 止まった図（fig）が付いていない ／ js と fig の名前が違う
+    ✘ src が文字列の一覧でない ／ 根の問い（AI の事前のコメントの "root"）への答えに src がない
+      （根の問いの答えは、分野の前提・前の研究など論文の外の事実に立つので、出典を付けるのが前提）
     ⚠ キーが、いちばん新しい書き出しのどのコメントにも当たらない（番号の打ち間違いかもしれない）
 answers.json があるのに読めない（壊れた・同期中）ときは、確かめも取りこみもせずに止まる（前の答えを消さないため）。
 取りこんだあと、書き出しの中でまだ答えのないコメントの数を出す。0 になっていれば、build_html.py で作り直す。
@@ -97,10 +100,12 @@ def main():
                                  else (None, None, []))
 
     # 書き出しにあるキー（番号と id の両方）と、それぞれの「同じ相手」を指す別名
-    alias, known = {}, set()
+    alias, known, roots = {}, set(), set()
     if exp:
         for c in exp.get("comments") or []:
             ks = ["#%s" % c.get("n"), c.get("id")]
+            if livelib.is_ai(c) and c.get("root"):
+                roots.update(ks)
             for k in ks:
                 known.add(k)
                 alias[k] = ks
@@ -128,6 +133,15 @@ def main():
         final[key] = val
         if not isinstance(text, str) or not text.strip():
             bad.append("%s：答えの文が空%s" % (key, "（図だけを足すのは、文を取りこんだあと）" if isinstance(val, dict) and (val.get("fig") or val.get("js")) else ""))
+        srcs = val.get("src") if isinstance(val, dict) else None
+        if srcs is not None and not (isinstance(srcs, list) and all(isinstance(x, str) and x.strip() for x in srcs)):
+            bad.append("%s：src は文字列の一覧にする（[\"著者 (年) 雑誌 巻, 頁\", \"https://…\"]）" % key)
+        if key in roots and not srcs and key not in figs_added:
+            bad.append("%s：根の問いへの答えに出典（src）がない（論文の外の事実に立つ答えなので、確かめた出典を付ける。"
+                       "論文の中だけで答えたなら、論文の節・図を src に書く）" % key)
+        for k in ("fig", "js"):          # 答えの図は ans/ に置く（外を指すと、HTML に作業フォルダの外のファイルが入る）
+            if isinstance(val, dict) and val.get(k) and livelib.ans_file(work, val[k]) is None:
+                bad.append("%s：%s は作業フォルダの ans/ の中の図にする（ans/名前.png・ans/名前.js）：%s" % (key, k, val[k]))
         if isinstance(val, dict) and val.get("fig"):
             if not (work / val["fig"]).exists():
                 bad.append("%s：図のファイルがない（%s）" % (key, val["fig"]))

@@ -52,6 +52,10 @@ MIME = {".png": "image/png", ".gif": "image/gif", ".jpg": "image/jpeg", ".jpeg":
         ".js": "text/javascript; charset=utf-8"}
 WAIT_MAX = 20.0      # 状態が変わるのを待つ長さ（秒）
 TICK = 0.25          # ファイルを見に行く間隔（秒）
+# 受けるコメントの大きさの上限。コメントの文は小さいが、動かせる図を囲んだ追加のコメントは、その図の絵
+# （幅 960px の WebP。1枚 数十〜100 KB 程度）を持つので、数 MB では足りないことがある。数百枚分を上限にする
+POST_MAX = 32 * 1024 * 1024
+SOCK_TIMEOUT = 60    # 1つのつなぎで、読み書きが止まったまま待つ長さ（秒）。/live/state の待ち（20 秒）より長く
 
 
 def png_size(path):
@@ -88,6 +92,7 @@ class Live:
         self._snap = (None, None)
         self.wait_t = 0.0       # 待ち受け（live_wait.py）が最後に知らせてきた時刻
         self.bad = set()        # あるのに読めないファイルの名前（サーバーの出力と、ページの「ライブ」の行に出す）
+        self.outside = set()    # answers.json の図のうち、ans/ の外を指すもの（出さない。サーバーの出力に1回だけ）
 
     def attend(self):
         """AI がライブに付いているか：待ち受けが動いている、または、答えを書いている最中（控えの時刻が新しい）。
@@ -135,12 +140,19 @@ class Live:
         return d
 
     def _files(self, answers):
+        """答えの図の名前（"ans/名前.png"）。ans/ の外を指すものは入れない（ページに出さない。answers_add.py は取りこむときに断る）"""
         out = []
         for v in answers.values():
             if isinstance(v, dict):
                 for f in (v.get("fig"), v.get("js")):
-                    if f and f not in out:
-                        out.append(f)
+                    if not f or f in out:
+                        continue
+                    if livelib.ans_file(self.work, f) is None:
+                        if f not in self.outside:
+                            self.outside.add(f)
+                            print("！answers.json の図 %s は ans/ の外を指すので出しません" % f, flush=True)
+                        continue
+                    out.append(f)
         return out
 
     def sig(self):
@@ -185,23 +197,27 @@ class Live:
             return snap
 
     def comments(self):
-        """保存してあるコメント。あるのに読めなければ Unreadable（空として返すと、ページが自分の分で上書きする）"""
-        try:
-            d = livelib.load_json(self.live_path)
-        except livelib.Unreadable:
-            self._bad(self.live_path.name, True)
-            raise
-        self._bad(self.live_path.name, False)
+        """保存してあるコメント。あるのに読めなければ Unreadable（空として返すと、ページが自分の分で上書きする）。
+        読み書きは lock の中で：2つのタブの保存と読み込みが同時に来ても、書きかけを読まない・混ぜない"""
+        with self.lock:
+            try:
+                d = livelib.load_json(self.live_path)
+            except livelib.Unreadable:
+                self._bad(self.live_path.name, True)
+                raise
+            self._bad(self.live_path.name, False)
         return d if livelib.valid_export(d, self.doc) else None
 
     def save_comments(self, d):
-        livelib.write_atomic(self.live_path, json.dumps(d, ensure_ascii=False, indent=1))
-        return self.cv()
+        with self.lock:
+            livelib.write_atomic(self.live_path, json.dumps(d, ensure_ascii=False, indent=1))
+            return self.cv()
 
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     server_version = "paper-live"
+    timeout = SOCK_TIMEOUT      # 送りかけで止まったつなぎを、いつまでも抱えない
 
     def log_message(self, *a):      # 1件ごとの記録は出さない（待つあいだ、何も書かない）
         pass
@@ -266,8 +282,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, LIB.read_bytes(), MIME[".js"])
         if path.startswith("/live/ans/"):
             name = path[len("/live/ans/"):]
-            p = live.work / "ans" / name
-            if not name or "/" in name or "\\" in name or name.startswith(".") or p.suffix.lower() not in MIME or not p.is_file():
+            # ans/ の直下の図だけ。リンクは、たどった先が ans/ の中のときだけ（livelib.ans_file）
+            p = None if (not name or "/" in name or "\\" in name or name.startswith(".")) \
+                else livelib.ans_file(live.work, "ans/" + name)
+            if p is None or p.suffix.lower() not in MIME or not p.is_file():
                 return self.reply(404, {"error": "not found"})
             # 番地に ?v=時刻 が付くので、同じ番地の中身は変わらない（ブラウザに覚えさせてよい）
             return self.reply(200, p.read_bytes(), MIME[p.suffix.lower()],
@@ -290,8 +308,9 @@ class Handler(BaseHTTPRequestHandler):
             n = int(self.headers.get("Content-Length") or "0")
         except ValueError:
             n = 0
-        if n <= 0 or n > 200 * 1024 * 1024:
-            return self.reply(413, {"error": "size"})
+        if n <= 0 or n > POST_MAX:
+            self.close_connection = True        # 本文を読まずに断るので、このつなぎは使い回さない
+            return self.reply(413, {"error": "size", "max": POST_MAX})
         try:
             d = json.loads(self.rfile.read(n).decode("utf-8"))
         except (ValueError, UnicodeDecodeError):
@@ -341,7 +360,8 @@ def hello(port):
         return None
 
 
-LOG_NAME = "live_server.log"      # --detach で始めたサーバーの出力
+LOG_NAME = "live_server.log"      # --detach で始めたサーバーの出力（回ごとに足していく）
+LOG_MAX = 1024 * 1024             # 記録がこれより大きくなったら、次に始めるときに消して始めから
 RUN_NAME = "live_server.json"     # --detach で始めたサーバーの番号とポート（--stop が読む）
 
 
@@ -365,7 +385,18 @@ def detach(a, work, doc, port):
         cmd += ["--html", str(Path(a.html).resolve())]
     env = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
     kw = dict(stdin=subprocess.DEVNULL, stderr=subprocess.STDOUT, env=env, close_fds=True, cwd=str(work.resolve()))
-    with open(log, "wb") as out:
+    # 記録は前の回の分に足していく（前のサーバーが落ちた理由を、作り直しで消さない）。大きくなりすぎたら始めから
+    try:
+        start = log.stat().st_size
+    except OSError:
+        start = 0
+    if start > LOG_MAX:
+        log.unlink()
+        start = 0
+    with open(log, "ab") as out:
+        out.write(("\n---- %s 始める\n" % time.strftime("%Y-%m-%d %H:%M:%S")).encode("utf-8"))
+        out.flush()
+        start = out.tell()
         if os.name == "nt":
             flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
             try:        # 道具がコマンドをジョブにまとめて、終わりにまとめて止めるときも残るように
@@ -382,8 +413,13 @@ def detach(a, work, doc, port):
             break
         time.sleep(0.3)
     text = ""
-    for _ in range(25):         # 始まりの出力（番地・コメントの数）が書かれるのを少し待つ
-        text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
+    for _ in range(25):         # 始まりの出力（番地・コメントの数）が書かれるのを少し待つ（この回の分だけ読む）
+        try:
+            with open(log, "rb") as f:
+                f.seek(start)
+                text = f.read().decode("utf-8", errors="replace")
+        except OSError:
+            text = ""
         if "ライブを始めました" in text or p.poll() is not None:
             break
         time.sleep(0.2)
@@ -513,6 +549,8 @@ def main():
     except KeyboardInterrupt:
         print("止めました")
     finally:
+        for s in servers[1:]:       # 別のスレッドで動いている IPv6 の側は、止めてから閉じる
+            s.shutdown()
         for s in servers:
             s.server_close()
 

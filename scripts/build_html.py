@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""作業フォルダ（paper.json・ja.json・figs/）から、1ファイルで完結する HTML を作る。
+"""作業フォルダ（paper.json・訳・figs/）から、1ファイルで完結する HTML を作る。
 
 使い方:
     python build_html.py 作業フォルダ 出力.html
 
-- 原文と日本語訳を段落ごとに対にして埋め込み、左上のボタンで切り替える
+- 原文と訳を段落ごとに対にして埋め込み、左上のボタンで切り替える（訳すか・何語か・ページの表示の言語は lang.py。
+  論文と依頼が同じ言語なら、本文だけ）
+- ページの表示が英語のときは、テンプレートとこのスクリプトの表示の文を assets/ui_en.json の対訳に置きかえる
+- 事前のコメント（comments/<ID>_ai_precomments.json）があれば、HTML に入れておく（ブラウザに保存がまだないときに出る）
 - 図は HTML に埋め込む（オフラインで開ける）。本文の「Fig. 2a」「図2a」を押すと図が開く
 - コメントはブラウザに保存され、「書き出し」で <ID>_コメント.json になる（comments_read.py で読む）
 - answers.json（{コメントのID: 答え}）があれば、コメントの下に「AI の答え」として出す
@@ -27,7 +30,7 @@ except Exception:
     pass
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lang import is_mono  # noqa: E402
+import lang  # noqa: E402
 import livelib  # noqa: E402
 from livelib import TRANSLATE  # noqa: E402
 
@@ -38,6 +41,23 @@ FIG_JA = re.compile(r"((?:拡張データ|Extended\s+Data\s*|補足|補助)?(?:�
 REF_HEAD = re.compile(r"^(references?( and notes)?|bibliography|参考文献|文献)$", re.I)
 CITE = re.compile(r"<sup>(\d[\d,\s–-]*)</sup>")
 BR_CITE = re.compile(r"\[(\d{1,3}(?:\s*[,–-]\s*\d{1,3})*)\]")      # [41]・[39,46]・[1–3]（PRL などの角かっこの引用）
+
+
+UI_EN = Path(__file__).resolve().parent.parent / "assets" / "ui_en.json"
+
+
+def ui_table(ui):
+    """ページの表示の対訳（日本語の文 → その言語の文）。日本語の表示なら空"""
+    if ui == "ja":
+        return {}
+    return json.loads(UI_EN.read_text(encoding="utf-8"))
+
+
+def apply_ui(text, table):
+    """テンプレートの表示の文を対訳で置きかえる（長いものから。短い語が長い文の中を先に崩さないように）"""
+    for k in sorted(table, key=len, reverse=True):
+        text = text.replace(k, table[k])
+    return text
 
 
 def clean(s):
@@ -130,7 +150,7 @@ def png_size(path):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="原文・日本語訳・図・コメント機能つきの HTML を作る")
+    ap = argparse.ArgumentParser(description="原文・訳・図・コメント機能つきの HTML を作る")
     ap.add_argument("work", help="作業フォルダ（paper.json がある所）")
     ap.add_argument("out", help="出力する HTML")
     ap.add_argument("--refs-in-place", action="store_true",
@@ -140,15 +160,16 @@ def main():
     a = ap.parse_args()
     work = Path(a.work)
     data = json.loads((work / "paper.json").read_text(encoding="utf-8"))
-    ja = json.loads((work / "ja.json").read_text(encoding="utf-8")) if (work / "ja.json").exists() else {}
     answers = json.loads((work / "answers.json").read_text(encoding="utf-8")) if (work / "answers.json").exists() else {}
     meta = data.get("meta") or {}
     blocks = data["blocks"]
     figs = {f["id"]: f for f in data["figures"]}
-    mono = is_mono(data)     # 日本語の論文：訳を作らず、本文だけを出す（切り替えのボタンも出さない）
-    if mono:
-        ja = {}
-
+    lp = lang.plan(work, data)
+    mono = lp["mono"]     # 論文と依頼が同じ言語：訳を作らず、本文だけを出す（切り替えのボタンも出さない）
+    ja = lang.tr_load(work, lp)      # 訳（名前は前の版のまま ja。中身は訳す先の言語）
+    src_l, to_l = lp["src"], lp["to"] or lp["src"]
+    table = ui_table(lp["ui"])
+    T = lambda s: table.get(s, s)        # このスクリプトが出す表示の文
     title = meta.get("title") or next((plain(b["html"]) for b in blocks if b["type"] == "title"), "") or Path(data.get("pdf", "paper")).stem
     doc_id = livelib.doc_id(work)
     cap_of = {b["fig"]: b for b in blocks if b["type"] == "caption" and b.get("fig") in figs}
@@ -190,25 +211,28 @@ def main():
         return br_cites(s, refs, ref_ids) if bracket and b["type"] != "ref" else s
 
     def pair(b, tag="p", own=None):
-        """原文と訳の2つの要素。訳さない種類は原文だけ。日本語の論文は、本文の1つだけ"""
+        """原文と訳の2つの要素。訳さない種類は原文だけ。訳さない論文は、本文の1つだけ。
+        data-l は側の名前（en＝原文の側・ja＝訳の側）、lang は実際の言語（lang.py の説明）"""
         if mono:
-            body = link(clean(b["html"]), b, "ja", own)
-            return '<%s class="t" data-l="ja">%s</%s>' % (tag, body, tag)
-        en = link(clean(b["html"]), b, "en", own)
+            body = link(clean(b["html"]), b, lang.link_lang(src_l), own)
+            return '<%s class="t" data-l="ja" lang="%s">%s</%s>' % (tag, src_l, body, tag)
+        en = link(clean(b["html"]), b, lang.link_lang(src_l), own)
         if b["type"] not in TRANSLATE:
-            return '<%s class="t" data-l="en" lang="en">%s</%s>' % (tag, en, tag)
+            return '<%s class="t" data-l="en" lang="%s">%s</%s>' % (tag, src_l, en, tag)
         j = ja.get(b["id"])
         if j is None or not str(j).strip():
             missing.append(b["id"])
-            jj = '<%s class="t ja untranslated" data-l="ja" lang="en">%s</%s>' % (tag, en, tag)
+            jj = '<%s class="t ja untranslated" data-l="ja" lang="%s">%s</%s>' % (tag, src_l, en, tag)
         else:
-            jh = link(clean(j), b, "ja", own)
-            jj = '<%s class="t ja" data-l="ja">%s</%s>' % (tag, jh, tag)
-        return '<%s class="t en" data-l="en" lang="en">%s</%s>%s' % (tag, en, tag, jj)
+            jh = link(clean(j), b, lang.link_lang(to_l), own)
+            jj = '<%s class="t ja" data-l="ja" lang="%s">%s</%s>' % (tag, to_l, jh, tag)
+        return '<%s class="t en" data-l="en" lang="%s">%s</%s>%s' % (tag, src_l, en, tag, jj)
 
-    TOOLS2 = ('<div class="tools"><button type="button" data-a="peek" title="この段落だけ、原文と訳を並べて見る" aria-label="原文と訳を並べる">⇄</button>'
-              '<button type="button" data-a="add" title="この段落にコメント" aria-label="この段落にコメント">＋</button></div>')
-    TOOLS1 = '<div class="tools"><button type="button" data-a="add" title="ここにコメント" aria-label="ここにコメント">＋</button></div>'
+    TOOLS2 = ('<div class="tools"><button type="button" data-a="peek" title="%s" aria-label="%s">⇄</button>'
+              '<button type="button" data-a="add" title="%s" aria-label="%s">＋</button></div>'
+              % (T("この段落だけ、原文と訳を並べて見る"), T("原文と訳を並べる"), T("この段落にコメント"), T("この段落にコメント")))
+    TOOLS1 = '<div class="tools"><button type="button" data-a="add" title="%s" aria-label="%s">＋</button></div>' % (
+        T("ここにコメント"), T("ここにコメント"))
     if mono:
         TOOLS2 = TOOLS1     # 並べて見る相手（訳）がない
 
@@ -222,7 +246,8 @@ def main():
                 data_uri(work / f["file"]), f.get("w", ""), f.get("h", ""), html.escape(f.get("label", fid)))
         else:
             narrow = ""
-        body = pair(cap, "p", own=fid) if cap else '<p class="t" data-l="%s">%s</p>' % ("ja" if mono else "en", html.escape(f.get("label", fid)))
+        body = pair(cap, "p", own=fid) if cap else '<p class="t" data-l="%s" lang="%s">%s</p>' % (
+            "ja" if mono else "en", src_l, html.escape(f.get("label", fid)))
         return ('<figure class="blk fig%s" id="%s" data-fig="%s" data-page="%s" data-label="%s">%s<figcaption>%s</figcaption>%s</figure>'
                 % (narrow, fig_el[fid], fid, f.get("page", ""), html.escape(f.get("label", fid)), img, body, TOOLS2 if cap else TOOLS1))
 
@@ -232,13 +257,16 @@ def main():
     ed_head = False
 
     def auto_head(hid, en, jp):
-        """PDF にはない見出し（まとめた参考文献・拡張データの図の前）"""
+        """PDF にはない見出し（まとめた参考文献・拡張データの図の前）。その側の言語で（日本語のほかは英語の名前）"""
+        nm = lambda code: jp if code == "ja" else en
         if mono:
-            out.append('<h2 class="blk" id="%s"><span class="t" data-l="ja">%s</span></h2>' % (hid, jp))
-            toc.append('    <a href="#%s" class="l2">%s</a>' % (hid, jp))
+            out.append('<h2 class="blk" id="%s"><span class="t" data-l="ja" lang="%s">%s</span></h2>' % (hid, src_l, nm(src_l)))
+            toc.append('    <a href="#%s" class="l2">%s</a>' % (hid, nm(src_l)))
             return
-        out.append('<h2 class="blk" id="%s"><span class="t en" data-l="en" lang="en">%s</span><span class="t ja" data-l="ja">%s</span></h2>' % (hid, en, jp))
-        toc.append('    <a href="#%s" class="l2"><span class="en" lang="en">%s</span><span class="ja">%s</span></a>' % (hid, en, jp))
+        out.append('<h2 class="blk" id="%s"><span class="t en" data-l="en" lang="%s">%s</span><span class="t ja" data-l="ja" lang="%s">%s</span></h2>'
+                   % (hid, src_l, nm(src_l), to_l, nm(to_l)))
+        toc.append('    <a href="#%s" class="l2"><span class="en" lang="%s">%s</span><span class="ja" lang="%s">%s</span></a>'
+                   % (hid, src_l, nm(src_l), to_l, nm(to_l)))
 
     for b in blocks:
         t = b["type"]
@@ -264,8 +292,9 @@ def main():
             if mono:
                 toc.append('    <a href="#%s" class="l%s">%s</a>' % (bid, t[1], html.escape(plain(b["html"]))))
             else:
-                toc.append('    <a href="#%s" class="l%s"><span class="en" lang="en">%s</span><span class="ja">%s</span></a>' % (
-                    bid, t[1], html.escape(plain(b["html"])), html.escape(plain(j)) if j else html.escape(plain(b["html"]))))
+                toc.append('    <a href="#%s" class="l%s"><span class="en" lang="%s">%s</span><span class="ja" lang="%s">%s</span></a>' % (
+                    bid, t[1], src_l, html.escape(plain(b["html"])), to_l if j else src_l,
+                    html.escape(plain(j)) if j else html.escape(plain(b["html"]))))
         elif t == "caption":
             if b.get("fig") in at_caption:
                 out.append(figure_html(b["fig"]))
@@ -275,8 +304,8 @@ def main():
                     attrs, data_uri(work / b["file"]), b.get("w", ""), b.get("h", ""), html.escape(plain(b["html"])),
                     round(b.get("w", 600) / 260 * 72 * 1.9), TOOLS1))
             else:
-                out.append('<div class="blk eq" %s><p class="t" data-l="%s">%s</p>%s</div>' % (
-                    attrs, "ja" if mono else 'en" lang="en', clean(b["html"]), TOOLS1))
+                out.append('<div class="blk eq" %s><p class="t" data-l="%s" lang="%s">%s</p>%s</div>' % (
+                    attrs, "ja" if mono else "en", src_l, clean(b["html"]), TOOLS1))
         elif t in ("ref", "small"):
             out.append('<div class="blk %s" %s>%s%s</div>' % (t, attrs, pair(b), TOOLS1))
         else:
@@ -297,14 +326,12 @@ def main():
         src = (src + " (%s)" % meta["year"]).strip()
     doi = meta.get("doi", "")
     doi_html = '<a href="https://doi.org/%s" target="_blank" rel="noopener">doi:%s</a>' % (html.escape(doi), html.escape(doi)) if doi else ""
-    head = ['<header class="top">', '<p class="eyebrow">%s</p>' % html.escape(src or "論文")]
+    head = ['<header class="top">', '<p class="eyebrow">%s</p>' % html.escape(src or T("論文"))]
     if tja:
-        head.append('<h1><span class="ja">%s</span><span class="en" lang="en">%s</span></h1>' % (clean(tja), clean(title)))
-        head.append('<p class="sub"><span class="ja" lang="en">%s</span><span class="en">%s</span></p>' % (clean(title), clean(tja)))
-    elif mono:
-        head.append('<h1>%s</h1>' % clean(title))
+        head.append('<h1><span class="ja" lang="%s">%s</span><span class="en" lang="%s">%s</span></h1>' % (to_l, clean(tja), src_l, clean(title)))
+        head.append('<p class="sub"><span class="ja" lang="%s">%s</span><span class="en" lang="%s">%s</span></p>' % (src_l, clean(title), to_l, clean(tja)))
     else:
-        head.append('<h1 lang="en">%s</h1>' % clean(title))
+        head.append('<h1 lang="%s">%s</h1>' % (src_l, clean(title)))
     if authors:
         head.append('<p class="authors">%s</p>' % html.escape(authors))
     head.append('<p class="src">%s</p>' % "　".join(x for x in [html.escape(src), doi_html] if x))
@@ -312,21 +339,23 @@ def main():
 
     lic = meta.get("license", "")
     foot = ['<footer class="end">',
-            "<p>原文：%s %s</p>" % (html.escape("%s. %s. %s" % (authors, title, src) if authors else "%s. %s" % (title, src)), doi_html)]
+            "<p>%s%s %s</p>" % (T("原文："), html.escape("%s. %s. %s" % (authors, title, src) if authors else "%s. %s" % (title, src)), doi_html)]
     scanned = (work / "manual.json").exists()
+    trn = lang.labels(lp)[1]       # 「日本語訳」「French translation」
     if mono:
         if lic:
-            foot.append("<p>原文のライセンス：%s。このページは、原文の文字と図を取り出して並べ直したもの。</p>" % html.escape(lic))
+            foot.append("<p>%s</p>" % (T("原文のライセンス：%s。このページは、原文の文字と図を取り出して並べ直したもの。") % html.escape(lic)))
         else:
-            foot.append("<p>このページは、原文の文字と図を取り出して並べ直した、自分の学習のための写し。配布・公開はしない。</p>")
+            foot.append("<p>%s</p>" % T("このページは、原文の文字と図を取り出して並べ直した、自分の学習のための写し。配布・公開はしない。"))
     elif lic:
-        foot.append("<p>原文のライセンス：%s。このページは、原文の文字と図を取り出して並べ直し、日本語訳（AI による翻訳。著者・出版社の確認は受けていない）を加えたもの。</p>" % html.escape(lic))
+        foot.append("<p>%s</p>" % (T("原文のライセンス：%s。このページは、原文の文字と図を取り出して並べ直し、%s（AI による翻訳。著者・出版社の確認は受けていない）を加えたもの。")
+                                   % (html.escape(lic), trn)))
     else:
-        foot.append("<p>このページは、原文の文字と図を取り出して並べ直し、日本語訳（AI による翻訳）を加えた、自分の学習のための写し。配布・公開はしない。</p>")
+        foot.append("<p>%s</p>" % (T("このページは、原文の文字と図を取り出して並べ直し、%s（AI による翻訳）を加えた、自分の学習のための写し。配布・公開はしない。") % trn))
     if scanned:
-        foot.append("<p>本文は、スキャンした頁の画像を AI が読んで起こしたもの。読み違いが残りうるので、数字・記号・式は元の頁で確かめる。</p>")
+        foot.append("<p>%s</p>" % T("本文は、スキャンした頁の画像を AI が読んで起こしたもの。読み違いが残りうるので、数字・記号・式は元の頁で確かめる。"))
     if not mono:
-        foot.append("<p>訳に疑問がある所は原文に切り替えて確かめる（段落の右の ⇄ で、その段落だけ並べて見られる）。</p>")
+        foot.append("<p>%s</p>" % T("訳に疑問がある所は原文に切り替えて確かめる（段落の右の ⇄ で、その段落だけ並べて見られる）。"))
     foot.append("</footer>")
 
     # 答えに付ける図（answers.json の {"text": …, "fig": "ans/xxx.png"}）。同じ図を複数の答えで使っても、埋め込むのは1回
@@ -336,9 +365,12 @@ def main():
         name = val.get("fig") if isinstance(val, dict) else None
         if not name or name in ans_figs:
             continue
-        if (work / name).exists():
-            ans_figs[name] = data_uri(work / name)
-            wh = png_size(work / name)
+        f = livelib.ans_file(work, name)      # ans/ の外を指す図は埋めこまない（作業フォルダの外のファイルが HTML に入る）
+        if f is None:
+            print("  ！答え %s の図は ans/ の外を指すので入れません: %s" % (key, name))
+        elif f.exists():
+            ans_figs[name] = data_uri(f)
+            wh = png_size(f)
             if wh:
                 ans_wh[name] = wh
         else:
@@ -351,7 +383,9 @@ def main():
         name = val.get("js") if isinstance(val, dict) else None
         if not name or name in js_files:
             continue
-        if (work / name).exists():
+        if livelib.ans_file(work, name) is None:
+            print("  ！答え %s の動かせる図は ans/ の外を指すので入れません: %s" % (key, name))
+        elif (work / name).exists():
             js_files.append(name)
             if not val.get("fig"):      # ライブで、確かめる前に出した図。HTML には出すが、確かめを促す
                 print("  ！答え %s の動かせる図は、まだ確かめていません: %s（jsfig_check.py で確かめ、answers_add.py --fig で止まった図を付ける）" % (key, name))
@@ -391,13 +425,15 @@ def main():
     ans_t = {k: v["t"] for k, v in log.items() if v.get("t")}
 
     seed = []
-    if a.comments:
-        d = json.loads(Path(a.comments).read_text(encoding="utf-8"))
+    seed_path = Path(a.comments) if a.comments else livelib.ai_export_path(work, doc_id)
+    if a.comments or seed_path.exists():
+        d = json.loads(seed_path.read_text(encoding="utf-8"))
         if d.get("doc") and d["doc"] != doc_id:
             print("  ！--comments の書き出しは別の論文のもの（%s）。入れません" % d["doc"])
         else:
             seed = [{k: v for k, v in c.items() if k != "page"} for c in d.get("comments") or [] if c.get("id")]
-    tpl = (Path(__file__).resolve().parent.parent / "assets" / "template.html").read_text(encoding="utf-8")
+    tpl = apply_ui((Path(__file__).resolve().parent.parent / "assets" / "template.html").read_text(encoding="utf-8"), table)
+    lab = lang.labels(lp)
     page_title = (plain(tja) + " — " if tja else "") + plain(title)
     js = lambda o: json.dumps(o, ensure_ascii=False).replace("</", "<\\/")
     rep = {
@@ -407,7 +443,10 @@ def main():
         "%%TOC%%": "\n".join(toc),
         "%%BODY%%": "\n".join(head + out + foot),
         "%%ROOTATTR%%": ' data-mono="1"' if mono else "",
-        "%%DOC%%": js({"id": doc_id, "title": plain(title), "mono": mono, "built": int(time.time())}),   # built：ライブで、これより新しい図だけを読みに行く
+        "%%UILANG%%": lp["ui"],
+        "%%LAB_SRC%%": html.escape(lab[0]),
+        "%%LAB_TR%%": html.escape(lab[1]),
+        "%%DOC%%": js({"id": doc_id, "title": plain(title), "mono": mono, "lab": list(lab), "built": int(time.time())}),   # built：ライブで、これより新しい図だけを読みに行く
         "%%ANSWERS%%": js(answers),
         "%%FIGS%%": js(ans_figs),
         "%%ANST%%": js(ans_t),
@@ -421,13 +460,16 @@ def main():
     outp = Path(a.out)
     outp.parent.mkdir(parents=True, exist_ok=True)
     outp.write_text(tpl, encoding="utf-8")
+    nai = sum(1 for c in seed if livelib.is_ai(c))
     if mono:
-        print("書き出し: %s（%.1f MB・ブロック %d・図 %d・日本語の本文なので訳なし%s）" % (
-            outp, outp.stat().st_size / 1e6, len(blocks), len(figs), "・動かせる図 %d" % len(js_files) if js_files else ""))
+        print("書き出し: %s（%.1f MB・ブロック %d・図 %d・論文と依頼が同じ言語なので訳なし%s%s）" % (
+            outp, outp.stat().st_size / 1e6, len(blocks), len(figs), "・動かせる図 %d" % len(js_files) if js_files else "",
+            "・事前のコメント %d" % nai if nai else ""))
         return
     need = [b["id"] for b in blocks if b["type"] in TRANSLATE]
-    print("書き出し: %s（%.1f MB・ブロック %d・図 %d・訳 %d/%d）" % (
-        outp, outp.stat().st_size / 1e6, len(blocks), len(figs), len(need) - len(missing), len(need)))
+    print("書き出し: %s（%.1f MB・ブロック %d・図 %d・訳 %d/%d%s）" % (
+        outp, outp.stat().st_size / 1e6, len(blocks), len(figs), len(need) - len(missing), len(need),
+        "・事前のコメント %d" % nai if nai else ""))
     if missing:
         print("  ！訳がないブロック %d 個（原文のまま出している）: %s%s" % (
             len(missing), ", ".join(missing[:12]), " …" if len(missing) > 12 else ""))

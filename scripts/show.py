@@ -19,6 +19,7 @@ except Exception:
     pass
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import lang  # noqa: E402
 from livelib import TRANSLATE  # noqa: E402
 
 
@@ -27,11 +28,11 @@ def main():
     ap.add_argument("work")
     ap.add_argument("ids", nargs="*")
     ap.add_argument("--need", action="store_true", help="訳すブロックだけ")
-    ap.add_argument("--ja", action="store_true", help="訳も並べる")
+    ap.add_argument("--ja", action="store_true", help="訳も並べる（訳す先がどの言語でも --ja）")
     a = ap.parse_args()
     work = Path(a.work)
     data = json.loads((work / "paper.json").read_text(encoding="utf-8"))
-    ja = json.loads((work / "ja.json").read_text(encoding="utf-8")) if a.ja and (work / "ja.json").exists() else {}
+    ja = lang.tr_load(work, lang.plan(work, data)) if a.ja else {}      # 訳（訳す先の言語。訳さない論文は {}）
     blocks = data["blocks"]
     order = [b["id"] for b in blocks]
     want = []

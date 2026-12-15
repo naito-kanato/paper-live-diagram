@@ -5,6 +5,9 @@
 使い方:
     python next_step.py 作業フォルダ            済んだ手順と、次の1手（読む節つき）
     python next_step.py 作業フォルダ --short    次の1手だけ
+    python next_step.py 作業フォルダ --start --request <依頼の言語> [--level 初学者|多少|かなり] [--file]
+        取り出したあと最初に1回：設定を settings.json に書き、「この設定で進めます」の一覧と次の1手を出す
+        （依頼の言語は依頼文の言語。詳しさは依頼から推す。分からなければ書かない＝多少。--file は「ライブじゃなくて」と言われたとき）
 
 始めるとき・迷ったとき・途中で止まったあと・別のエージェントに引き継いだときに走らせる。
 判断はしない（ファイルの有無・日時・answers.json とコメントの突き合わせ・ライブのサーバーの応答だけを見る）。
@@ -25,7 +28,8 @@ except Exception:
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import livelib  # noqa: E402
-from lang import is_mono  # noqa: E402
+import lang  # noqa: E402
+import precomments  # noqa: E402
 
 S = "S"      # 出力の中のスキルのフォルダ（SKILL.md の「S」）
 SLACK = 1.0  # 日時の比べの遊び（秒）
@@ -73,26 +77,36 @@ def status(work, downloads=None, live=True):
     doc = livelib.doc_id(work)
     unreadable = []          # あるのに読めないファイル（空や 0 件とみなさない。check_done は ✘）
     try:
+        p = lang.plan(work, data)
+    except ValueError:
+        unreadable.append(work / lang.SETTINGS)
+        p = dict(lang.plan(work / "_none", data), settings=False)
+    try:
         answers = livelib.load_json(work / "answers.json", {})
     except livelib.Unreadable:
         answers = None
     if not isinstance(answers, dict):
         unreadable.append(work / "answers.json")
         answers = {}
-    st.update(doc=doc, mono=is_mono(data), answers=answers, answers_ok=not unreadable,
+    st.update(doc=doc, plan=p, mono=p["mono"], answers=answers, answers_ok=work / "answers.json" not in unreadable,
               edits=(work / "edits.json").exists(),
               edits_newer=_mtime(work / "edits.json") > _mtime(work / "paper.json") + SLACK,
-              ja=(work / "ja.json").exists(),
-              ja_parts=sorted(p.name for p in work.glob("ja_*.json")))
+              tr=bool(p["tr"]) and (work / p["tr"]).exists(),
+              tr_parts=[x.name for x in lang.tr_parts(work, p)])
     html = find_html(work, doc)
     st["html"] = html
-    inputs = [work / "paper.json", work / "answers.json"] + ([] if st["mono"] else [work / "ja.json"])
-    st["html_stale"] = bool(html) and max(_mtime(p) for p in inputs) > _mtime(html) + SLACK
+    ai_path = livelib.ai_export_path(work, doc)
+    st["ai"] = ai_path if ai_path.exists() else None
+    st["holes"], st["roots"] = (work / precomments.HOLES).exists(), (work / precomments.ROOTS).exists()
+    st["ai_stale"] = bool(st["ai"]) and max(_mtime(work / precomments.HOLES), _mtime(work / precomments.ROOTS)) > _mtime(ai_path) + SLACK
+    inputs = [work / "paper.json", work / "answers.json", ai_path] + ([work / p["tr"]] if p["tr"] else [])
+    st["html_stale"] = bool(html) and max(_mtime(x) for x in inputs) > _mtime(html) + SLACK
     path, exp, bad = livelib.newest_export(work, doc)
     st["unreadable"] = unreadable + bad
     st["export"] = path
     st["comments"] = (exp or {}).get("comments") or []
     st["todo"] = livelib.todo_keys(st["comments"], answers)
+    st["todo_user"], st["todo_ai"] = livelib.todo_split(st["comments"], answers)
     st["download"] = download_export(doc, Path(downloads) if downloads else Path.home() / "Downloads",
                                      _mtime(path) if path else 0.0)
     st["unchecked_js"] = livelib.unchecked_js(answers)
@@ -107,6 +121,13 @@ def status(work, downloads=None, live=True):
     return st
 
 
+def lang_row(p):
+    """設定の1行（言語・詳しさ・渡し方）"""
+    tr = "%s → %s に訳す" % (lang.name(p["src"]), lang.name(p["to"])) if p["to"] else \
+        "訳さない（論文も依頼も%s）" % lang.name(p["src"])
+    return "%s・詳しさ %s・%s" % (tr, p["level"], "ライブ" if p["delivery"] == "live" else "ファイルで渡す")
+
+
 def plan(st):
     """[(印, 文)] と 次の1手（文, 読む節）"""
     w = st["work"]
@@ -118,6 +139,13 @@ def plan(st):
         rows += [("✘", "読めないファイル：%s" % p.name) for p in st["unreadable"]]
         return rows, ("読めないファイルを直す（同期の途中なら終わってからもう一度。壊れていれば前の版に戻す）。"
                       "直すまで答えを取りこまない・作り直さない", "guide.py answers 5")
+    p = st["plan"]
+    if not p["settings"]:
+        rows.append(("□", "1. 設定（settings.json がまだ）"))
+        return rows, ("設定を書いて、ユーザーに「この設定で進めます」と伝える（聞いて待たない）："
+                      "python %s/scripts/next_step.py %s --start --request <依頼の言語> --level <詳しさ>" % (S, w),
+                      "guide.py steps 設定")
+    rows.append(("✔", "1. 設定：%s" % lang_row(p)))
     if not st["edits"]:
         rows.append(("□", "2. 見直す（edits.json がまだ）"))
         return rows, ("outline.md と頁の画像を見て edits.json を書き、extract.py %s --no-pages で取り出し直す" % w,
@@ -128,45 +156,102 @@ def plan(st):
                       "guide.py steps 2")
     rows.append(("✔", "2. 見直す（edits.json）"))
     if st["mono"]:
-        rows.append(("✔", "3. 訳す：日本語の本文なので訳さない"))
-    elif st["ja_parts"]:
-        rows.append(("□", "3. 訳す（分けた訳 %s がまだまとまっていない）" % "・".join(st["ja_parts"])))
-        return rows, ("python %s/scripts/check.py %s（ja_*.json をまとめて突き合わせる）" % (S, w), "guide.py steps 4")
-    elif not st["ja"]:
-        rows.append(("□", "3. 訳す（ja.json がまだ）"))
-        return rows, ("glossary.md を作ってから訳す（長ければ分けて【並行して頼む】）", "guide.py steps 3")
+        rows.append(("✔", "3. 訳す：論文と依頼が同じ言語（%s）なので訳さない" % lang.name(p["src"])))
+    elif st["tr_parts"]:
+        rows.append(("□", "3. 訳す（分けた訳 %s がまだまとまっていない）" % "・".join(st["tr_parts"])))
+        return rows, ("python %s/scripts/check.py %s（%s_*.json をまとめて突き合わせる）" % (S, w, p["to"]), "guide.py steps 4")
+    elif not st["tr"]:
+        rows.append(("□", "3. 訳す（%s がまだ。%s → %s）" % (p["tr"], lang.name(p["src"]), lang.name(p["to"]))))
+        return rows, ("glossary.md を作ってから %s に訳す（長ければ分けて【並行して頼む】）" % lang.name(p["to"]), "guide.py steps 3")
     else:
-        rows.append(("✔", "3. 訳す（ja.json）"))
+        rows.append(("✔", "3. 訳す（%s）" % p["tr"]))
     if not st["html"]:
         rows.append(("□", "5. HTML（まだ）"))
-        return rows, ("python %s/scripts/check.py %s → build_html.py で作り、【ブラウザで見る】" % (S, w), "guide.py steps 4 5")
+        return rows, ("python %s/scripts/check.py %s → build_html.py で <出力フォルダ>/%s を作り、【ブラウザで見る】"
+                      % (S, w, lang.html_name("<short>", p)), "guide.py steps 4 5")
+    if not st["ai"] or st["ai_stale"]:
+        rows.append(("□", "5b. 事前のコメント（%s）" % ("穴と根を書き直した。入れ直す" if st["ai_stale"] else "まだ")))
+        if not st["holes"]:
+            return rows, ("穴探しの担当に【並行して頼む】（依頼文は guide.py 穴探しの担当。詳しさ %s）" % p["level"],
+                          "guide.py steps 5b")
+        if not st["roots"]:
+            return rows, ("根の担当に【並行して頼む】（依頼文は guide.py 根の担当。穴の一覧だけを読む）", "guide.py steps 5b")
+        return rows, ("python %s/scripts/precomments.py %s（✘ は、その行を書いた担当に続けて直してもらう）" % (S, w),
+                      "guide.py steps 5b")
+    nroot = sum(1 for c in st["comments"] if livelib.is_ai(c) and c.get("root"))
+    rows.append(("✔", "5b. 事前のコメント（%d 件・根の問い %d）" % (sum(1 for c in st["comments"] if livelib.is_ai(c)), nroot)))
     if st["html_stale"]:
-        rows.append(("□", "5. HTML（%s は、訳か答えより古い）" % st["html"].name))
+        rows.append(("□", "5. HTML（%s は、訳か答えか事前のコメントより古い）" % st["html"].name))
         return rows, ("python %s/scripts/check.py %s → build_html.py %s \"%s\"（同じ名前に作り直す）"
                       % (S, w, w, st["html"]), "guide.py steps 4 5")
     rows.append(("✔", "5. HTML（%s）" % st["html"].name))
     bad = [("✘", "答え %s の図 %s がない" % kv) for kv in st["missing_figs"]]
     bad += [("✘", "答え %s の動かせる図 %s を、まだ確かめていない（jsfig_check.py）" % kv) for kv in st["unchecked_js"]]
     rows += bad
+    live = p["delivery"] == "live"
     if st["live"]:
         rows.append(("✔", "ライブ：動いている %s" % st["live"]))
-    else:
+    elif live:
         rows.append(("□", "ライブ：動いていない"))
     if bad:
         return rows, ("答えの図を直して answers_add.py で取りこみ直す", "guide.py figures")
     if st["download"]:
         rows.append(("⚠", "ダウンロードに新しい書き出し：%s" % st["download"].name))
         return rows, ("python %s/scripts/comments_read.py %s で拾って答える" % (S, w), "guide.py answers")
+    deliver = ("渡す：python %s/scripts/check_done.py %s → %s →「完成品ができました」と伝える（番地と HTML のパス）。"
+               "伝えてから、事前のコメントに答え始める" % (S, w, "ライブのサーバーを始める" if live else "HTML のパスと使い方"))
+    if live and not st["live"] and not st["todo_user"]:      # 読む人のコメントがあれば、もう渡してある
+        if st["todo_ai"]:
+            rows.append(("□", "事前のコメント %d 件：渡したあとで答える" % len(st["todo_ai"])))
+        return rows, (deliver, "guide.py steps 6")
+    if st["todo_user"]:
+        rows.append(("⚠", "読む人のコメントで、まだ答えていないもの %d 件（%s）：先に答える"
+                     % (len(st["todo_user"]), "・".join(st["todo_user"][:12]))))
+    if st["todo_ai"]:
+        rows.append(("⚠", "事前のコメントで、まだ答えていないもの %d 件（%s）"
+                     % (len(st["todo_ai"]), "・".join(st["todo_ai"][:12]))))
     if st["todo"]:
-        rows.append(("⚠", "まだ答えていないコメント %d 件（%s）" % (len(st["todo"]), "・".join(st["todo"][:12]))))
-        how = "live_wait.py %s で拾って答える" % w if st["live"] else "comments_read.py %s で拾って答える" % w
-        return rows, (how, "guide.py answers" + ("（ライブは guide.py live コメントが来るたび）" if st["live"] else ""))
+        if st["live"]:
+            how = "live_wait.py %s で拾って答える（読む人のコメントが先。事前のコメントは1件ずつ出る）" % w
+            return rows, (how, "guide.py live コメントが来るたび")
+        how = ("（まだ渡していなければ、先に %s）comments_read.py %s で拾って答える（読む人のコメントが先。事前のコメントは1件ずつ出る）"
+               % (deliver, w))
+        return rows, (how, "guide.py answers")
     rows.append(("✔", "コメント %d 件・まだ答えていないもの 0 件" % len(st["comments"])))
     if st["live"]:
-        return rows, ("渡す・待つ：番地 %s と HTML のパスを伝え、live_wait.py %s で待つ" % (st["live"], w),
-                      "guide.py steps 6")
-    return rows, ("渡す：python %s/scripts/check_done.py %s → ライブのサーバーを始めて、番地と HTML のパスを伝える" % (S, w),
-                  "guide.py steps 6")
+        return rows, ("待つ：live_wait.py %s（番地 %s。渡していなければ、先に番地と HTML のパスを伝える）" % (w, st["live"]),
+                      "guide.py live 始める")
+    return rows, ("渡す：python %s/scripts/check_done.py %s → %s" % (S, w, "ライブのサーバーを始めて、番地と HTML のパスを伝える"
+                                                              if live else "HTML のパスを伝える"), "guide.py steps 6")
+
+
+def start(work, request, level, file_mode):
+    """設定を settings.json に書き、「この設定で進めます」の一覧を出す（聞いて待たない。変えたいと言われたら、もう一度 --start）"""
+    work = Path(work)
+    if not (work / "paper.json").exists():
+        sys.exit("先に取り出す：python %s/scripts/extract.py 論文.pdf %s（論文の言語は、取り出した本文から決める）" % (S, work))
+    code = lang.norm(request)
+    if not code:
+        sys.exit("依頼の言語が読めません：%s（ja・en・日本語・English など）" % request)
+    lv = lang.norm_level(level) if level else lang.LEVEL_DEFAULT
+    if not lv:
+        sys.exit("詳しさが読めません：%s（%s）" % (level, "・".join(lang.LEVELS)))
+    st = {"request": code, "level": lv, "delivery": "file" if file_mode else "live"}
+    (work / lang.SETTINGS).write_text(json.dumps(st, ensure_ascii=False, indent=1), encoding="utf-8")
+    data = json.loads((work / "paper.json").read_text(encoding="utf-8"))
+    p = lang.plan(work, data)
+    short = (data.get("meta") or {}).get("short") or livelib.doc_id(work)
+    print("この設定で進めます（ユーザーに、依頼の言語で一度だけ伝えて、待たずに進む。変えたいと言われたら --start をもう一度）")
+    print("  - 論文の言語：%s（%s から。違えば edits.json の meta.lang に書く）" % (lang.name(p["src"]), lang.lang_source(data)))
+    print("  - 依頼の言語：%s" % lang.name(p["request"]))
+    print("  - 訳：%s" % ("%s → %s に全文を訳す（原文とボタンで切り替え）" % (lang.name(p["src"]), lang.name(p["to"]))
+                         if p["to"] else "訳さない（論文と依頼が同じ言語。原文・図・コメントだけ）"))
+    print("  - ページの表示（ボタン・案内）：%s" % lang.name(p["ui"]))
+    print("  - 読む人の詳しさ：%s（%s。事前のコメントの穴を、この人の目で探す）" % (p["level"], lang.LEVEL_MEANING[p["level"]]))
+    print("  - 事前のコメント：HTML ができたら、読む人がつまずきそうな所（根の問いを必ず含む）に AI が先にコメントを入れ、渡したあとで答える")
+    print("  - 渡し方：%s" % ("ライブ（番地と HTML のパス。開いたページに答えがそのまま出る）" if p["delivery"] == "live"
+                          else "ファイル（HTML のパス。答えは作り直した HTML に入る）"))
+    print("  - HTML：<出力フォルダ>/%s" % lang.html_name(short, p))
 
 
 def main(argv=None):
@@ -175,10 +260,18 @@ def main(argv=None):
     ap.add_argument("--short", action="store_true", help="次の1手だけ")
     ap.add_argument("--downloads", help="書き出しを探すダウンロードフォルダ（既定はホームの Downloads）")
     ap.add_argument("--no-live", action="store_true", help="ライブのサーバーに問い合わせない")
+    ap.add_argument("--start", action="store_true", help="設定を書いて「この設定で進めます」の一覧を出す（取り出したあと最初に1回）")
+    ap.add_argument("--request", help="--start：依頼の言語（依頼文の言語。ja・en・日本語・English など）")
+    ap.add_argument("--level", help="--start：読む人の詳しさ（初学者・多少・かなり。書かなければ多少）")
+    ap.add_argument("--file", action="store_true", help="--start：ライブにせず、ファイルで渡す")
     a = ap.parse_args(argv)
+    if a.start:
+        if not a.request:
+            sys.exit("--start には --request <依頼の言語> を付ける（依頼文の言語）")
+        start(a.work, a.request, a.level, a.file)
     st = status(a.work, a.downloads, live=not a.no_live)
     rows, (todo, read) = plan(st)
-    if not a.short:
+    if not a.short and not a.start:
         print("作業フォルダ：%s" % Path(a.work))
         for mark, text in rows:
             print("  %s %s" % (mark, text))

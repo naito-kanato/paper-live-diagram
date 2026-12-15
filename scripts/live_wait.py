@@ -13,6 +13,7 @@
     知らせが来ない道具：--timeout を付けて前景で走らせる。「まだ来ていません」と出たら、同じ命令をもう一度走らせる
         （1回の待ちは、道具のコマンドの時間制限より短くする）
 出すものは comments_read.py と同じ（まだ答えていないコメントを、本文と並べて）。読むのは 作業フォルダ/comments/live.json。
+順番も同じ：読む人のコメントがあれば全部（先に）、なければ AI の事前のコメントを1件だけ（livelib.pick）。
 答えを書いたら（answers_add.py）、もう一度これを走らせて次を待つ。
 
 終わりの番号:  0＝コメントが来た（または --timeout で時間切れ。「まだ来ていません」と出る）　2＝ライブのサーバーが動いていない
@@ -96,7 +97,7 @@ def main():
                 time.sleep(0.5)
                 continue
             seen, bad_since = key, None
-            todo = livelib.todo_keys(d.get("comments"), answers) if livelib.valid_export(d, doc) else []
+            todo = livelib.pick(d.get("comments"), answers) if livelib.valid_export(d, doc) else []
             if todo:
                 break
         if a.timeout and time.monotonic() - t0 > a.timeout:
@@ -114,7 +115,7 @@ def main():
         livelib.write_working(work, todo)
     except OSError:
         pass
-    print("ライブ：まだ答えのないコメント %d 件（%s）\n" % (len(todo), "・".join(todo)))
+    print("ライブ：今回答えるコメント %d 件（%s。読む人のコメントが先、事前のコメントは1件ずつ）\n" % (len(todo), "・".join(todo)))
     sys.stdout.flush()
     r = subprocess.run([sys.executable, str(HERE / "comments_read.py"), str(work), "--file", str(lp)])
     print("\n答え方：answers_add.json に文を書いて answers_add.py（すぐページに出る）→ 図は、あとから answers_add.py --fig キー 名前 --alt …")

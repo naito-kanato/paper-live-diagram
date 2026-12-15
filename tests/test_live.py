@@ -141,7 +141,7 @@ def test_live_wait_picks_up_unanswered(server):
         rest = stop(w)
     text = out.decode("utf-8", "replace")
     assert w.returncode == 0, text + err.decode("utf-8", "replace") + rest
-    assert "まだ答えのないコメント 1 件（#1）" in text
+    assert "今回答えるコメント 1 件（#1。読む人のコメントが先" in text
     assert "コメント: 要点は？" in text
     working = json.loads((work / "live_working.json").read_text(encoding="utf-8"))
     assert working["keys"] == ["#1"]

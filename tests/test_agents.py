@@ -46,8 +46,10 @@ def test_codex_rules():
     p = ASSETS / "codex" / "paper-live-diagram.rules"
     text = p.read_text(encoding="utf-8")
     assert text.count("prefix_rule(") >= 3
-    for s in ("live_server.py", "live_wait.py", "jsfig_check.py", '"127.0.0.1"'):
+    for s in ("live_server.py", "live_wait.py", "jsfig_check.py"):
         assert s in text, s
+    # http.server は許さない（決まりは頭の一致なので、後ろに --directory を足すと、どのフォルダでも出せてしまう）
+    assert not re.search(r"pattern\s*=\s*\[[^\]]*http\.server", text)
     assert text.count("(") == text.count(")") and text.count("[") == text.count("]")
     # 「python」だけを許す決まりは書かない
     assert not re.search(r"pattern\s*=\s*\[\s*PY\s*\]", text)

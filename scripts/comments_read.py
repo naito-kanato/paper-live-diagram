@@ -9,6 +9,8 @@
     python comments_read.py 作業フォルダ --figs     これまでの答えに付けた図の一覧だけを出す（使い回す図を探す）
 
 出すのは、まだ答えていないものだけ（新しいコメント・新しい「追加のコメント」・答えたあとで直されたもの）。
+順番：読む人のコメントがあれば、それを全部（先に）。なければ AI の事前のコメントを1件だけ（根の問いが先）。
+1件ずつ答えて取りこみ、もう一度走らせると次が出る（そのあいだに届いた読む人のコメントが先に出る。livelib.pick）。
 書き出しには毎回コメントが全部入っているので、answers.json と突き合わせて新しい分を選ぶ。
 出力を短く保つ：同じ段落の原文と訳は1回だけ出す。追加のコメントに答えるときは、その質問が指している答えだけを全文で出し、
 ほかの答え済みの分は頭だけにする（全部を全文で見たいときは --all）。
@@ -30,7 +32,7 @@ except Exception:
     pass
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lang import is_mono  # noqa: E402
+import lang  # noqa: E402
 import livelib  # noqa: E402
 
 
@@ -48,10 +50,9 @@ def main():
     a = ap.parse_args()
     work = Path(a.work)
     data = json.loads((work / "paper.json").read_text(encoding="utf-8"))
-    ja = json.loads((work / "ja.json").read_text(encoding="utf-8")) if (work / "ja.json").exists() else {}
-    mono = is_mono(data)        # 日本語の論文：訳がないので、本文だけを出す
-    if mono:
-        ja = {}
+    lp = lang.plan(work, data)
+    mono = lp["mono"]           # 論文と依頼が同じ言語：訳がないので、本文だけを出す
+    ja = lang.tr_load(work, lp)
     answers = json.loads((work / "answers.json").read_text(encoding="utf-8")) if (work / "answers.json").exists() else {}
     if a.figs:
         list_figs(answers)
@@ -112,6 +113,9 @@ def main():
         return "未回答" if not ans else ("答えたあとで直された" if edited(x) else "答え済み")
 
     # 1件ごとに、もとのコメントと追加のコメントの状態を調べる
+    pick = set(livelib.pick(cs, answers))
+    t_user, t_ai = livelib.todo_split(cs, answers)
+    num = {c.get("id"): c.get("n") for c in cs}         # 事前のコメントの id（ai-H3）→ 番号
     rows, n_new, n_rep = [], 0, 0
     for c in cs:
         prev = answers.get(c.get("id")) or answers.get("#%s" % c.get("n"))
@@ -124,14 +128,19 @@ def main():
         n_rep += len(reps)
         todo = (st != "答え済み") + sum(1 for x in reps if x[3] != "答え済み")
         n_new += todo
-        rows.append((c, prev, st, reps, todo))
+        now = ("#%s" % c.get("n") in pick) or any(k in pick for _r, k, _ra, _st in reps) or \
+            (st == "答えたあとで直された") or any(x[3] == "答えたあとで直された" for x in reps)
+        rows.append((c, prev, st, reps, todo if now else 0))
 
     print("# コメント %d 件（追加のコメント %d 件）：%s" % (len(cs), n_rep, d.get("title", doc_id)))
     print("ファイル: %s（書き出し %s）" % (src, d.get("exported", "")))
     if a.all:
         print("全部を出す（まだ答えていないもの %d 件）\n" % n_new)
     elif n_new:
-        print("まだ答えていないもの %d 件だけを出す（全部は --all）\n" % n_new)
+        print("まだ答えていないもの %d 件（読む人のコメント %d・事前のコメント %d）。今回出すのは %s（全部は --all）"
+              % (n_new, len(t_user), len(t_ai), "・".join(sorted(pick, key=lambda k: [int(x) for x in k[1:].split("-")]))
+                 or "答えたあとで直されたもの"))
+        print("順番：読む人のコメントを先に。事前のコメントは1件ずつ（答えて取りこんだら、もう一度走らせる）\n")
     else:
         print("まだ答えていないコメントはありません（全部は --all）")
     shown_blocks = {}       # 同じ段落の原文と訳は1回だけ出す：ブロック → 最初に出したコメントの番号
@@ -149,11 +158,18 @@ def main():
         where = "p.%s" % b["page"] if b else "（ブロックなし）"
         if b and b.get("fig") in figs:
             where = figs[b["fig"]]["label"] + "・" + where
-        lang = "本文" if mono else {"en": "原文", "ja": "日本語訳"}.get(c.get("lang"), "")
+        side = "本文" if mono else {"en": "原文", "ja": "訳"}.get(c.get("lang"), "")
         is_eq = bool(b) and b.get("type") == "eq"      # 式の画像へのコメント（式全体か、囲んだ一部）
-        kind = lang if c.get("kind") == "text" else (("式の範囲" if is_eq else "図の範囲") if c.get("kind") == "region"
+        kind = side if c.get("kind") == "text" else (("式の範囲" if is_eq else "図の範囲") if c.get("kind") == "region"
                                                       else ("式全体" if is_eq else "段落全体"))
-        print("## #%s　id=%s　%s　%s　%s　【%s】" % (c.get("n"), c.get("id"), c.get("block"), where, kind, st))
+        by = ("【AI の事前のコメント・根の問い】" if c.get("root") else "【AI の事前のコメント】") if livelib.is_ai(c) else ""
+        print("## #%s　id=%s　%s　%s　%s　【%s】%s" % (c.get("n"), c.get("id"), c.get("block"), where, kind, st, by))
+        if livelib.is_ai(c) and st != "答え済み":
+            if c.get("root"):
+                print("根のメモ: %s｜芯: %s｜通る穴: %s（根の答えは出典 src が要る。guide.py answers 事前のコメント）" % (
+                    c.get("name", ""), c.get("core", ""), "・".join("#%s" % num.get("ai-" + h, h) for h in c.get("holes") or [])))
+            else:
+                print("穴のメモ（読む人が補わないといけない前提）: %s" % c.get("gap", ""))
         if c.get("kind") == "text":
             print("選んだ文: 「%s」" % c.get("quote", ""))
         if c.get("kind") == "region" and c.get("rect"):

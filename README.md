@@ -2,7 +2,7 @@
 
 # paper-live-diagram
 
-**Live diagrams for the papers you read.** An agent skill (Codex, Claude Code, Antigravity, GitHub Copilot, Gemini CLI) that turns a paper PDF into one HTML page: the original text and a full Japanese translation paired paragraph by paragraph, the figures, and comments. Comment on a sentence or drag over part of a figure, and the AI answers on the same page, with a schematic or an interactive diagram you can play with. The page is handed over live by default (a localhost address plus the HTML file path): with the page open, your comment reaches the agent as you write it, and the answer appears without reloading.
+**Live diagrams for the papers you read.** An agent skill (Codex, Claude Code, Antigravity, GitHub Copilot, Gemini CLI) that turns a paper PDF into one HTML page: the original text and a full translation paired paragraph by paragraph, the figures, and comments. If the paper and your request are in the same language, nothing is translated; otherwise the paper is translated into the language of your request. Comment on a sentence or drag over part of a figure, and the AI answers on the same page, with a schematic or an interactive diagram you can play with. The page is handed over live by default (a localhost address plus the HTML file path): with the page open, your comment reaches the agent as you write it, and the answer appears without reloading.
 
 ![From a paper PDF and one request: the text is extracted from the PDF and translated paragraph by paragraph, the HTML switches between original and translation, a comment written by boxing part of a figure is answered by the AI with a diagram, the answer appears on the open page, and a slider of an interactive diagram is moved (the example paper, animated)](docs/flow-en.gif)
 
@@ -10,7 +10,7 @@ Version 0.2.0 (2026-12-15). **[Download the latest release](https://github.com/n
 
 How to use: **[how_to_use.html](how_to_use.html)** (download it and open it in a browser; it is also in the zip; switch to English with the button at the top right).
 
-> **The instructions, the translation and the answers are in Japanese.** The skill translates papers into Japanese; Japanese papers and textbook pages are made into the same page without a translation.
+> **The page follows the language of your request.** An English paper requested in English is made without a translation; a Japanese paper requested in English is translated into English; an English paper requested in Japanese is translated into Japanese. The page itself is labeled in Japanese or English (a request in another language gives English labels and a translation into that language). The instructions for the agent are written in Japanese.
 
 ## What it does
 
@@ -22,9 +22,11 @@ These pages are from the example in [examples/](examples/README.md): the first o
 
 - **Text, not retyping.** The text layer of the PDF is extracted by a script; the agent only writes small fixes (reading order, paragraph breaks, broken fractions) in `edits.json`. Figures and display equations are cropped and embedded, so the page works offline.
 - **One translation per paragraph.** Switch between the original and the translation (T key); each paragraph stays in the same place, and ⇄ shows one paragraph side by side. Scripts check the translation against the original (missing blocks, numbers, tags, length).
+- **Same language, no translation.** At the start the agent states once, without waiting for a reply, what it will do: the paper's language, whether and into what it translates, how much the reader knows (beginner, some, expert; guessed from your request, "some" by default) and how the page is delivered. The table of cases is in `references/language.md`.
+- **Questions asked in advance.** After the page is built, one agent reads the paper with the reader's level in mind and lists the "holes": what the reader must fill in on their own. A second agent reads only that list and names the roots: one picture that many holes pass through. These go into the page as comments marked "AI question" (a root question is always included; how many there are depends on the paper, up to a cap: the transcribed text, without captions and equations, counted in lines of 40 characters for Japanese, Chinese and Korean and 80 for other languages, gives one question per 15 lines, at most 20. The cap is a limit, not a target). The agent first tells you the page is ready, then answers them one at a time; your own comments always go first. Answers to root questions carry sources, shown in a fold that starts closed.
 - **Comments with answers.** Select text, click an equation, or drag over a figure (C key). The answers sit next to the comments in a sidebar, as short structured text with typeset math and, where it helps, a schematic (matplotlib) or an interactive diagram with sliders (JavaScript, a few kB each).
 - **Live by default.** `live_server.py` serves the page on localhost only. Comments are saved to the work folder as you write them; the agent waits with `live_wait.py`, answers with `answers_add.py`, and the answer shows up on the open page. If the server cannot start (a sandbox, for example) or you ask for a file instead, the page is used as a file and comments are exported with one button.
-- **A short entry, details on demand.** `SKILL.md` holds only what to make, the key ideas, the outline of the steps and a map of the reference files (about 80 lines). The agent reads just the section it needs with `guide.py <name> <section>`, asks `next_step.py` what is done and what to do next (from the files in the work folder), and runs `check_done.py` before handing the page over (stale HTML, translation check, answer figures, unanswered comments, live address).
+- **A short entry, details on demand.** `SKILL.md` holds only what to make, the key ideas, the outline of the steps and a map of the reference files (about 80 lines). The agent reads just the section it needs with `guide.py <name> <section>`, asks `next_step.py` what is done and what to do next (from the files in the work folder), and runs `check_done.py` before handing the page over (settings, stale HTML, translation check, questions in advance, answer figures, unanswered comments, live address).
 
 ## Install
 
@@ -46,7 +48,7 @@ The instructions are written in neutral words (【画像を見る】 "look at an
 
 The download link at the top is a ready-to-use work folder as a zip; `python tools/make_starter.py` builds the same zip (the skill under both `.agents` and `.claude`, the Codex rules and the usage page `how_to_use.html`).
 
-Then ask, for example: "Translate paper.pdf into Japanese and make a readable HTML" or 「この論文を全文訳して」. To answer comments live: 「ライブで答えて」.
+Then ask, for example: "Make a readable HTML of paper.pdf" (an English paper in English: no translation), "Translate paper.pdf into English" or 「この論文を全文訳して」. To answer comments live: "Answer live" or 「ライブで答えて」.
 
 ## Requirements
 
@@ -61,7 +63,7 @@ pip install -r requirements.txt pytest
 python -m pytest -q
 ```
 
-The tests build a small PDF, run it through extraction, checking and HTML building, start the live server on a local port (also with `--detach` and `--stop`), check that the instructions use neutral words, that `SKILL.md` stays short and every `guide.py <name> <section>` it points to exists, that `next_step.py` and `check_done.py` read the state of a work folder correctly, that an unreadable `answers.json` or comment export stops the scripts instead of being treated as empty, that the definitions shared by Python and JavaScript (figure colors and line widths, math commands) match, and check the interactive diagram helper (skipped if neither Edge nor Chrome is installed).
+The tests build a small PDF, run it through extraction, checking and HTML building, start the live server on a local port (also with `--detach` and `--stop`), check that the instructions use neutral words, that `SKILL.md` stays short and every `guide.py <name> <section>` it points to exists, that `next_step.py` and `check_done.py` read the state of a work folder correctly and keep the order (settings, translation, page, questions in advance, delivery, answers), that the language of the paper and of the request lead to the right translation, file names and labels (with no Japanese left on an English page), that the questions in advance stop without a root question or with a place not found in the paper, that your comments are answered before the AI's, that an unreadable `answers.json` or comment export stops the scripts instead of being treated as empty, that the definitions shared by Python and JavaScript (figure colors and line widths, math commands) match, and check the interactive diagram helper (skipped if neither Edge nor Chrome is installed).
 
 ## License
 

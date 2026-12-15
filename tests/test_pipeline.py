@@ -79,7 +79,7 @@ def test_japanese_paper_has_no_translation(tmp_path):
     sys.path.insert(0, str(SCRIPTS))
     import lang
     data = json.loads((work / "paper.json").read_text(encoding="utf-8"))
-    assert lang.paper_lang(data) == "ja" and lang.is_mono(data)
+    assert lang.paper_lang(data) == "ja" and lang.plan(work, data)["mono"]
     data["meta"] = {"lang": "en"}
     assert lang.paper_lang(data) == "en"
     assert lang.paper_lang({"blocks": [{"type": "p", "html": "An English sentence."}]}) == "en"

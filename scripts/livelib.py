@@ -8,11 +8,13 @@
     作業フォルダ/comments/live.json   ライブのページが自動で保存するコメント（形は「書き出し」と同じ）
     作業フォルダ/answers.json         答え（ライブでも、ふだんの流れでも、ここ1つ。二重に持たない）
     作業フォルダ/ans/                 答えの図（名前.png・名前.js）
+    作業フォルダ/comments/<ID>_ai_precomments.json   AI の事前のコメント（precomments.py。形は「書き出し」と同じ）
 """
 import hashlib
 import json
 import os
 import re
+import threading
 import time
 import zlib
 from pathlib import Path
@@ -115,7 +117,9 @@ def write_atomic(path, text):
     OneDrive などがつかんでいて置きかえられないときは、少し待ってやり直す"""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp%d" % os.getpid())
+    # 一時の名前は、プロセスとスレッドごとに別にする（ライブのサーバーは、2つのタブからの保存を別のスレッドで同時に受けうる。
+    # 同じ名前だと、片方の書きかけを、もう片方が置きかえてしまう）
+    tmp = path.with_name(path.name + ".tmp%d-%d" % (os.getpid(), threading.get_ident()))
     tmp.write_text(text, encoding="utf-8")
     for i in range(20):
         try:
@@ -164,9 +168,62 @@ def todo_keys(comments, answers):
     return out
 
 
+AI_EXPORT = "%s_ai_precomments.json"     # 事前のコメント（precomments.py が書く。形は「書き出し」と同じ）
+
+
+def ai_export_path(work, doc):
+    return Path(work) / "comments" / (AI_EXPORT % doc)
+
+
+def is_ai(c):
+    """AI が事前に入れたコメントか（precomments.py が "by": "ai" を付ける。追加のコメントは、いつも読む人の物）"""
+    return isinstance(c, dict) and c.get("by") == "ai"
+
+
+def todo_split(comments, answers):
+    """まだ答えのないキーを、読む人の物と、AI の事前のコメントに分ける → (読む人, AI)。
+    AI の分は根の問いを先に、あとは番号の順（葉の答えが根の答えを引けるように）"""
+    user, ai = [], []
+    for c in comments or []:
+        if not (answers.get(c.get("id")) or answers.get("#%s" % c.get("n"))):
+            (ai if is_ai(c) else user).append(c)
+        for r in c.get("replies") or []:
+            if not (answers.get(r.get("id")) or answers.get("#%s-%s" % (c.get("n"), r.get("n")))):
+                user.append({"n": "%s-%s" % (c.get("n"), r.get("n"))})
+    ai.sort(key=lambda c: (not c.get("root"), int(c.get("n") or 0)))
+    return ["#%s" % c.get("n") for c in user], ["#%s" % c.get("n") for c in ai]
+
+
+def pick(comments, answers):
+    """次に答えるキー：読む人のコメントがあれば、それを全部（先に）。なければ AI の事前のコメントを1件だけ
+    （1件ずつ取りこむと、そのあいだに届いた読む人のコメントが、次の回で先に拾われる）"""
+    user, ai = todo_split(comments, answers)
+    return user if user else ai[:1]
+
+
 def ans_fp(val):
     """答え1件の指紋（answers_log.json の fp。build_html.py が記録し、live_server.py が「今回の回答」を選ぶ）"""
     return hashlib.md5(json.dumps(val, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:12]
+
+
+ANS_DIR = "ans"
+ANS_EXT = (".png", ".gif", ".jpg", ".jpeg", ".webp", ".js")
+
+
+def ans_file(work, rel):
+    """答えの図（answers.json の fig・js。"ans/名前.png" の形）の、作業フォルダの ans/ の中の本当のパス。
+    ans/ の外を指す（../・絶対パス・ans/ の外へのリンク）か、図でない種類なら None。
+    答えの図は ans/ に置く約束：answers_add.py が取りこむときに確かめ、build_html.py（HTML に埋めこむ）と
+    live_server.py（ページに出す）はこれを通して読む。通さないと、作業フォルダの外のファイルが HTML に入る・ライブで出る"""
+    if not isinstance(rel, str) or not rel.strip():
+        return None
+    try:
+        base = (Path(work) / ANS_DIR).resolve()
+        p = (Path(work) / rel).resolve()          # リンクは、たどった先で比べる
+        p.relative_to(base)
+    except (OSError, ValueError, RuntimeError):
+        return None
+    return p if p.suffix.lower() in ANS_EXT else None
 
 
 def unchecked_js(answers):

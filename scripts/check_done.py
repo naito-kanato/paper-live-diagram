@@ -6,11 +6,12 @@
     python check_done.py 作業フォルダ
 
 確かめること（✘ が1つでもあれば終了コード 1。直してから渡す）
-  1. 取り出しと見直し：paper.json と edits.json があり、edits.json を直したあとに取り出し直している
-  2. 訳：check.py が ✘ を出さない（日本語の本文なら、タグの閉じ忘れだけ）。⚠ の数も出す（1つずつ見たか）
-  3. HTML：出力フォルダ（作業フォルダの1つ上）にこの論文の HTML があり、訳・答えより新しい
+  1. 取り出しと設定と見直し：paper.json・settings.json（next_step.py --start）・edits.json があり、edits.json を直したあとに取り出し直している
+  2. 訳：check.py が ✘ を出さない（訳さない論文なら、タグの閉じ忘れだけ）。⚠ の数も出す（1つずつ見たか）
+  3. HTML：出力フォルダ（作業フォルダの1つ上）にこの論文の HTML があり、訳・答え・事前のコメントより新しい
+  3b. 事前のコメント：precomments.py の確かめが ✘ 0（根の問いがある・場所が本文に当たる）で、ページに入れてある
   4. 答えの図：answers.json の図（fig・js）のファイルがある。動かせる図は jsfig_check.py で確かめてある（止まった図 fig がある）
-  5. コメント：まだ答えていないコメントの数（⚠。ライブで届いたばかりの分もあるので ✘ にはしない）
+  5. コメント：まだ答えていないコメントの数（⚠。ライブで届いたばかりの分・渡したあとで答える事前のコメントもあるので ✘ にはしない）
   6. ライブ：サーバーが動いていれば番地（✔）、動いていなければ ⚠（渡すときに始める。guide.py steps 6）
   answers.json・書き出し（comments/）があるのに読めなければ ✘（答え 0 件・コメント 0 件とはみなさない）
 最後に、渡すもの（番地と HTML のパス）を出す。ブラウザでの見た目は確かめない（【ブラウザで見る】は別にする）。
@@ -30,7 +31,9 @@ except Exception:
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import livelib  # noqa: E402
 import next_step  # noqa: E402
+import precomments  # noqa: E402
 
 
 def run_check(work: Path):
@@ -51,27 +54,42 @@ def results(work, downloads=None, live=True):
     if not st["paper"]:
         return st, [("✘", "取り出し", "paper.json がない（extract.py から。guide.py steps 1）")]
     res.append(("✔", "取り出し", "paper.json"))
+    p = st["plan"]
+    if not p["settings"]:
+        res.append(("✘", "設定", "settings.json がない（next_step.py W --start --request <依頼の言語>。guide.py steps 設定）"))
+    else:
+        res.append(("✔", "設定", next_step.lang_row(p)))
     if not st["edits"]:
         res.append(("✘", "見直し", "edits.json がない（書誌・ライセンス・drop を書く。guide.py steps 2）"))
     elif st["edits_newer"]:
         res.append(("✘", "見直し", "edits.json を直したあとに取り出し直していない（extract.py … --no-pages）"))
     else:
         res.append(("✔", "見直し", "edits.json"))
-    if not st["mono"] and not st["ja"] and not st["ja_parts"]:
-        res.append(("✘", "訳", "ja.json がない（guide.py steps 3）"))
+    if not st["mono"] and not st["tr"] and not st["tr_parts"]:
+        res.append(("✘", "訳", "%s がない（guide.py steps 3）" % p["tr"]))
     else:
         code, errs, warns = run_check(work)
         if code:
             res.append(("✘", "訳", "check.py の ✘ %d 件：%s" % (len(errs), "／".join(e.lstrip("✘ ")[:60] for e in errs[:3]))))
         else:
             res.append(("✔", "訳", "check.py ✘ 0" + ("・⚠ %d（1つずつ見たか）" % warns if warns else "")
-                        + ("（日本語の本文：訳なし）" if st["mono"] else "")))
+                        + ("（論文と依頼が同じ言語：訳なし）" if st["mono"] else "")))
     if not st["html"]:
         res.append(("✘", "HTML", "出力フォルダにこの論文の HTML がない（build_html.py。guide.py steps 5）"))
     elif st["html_stale"]:
-        res.append(("✘", "HTML", "%s が訳か答えより古い（同じ名前に build_html.py で作り直す）" % st["html"].name))
+        res.append(("✘", "HTML", "%s が訳か答えか事前のコメントより古い（同じ名前に build_html.py で作り直す）" % st["html"].name))
     else:
         res.append(("✔", "HTML", str(st["html"])))
+    _ai, errs, _w = precomments.build(work) if (st["holes"] or st["roots"]) else ([], [], [])
+    if not st["ai"]:
+        res.append(("✘", "事前のコメント", "まだ入れていない（穴探しの担当 → 根の担当 → precomments.py。guide.py steps 5b）"))
+    elif errs:
+        res.append(("✘", "事前のコメント", "precomments.py の ✘ %d 件：%s" % (len(errs), "／".join(e[:60] for e in errs[:3]))))
+    elif st["ai_stale"]:
+        res.append(("✘", "事前のコメント", "holes.json か roots.json を直したあと、precomments.py で入れ直していない"))
+    else:
+        ai = [c for c in st["comments"] if livelib.is_ai(c)]
+        res.append(("✔", "事前のコメント", "%d 件・根の問い %d" % (len(ai), sum(1 for c in ai if c.get("root")))))
     for f in st["unreadable"]:
         res.append(("✘", "読めない", "%s（壊れた・同期の途中。直すまで答えを取りこまない・作り直さない）" % f.name))
     for k, f in st["missing_figs"]:
@@ -86,7 +104,12 @@ def results(work, downloads=None, live=True):
     if not st["answers_ok"]:
         pass                 # 答えが読めないので、未回答の数は出さない（上の ✘）
     elif st["todo"]:
-        res.append(("⚠", "コメント", "まだ答えていないコメント %d 件（%s）" % (len(st["todo"]), "・".join(st["todo"][:12]))))
+        if st["todo_user"]:
+            res.append(("⚠", "コメント", "まだ答えていない読む人のコメント %d 件（%s）"
+                        % (len(st["todo_user"]), "・".join(st["todo_user"][:12]))))
+        if st["todo_ai"]:
+            res.append(("⚠", "コメント", "まだ答えていない事前のコメント %d 件（%s。渡したあとで答える）"
+                        % (len(st["todo_ai"]), "・".join(st["todo_ai"][:12]))))
     elif not st["download"] and not st["unreadable"]:
         res.append(("✔", "コメント", "%d 件・まだ答えていないもの 0 件" % len(st["comments"])))
     if st["live"]:
