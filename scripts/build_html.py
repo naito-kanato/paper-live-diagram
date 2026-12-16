@@ -443,7 +443,10 @@ def main():
         "%%UILANG%%": lp["ui"],
         "%%LAB_SRC%%": html.escape(lab[0]),
         "%%LAB_TR%%": html.escape(lab[1]),
-        "%%DOC%%": js({"id": doc_id, "title": plain(title), "mono": mono, "lab": list(lab), "built": int(time.time())}),   # built：ライブで、これより新しい図だけを読みに行く
+        # built：ライブで、これより新しい図だけを読みに行く。key：ブラウザのコメントの保存の鍵（言語ごと）。work：作業フォルダの印
+        # （ライブのサーバーが、自分のページかを照らす。livelib.page_key・work_id）
+        "%%DOC%%": js({"id": doc_id, "title": plain(title), "mono": mono, "lab": list(lab), "built": int(time.time()),
+                       "key": livelib.page_key(work), "work": livelib.work_id(work)}),
         "%%ANSWERS%%": js(answers),
         "%%FIGS%%": js(ans_figs),
         "%%ANST%%": js(ans_t),

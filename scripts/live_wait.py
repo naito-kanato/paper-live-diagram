@@ -4,7 +4,8 @@
 
 使い方:
     python live_wait.py 作業フォルダ                 来るまで待つ（待つあいだは何も出さない）
-    python live_wait.py 作業フォルダ --timeout 480   480 秒待って来なければ「まだ来ていません」と出して、ふつうに終わる（0）
+    python live_wait.py 作業フォルダ --timeout 秒    その秒数待って来なければ「まだ来ていません」と出して、ふつうに終わる（0）。
+                                                    秒の決め方は references/live.md「始める」の B（道具のコマンドの時間制限より短く）
     python live_wait.py 作業フォルダ --port 8765     live_server.py で --port を指定したとき
     python live_wait.py 作業フォルダ --off           ライブを終えるとき（AI が付いている印を消す）
 
@@ -40,11 +41,13 @@ import livelib  # noqa: E402
 BAD_WAIT = 10.0      # 読めないファイルを読み直す長さ（秒）。同期や書きこみの途中なら、このあいだに読めるようになる
 
 
-def alive(port, doc):
-    """サーバーが動いているか。同時に「待ち受けが動いている」と知らせる（ページが、届いたコメントにすぐ「回答中」と出せる）"""
+def alive(port, doc, work):
+    """この作業フォルダのサーバーが動いているか（同じ論文の別の作業フォルダのサーバーは数えない）。
+    同時に「待ち受けが動いている」と知らせる（ページが、届いたコメントにすぐ「回答中」と出せる）"""
     try:
         with urllib.request.urlopen("http://127.0.0.1:%d/live/hello?wait=1" % port, timeout=2) as r:
-            return json.loads(r.read().decode("utf-8")).get("doc") == doc
+            h = json.loads(r.read().decode("utf-8"))
+        return h.get("doc") == doc and Path(h.get("work", "")) == Path(work).resolve()
     except Exception:
         return False
 
@@ -71,11 +74,11 @@ def main():
         print("ライブの印を消しました（このあとのコメントは「未回答」と出る）")
         return
     doc = livelib.doc_id(work)
-    port = a.port or livelib.default_port(doc)
+    port = a.port or livelib.default_port(work)
     lp = livelib.live_path(work)
     ap_ = work / "answers.json"
     server = 'python "%s" "%s" --detach' % (HERE / "live_server.py", a.work)
-    if not a.no_server and not alive(port, doc):
+    if not a.no_server and not alive(port, doc, work):
         print("ライブのサーバーが動いていません。先に始める: %s" % server)
         sys.exit(2)
 
@@ -105,7 +108,7 @@ def main():
             return
         if not a.no_server and time.monotonic() - checked > 10:
             checked = time.monotonic()
-            if not alive(port, doc):
+            if not alive(port, doc, work):
                 print("ライブのサーバーが止まりました。もう一度始める: %s" % server)
                 sys.exit(2)
         time.sleep(0.5)
@@ -118,7 +121,7 @@ def main():
     print("ライブ：今回答えるコメント %d 件（%s。読む人のコメントが先、事前のコメントは1件ずつ）\n" % (len(todo), "・".join(todo)))
     sys.stdout.flush()
     r = subprocess.run([sys.executable, str(HERE / "comments_read.py"), str(work), "--file", str(lp)])
-    print("\n答え方：answers_add.json に文を書いて answers_add.py（すぐページに出る）→ 図は、あとから answers_add.py --fig キー 名前 --alt …")
+    print("\n答え方：図を描いて確かめてから、answers_add.json に文と図を一緒に書いて answers_add.py（すぐページに出る。guide.py live コメントが来るたび）")
     print("答えたら、もう一度 live_wait.py を走らせて、次を待つ（前と同じ回し方で）")
     sys.exit(r.returncode)
 

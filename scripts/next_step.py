@@ -48,7 +48,7 @@ def live_state(work: Path, doc: str):
     """ライブのサーバーが、この作業フォルダの論文で動いていれば番地。動いていなければ None"""
     import live_server
     run = livelib.read_json(work / live_server.RUN_NAME, {}) or {}
-    ports = [p for p in (run.get("port"), livelib.default_port(doc)) if isinstance(p, int)]
+    ports = [p for p in (run.get("port"), livelib.default_port(work)) if isinstance(p, int)]
     for port in dict.fromkeys(ports):
         h = live_server.hello(port)
         if h and h.get("live") and h.get("doc") == doc and Path(h.get("work", "")) == work.resolve():
@@ -275,6 +275,8 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if livelib.note_skill(a.work):     # 答えの図のスクリプト（W/ans_figs.py）が、作業フォルダの置き場所によらずスキルを見つけるため
         print("（スキルの場所を %s に書きました：答えの図のスクリプトがここからスキルを読む）" % (Path(a.work) / livelib.SKILL_FILE))
+    if livelib.place_ans_figs(a.work):
+        print("（答えの図のスクリプトのひな形を %s に置きました：略図はここに描く）" % (Path(a.work) / "ans_figs.py"))
     if a.start:
         if not a.request:
             sys.exit("--start には --request <依頼の言語> を付ける（依頼文の言語）")

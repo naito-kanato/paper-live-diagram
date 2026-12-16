@@ -17,7 +17,11 @@
     /                     HTML（build_html.py で作ったもの。開くたびに、いまのファイルを出す）
     /live/state           答え（answers.json）と図（ans/）のいまの状態。変わるまで最大 20 秒待って返す（ページは、これをくり返し呼ぶ）
     /live/comments        GET：保存してあるコメント ／ POST：ページのコメントを 作業フォルダ/comments/live.json に保存
-                          （live.json があるのに読めないときは、どちらも 503。保存は上書きしない）
+                          （live.json があるのに読めないときは、どちらも 503。保存は上書きしない。
+                          POST は ?base=ページが最後に読んだ・書いた版（cv）を添え、いまの版と違えば 409 で断る：
+                          ページは読みこんで重ねてから送り直す。別のタブが先に保存した分を、上書きで消さない）
+    どの求めも ?work=作業フォルダの印（ページの DOC.work）を添え、このサーバーのものと違えば断る（state は live 0・other 1、
+    comments は 421）。同じ番地で前に動いていた、別の作業フォルダのライブのタブが、コメントを混ぜないように
     /live/ans/名前        答えの図（ans/名前.png・ans/名前.js）
     /live/jsfig.js        動かせる図の部品（assets/jsfig.js）
 
@@ -28,6 +32,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import signal
 import socket
 import subprocess
@@ -94,6 +99,31 @@ class Live:
         self.wait_t = 0.0       # 待ち受け（live_wait.py）が最後に知らせてきた時刻
         self.bad = set()        # あるのに読めないファイルの名前（サーバーの出力と、ページの「ライブ」の行に出す）
         self.outside = set()    # answers.json の図のうち、ans/ の外を指すもの（出さない。サーバーの出力に1回だけ）
+        self.wid = livelib.work_id(self.work)
+        self._hw = (None, None)  # 出している HTML の時刻と大きさ → その HTML に入っている作業フォルダの印
+
+    def html_wid(self):
+        """出している HTML に入っている作業フォルダの印（DOC.work。前の版で作った HTML には無いので None）"""
+        k = stat_key(self.html)
+        if self._hw[0] != k:
+            wid = None
+            try:
+                m = re.search(rb"const DOC=(\{.*?\});\s*$", self.html.read_bytes(), re.M)
+                wid = (json.loads(m.group(1).decode("utf-8")).get("work") if m else None) or None
+            except (OSError, ValueError, AttributeError):
+                pass
+            self._hw = (k, wid)
+        return self._hw[1]
+
+    def mine(self, q):
+        """求めが、この作業フォルダのページからか（?work= の印で照らす）。印は、いまの場所から作ったものか、出している HTML に
+        入っているもの（作ったあとで作業フォルダを動かした）。印の無い求め（前の版で作った HTML のページ）は、出している HTML にも
+        印が無いときだけ受ける"""
+        w = (q.get("work") or [None])[0]
+        hw = self.html_wid()
+        if w is None:
+            return hw is None
+        return w in (self.wid, hw)
 
     def attend(self):
         """AI がライブに付いているか：待ち受けが動いている、または、答えを書いている最中（控えの時刻が新しい）。
@@ -215,14 +245,22 @@ class Live:
             d = self._read_live()
         return d if livelib.valid_export(d, self.doc) else None
 
-    def save_comments(self, d):
+    def save_comments(self, d, base=None):
         """ページのコメントを保存する。今の live.json があるのに読めなければ Unreadable で、書かない
         （ページはそれを読みこめていないので、上書きすると、ページに無いコメントが消える。ページは 503 を受けて、
-        読めるようになってから読みこんで重ねてから送り直す）"""
+        読めるようになってから読みこんで重ねてから送り直す）。
+        base（ページが最後に読んだ・書いた版）が、いまの版と違えば Stale で、書かない（そのあいだに別のタブが保存した。
+        ページは 409 を受けて、読みこんで重ねてから送り直す）。base の無い保存（前の版のページ）は、今までどおり書く"""
         with self.lock:
             self._read_live()
+            if base is not None and base != self.cv():
+                raise Stale(self.cv())
             livelib.write_atomic(self.live_path, json.dumps(d, ensure_ascii=False, indent=1))
             return self.cv()
+
+
+class Stale(Exception):
+    """ページが送ってきた版（base）が、いまの live.json の版と違う"""
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -273,6 +311,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/live/state":
             if (q.get("doc") or [live.doc])[0] != live.doc:
                 return self.reply(200, {"live": 0, "doc": live.doc})
+            if not live.mine(q):        # 同じ論文の、別の作業フォルダのページ（言語違い・写し）
+                return self.reply(200, {"live": 0, "doc": live.doc, "other": 1})
             have = (q.get("v") or [""])[0]
             try:
                 wait = min(WAIT_MAX, max(0.0, float((q.get("wait") or ["0"])[0])))
@@ -285,6 +325,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, {"live": 1, "doc": live.doc, "v": have, "same": 1})
             return self.reply(200, live.snapshot())
         if path == "/live/comments":
+            if not live.mine(q):
+                return self.reply(421, {"error": "別の作業フォルダのページです", "other": 1})
             try:
                 return self.reply(200, {"cv": live.cv(), "data": live.comments()})
             except livelib.Unreadable:
@@ -311,8 +353,10 @@ class Handler(BaseHTTPRequestHandler):
         live = self.server.live
         if not self.local() or self.headers.get("Origin") is None:
             return self.reply(403, {"error": "local only"})
-        if urlparse(self.path).path != "/live/comments":
+        u = urlparse(self.path)
+        if u.path != "/live/comments":
             return self.reply(404, {"error": "not found"})
+        q = parse_qs(u.query, keep_blank_values=True)
         if "application/json" not in (self.headers.get("Content-Type") or ""):
             return self.reply(415, {"error": "json only"})
         try:
@@ -328,8 +372,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(400, {"error": "json"})
         if not livelib.valid_export(d, live.doc):
             return self.reply(400, {"error": "この論文（%s）のコメントではありません" % live.doc})
+        if not live.mine(q):
+            return self.reply(421, {"error": "別の作業フォルダのページです（上書きしていません）", "other": 1})
         try:
-            cv = live.save_comments(d)
+            cv = live.save_comments(d, (q.get("base") or [None])[0])
+        except Stale as e:
+            return self.reply(409, {"error": "別のタブが先に保存しました（上書きしていません）", "cv": e.args[0]})
         except livelib.Unreadable:
             return self.reply(503, {"error": "%s が読めません（上書きしていません）" % livelib.LIVE_NAME})
         except OSError as e:
@@ -352,16 +400,31 @@ class Server6(Server):
     address_family = socket.AF_INET6
 
 
-def find_html(work, doc):
-    """作業フォルダの1つ上（出力フォルダ）から、この論文の HTML を探す（いちばん新しいもの）"""
+def find_html(work, doc, other=False):
+    """作業フォルダの1つ上（出力フォルダ）から、この論文の HTML を探す（いちばん新しいもの）。
+    この作業フォルダの印（DOC.work）の入った HTML を先に。無ければ、印の無い HTML（前の版で作った物）か、
+    隣の作業フォルダの物でない印の HTML（作業フォルダと HTML を一緒に写した物。印は写す前の場所のまま）。
+    隣の作業フォルダの印の HTML（同じ論文を別の言語で頼んだ物）は選ばない。other=True なら、その選ばなかった HTML を返す（知らせる用）"""
+    work = Path(work).resolve()
     mark = ("const DOC=" + json.dumps({"id": doc}, ensure_ascii=False)[:-1]).encode("utf-8")
-    hits = []
-    for p in Path(work).resolve().parent.glob("*.html"):
+    wid = livelib.work_id(work)
+    near = set()                    # 隣の作業フォルダ（paper.json のあるフォルダ）の印
+    try:
+        near = {livelib.work_id(d) for d in work.parent.iterdir() if d.is_dir() and d != work and (d / "paper.json").exists()}
+    except OSError:
+        pass
+    own, rest, others = [], [], []
+    for p in work.parent.glob("*.html"):
         try:
-            if mark in p.read_bytes():
-                hits.append(p)
+            b = p.read_bytes()
         except OSError:
-            pass
+            continue
+        if mark not in b:
+            continue
+        m = re.search(rb'const DOC=\{[^\n]*?"work": "([0-9a-f]+)"', b)
+        w = m.group(1).decode() if m else None
+        (own if w == wid else others if w in near else rest).append(p)
+    hits = others if other else (own or rest)
     return max(hits, key=lambda p: p.stat().st_mtime) if hits else None
 
 
@@ -455,7 +518,7 @@ def stop(a, work, doc):
     rec = livelib.read_json(work / RUN_NAME, {}) or {}
     if isinstance(rec, dict) and rec.get("port"):
         ports.append(int(rec["port"]))
-    ports.append(livelib.default_port(doc))
+    ports.append(livelib.default_port(work))
     for port in dict.fromkeys(ports):
         h = hello(port)
         if not same_live(h, doc, work):
@@ -493,7 +556,7 @@ def main():
     doc = livelib.doc_id(work)
     if a.stop:
         sys.exit(stop(a, work, doc))
-    port = a.port or livelib.default_port(doc)
+    port = a.port or livelib.default_port(work)
     if a.detach:
         sys.exit(detach(a, work, doc, port))
     url = "http://localhost:%d/" % port
@@ -505,7 +568,9 @@ def main():
         sys.exit("ポート %d は、別のライブ（%s・%s）が使っています。--port で別の番号を指定する。" % (port, h.get("doc"), h.get("work")))
     html = Path(a.html) if a.html else find_html(work, doc)
     if not html or not html.exists():
-        sys.exit("この論文（%s）の HTML が見つかりません。先に build_html.py で作るか、--html で場所を指定する。" % doc)
+        other = None if a.html else find_html(work, doc, other=True)
+        sys.exit("この論文（%s）の、この作業フォルダの HTML が見つかりません。先に build_html.py で作るか、--html で場所を指定する。%s"
+                 % (doc, "（隣の作業フォルダ（同じ論文の別の言語など）の HTML ならある：%s。そちらは使わない）" % other.name if other else ""))
 
     # はじめてのとき：いちばん新しい書き出しを、ライブのコメントの出発点にする
     lp = livelib.live_path(work)
@@ -552,7 +617,7 @@ def main():
         print("  コメント %d 件・まだ答えのないもの %d 件%s" % (len(cs), len(todo), "（%s）" % "・".join(todo[:12]) if todo else ""))
     wait = 'python "%s" "%s"' % (Path(__file__).with_name("live_wait.py"), a.work)
     print("  待つ: %s（終わりの知らせが来る道具）" % wait)
-    print("        %s --timeout 480（知らせが来ない道具。「まだ来ていません」と出たら、同じ命令をもう一度）" % wait)
+    print("        %s --timeout <秒>（知らせが来ない道具。秒は guide.py live 始める（B）。「まだ来ていません」と出たら、同じ命令をもう一度）" % wait)
     sys.stdout.flush()
 
     def on_term(*_):      # --stop（SIGTERM）で止められたとき

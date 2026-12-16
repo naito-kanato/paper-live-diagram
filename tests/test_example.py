@@ -53,8 +53,8 @@ def test_example_builds_with_current_scripts(tmp_path):
     # 参考文献 118 件に番号があり、本文の [41] がつながる
     assert sorted(map(int, c["REFS"])) == list(range(1, 119))
     assert re.search(r'\[<a class="cite" href="#b\d+">41</a>\]', page)
-    # リポジトリの HTML は、今のスクリプトで作ったものと同じ（作った時刻だけが違う）
-    same = lambda s: re.sub(r'"built": \d+', '"built": 0', s)
+    # リポジトリの HTML は、今のスクリプトで作ったものと同じ（作った時刻と、作業フォルダの場所の印だけが違う）
+    same = lambda s: re.sub(r'"work": "[0-9a-f]+"', '"work": ""', re.sub(r'"built": \d+', '"built": 0', s))
     assert same(page) == same((EX / HTML_NAME).read_text(encoding="utf-8")), "見本の HTML を作り直す（examples/README.md）"
 
 

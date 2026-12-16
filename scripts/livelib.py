@@ -29,9 +29,30 @@ def doc_id(work):
     return (data.get("meta") or {}).get("short") or re.sub(r"[^\w.-]+", "_", Path(data.get("pdf", "paper")).stem)
 
 
-def default_port(doc):
-    """論文ごとに決まったポート（8700〜8899）。毎回同じ番地になるので、ブラウザが覚えた表示の設定がそのまま使える"""
-    return 8700 + zlib.crc32(doc.encode("utf-8")) % 200
+def page_key(work):
+    """ページの鍵：論文の ID に、依頼の言語（日本語のほか）を足したもの。ブラウザのコメントの保存の鍵と、既定のポートに使う。
+    同じ論文を日本語と英語で頼んだ2つの作業フォルダは、ID が同じなので、ID だけで分けると、ブラウザの保存とポートを分け合い、
+    片方のページのコメントがもう片方の live.json に混ざった。日本語の依頼は ID のまま（前の版の保存とポートを変えない）"""
+    import lang
+    doc = doc_id(work)
+    try:
+        req = lang.plan(work)["request"]
+    except ValueError:          # settings.json が読めない：日本語の依頼として扱う（next_step.py と同じ。そちらが読めないと出す）
+        req = lang.DEFAULT_REQUEST
+    return doc if req == lang.DEFAULT_REQUEST else "%s.%s" % (doc, req)
+
+
+def work_id(work):
+    """作業フォルダの印（場所から作る）。build_html.py がページに入れ（DOC.work）、ページがライブのサーバーに送り、サーバーが
+    自分の作業フォルダの印と照らす。違うページ（同じ番地で前に動いていた、別の作業フォルダのライブのタブ）からの保存・読み出しは断る。
+    論文の ID・言語が同じ写し（試しの作業フォルダ）とも分かれる。ライブのページのブラウザの保存の鍵にも入れる"""
+    return hashlib.md5(str(Path(work).resolve()).lower().encode("utf-8")).hexdigest()[:10]
+
+
+def default_port(work):
+    """作業フォルダごとに決まったポート（8700〜8899。ページの鍵から）。毎回同じ番地になるので、ブラウザが覚えた表示の設定がそのまま使える。
+    200 の番号なので、別の論文と重なることはある（重なれば、あとから始めたほうが --port で別の番号にするよう言う）"""
+    return 8700 + zlib.crc32(page_key(work).encode("utf-8")) % 200
 
 
 def live_path(work):
@@ -70,11 +91,12 @@ def working_time(work):
         return 0.0
 
 
-def touch_working(work, max_age=7200):
-    """ライブの最中なら、控えの時刻を今にする（答えを取りこんだ＝AI がまだ付いている）。ライブでなければ何もしない"""
+def touch_working(work, max_age=7200, done=()):
+    """ライブの最中なら、控えの時刻を今にする（答えを取りこんだ＝AI がまだ付いている）。ライブでなければ何もしない。
+    done（いま答えを取りこんだキー）は控えから外す（答えたコメントを「いま答えている」と残さない）"""
     t = working_time(work)
     if t and time.time() - t < max_age:
-        write_working(work, read_working(work))
+        write_working(work, [k for k in read_working(work) if k not in set(done)])
         return True
     return False
 
@@ -241,6 +263,22 @@ def note_skill(work):
         if p.exists() and p.read_text(encoding="utf-8").strip() == here:
             return False
         p.write_text(here + "\n", encoding="utf-8")
+        return True
+    except OSError:
+        return False
+
+
+def place_ans_figs(work):
+    """作業フォルダに、答えの図のスクリプト W/ans_figs.py が無ければ、ひな形（assets/ans_figs_start.py）を写して置く。置いたら True。
+    あれば触らない（描いた図の関数が入っている）。前は、写すのが手順書の1行（figures.md）だけで、読まずに答え始めた担当には
+    ans_figs.py が無く、略図を描けずに動かせる図だけを作った（英語の作業フォルダ）。next_step.py が走るたびに確かめる"""
+    work = Path(work)
+    dst = work / "ans_figs.py"
+    if not work.is_dir() or dst.exists():
+        return False
+    src = Path(__file__).resolve().parent.parent / "assets" / "ans_figs_start.py"
+    try:
+        dst.write_bytes(src.read_bytes())
         return True
     except OSError:
         return False

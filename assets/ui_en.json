@@ -160,5 +160,7 @@
  " 件は出していません。": " malformed comments are not shown.",
  "形の合わない ": "Skipped ",
  " 件は入れていません。": " malformed comments.",
- "⚠ コメントが大きすぎて、作業フォルダに保存できません（図を囲んだ追加のコメントの絵が多い）。「⋯」の「書き出し」でファイルに残してください。": "⚠ The comments are too large to save in the work folder (many pictures from marked figures). Use “Export” under “⋯” to keep them in a file."
+ "⚠ コメントが大きすぎて、作業フォルダに保存できません（図を囲んだ追加のコメントの絵が多い）。「⋯」の「書き出し」でファイルに残してください。": "⚠ The comments are too large to save in the work folder (many pictures from marked figures). Use “Export” under “⋯” to keep them in a file.",
+ "⚠ この番地では、別の作業フォルダのライブ（同じ論文の別の言語・写し）が動いています。このページのコメントは、そちらに送らず、このブラウザに残します。チャットで AI に、このページのライブを始め直すよう伝えてください。": "⚠ A live session of another work folder (the same paper in another language, or a copy) is running at this address. Your comments on this page are not sent there and stay in this browser. Ask the AI in the chat to restart the live session for this page.",
+ "この番地では、別の作業フォルダのライブが動いています。コメントはこのブラウザに残ります。": "A live session of another work folder is running at this address. Your comments stay in this browser."
 }
