@@ -225,7 +225,7 @@ main{position:relative}
     <h2>できること</h2>
     <p>論文の PDF を AI エージェント（Codex や Claude Code など）に渡して、「全文訳して、読める HTML にして」と頼みます。原文（PDF から取り出した全文）と訳（全文）・図・式が入った HTML ができ、
       ページを開いたまま書いたコメントに、AI がそのページで答えます。</p>
-    <figure><img src="docs/flow.gif" alt="頼む一言から、AI が設定を一度だけ伝え、AI の問い（土台の問いが先）が入った完成のページで原文と訳を切り替え、「完成品ができました」と伝えてから問いに1件ずつ答え、読む人が文を選んで・図を囲んでコメントすると、動かせる図つきの答えが開いたページに出るまで（動く絵）"><figcaption>使う流れ。画面は、同梱の見本（重力波の初観測の論文：Abbott et al., Phys. Rev. Lett. 116, 061102 (2016)、CC BY 3.0）を、ライブで開いて撮ったものです。読む人のコメントへの答えは、回答の担当がその場で書きました。</figcaption></figure>
+    <figure><img src="docs/flow.gif" alt="頼む一言から、AI が読む人の詳しさを1問だけボタンで聞いて設定を一度だけ伝え、AI の問い（土台の問いが先）が入った完成のページで原文と訳を切り替え、「完成品ができました」と伝えてから問いに1件ずつ答え、読む人が文を選んで・図を囲んでコメントすると、動かせる図つきの答えが開いたページに出るまで（動く絵）"><figcaption>使う流れ。画面は、同梱の見本（重力波の初観測の論文：Abbott et al., Phys. Rev. Lett. 116, 061102 (2016)、CC BY 3.0）を、ライブで開いて撮ったものです。読む人のコメントへの答えは、回答の担当が書いたものを、開いたページに入れて撮りました。</figcaption></figure>
     <div class="feats">
       <div><b>原文は打ち直さない</b><p>PDF の文字の層をスクリプトで取り出し、AI は読む順・段落の切れ目・崩れた分数などの直しだけを書きます。打ち直すと誤字と抜けが入るためです。</p></div>
       <div><b>訳は段落ごとに1対1</b><p>要約・省略・段落の統合をしません。切り替えても、同じ段落が同じ場所に出ます。訳のあとに、スクリプトが原文と突き合わせます。</p></div>
@@ -239,7 +239,7 @@ main{position:relative}
         <figure><figcaption class="cap-top">原文（一覧は閉じた所）。左上のボタン（T キー）で日本語訳に切り替えます。</figcaption><img src="docs/screenshot-original.png" alt="原文の表示" loading="lazy"></figure>
         <figure><figcaption class="cap-top">日本語訳。段落の右の ⇄ で、その段落だけ原文と並べて見られます。</figcaption><img src="docs/screenshot-translation.png" alt="日本語訳の表示" loading="lazy"></figure>
         <figure><figcaption class="cap-top">AI の土台の問い（#3「本物だ」と言える確かさ）と、略図つきの答え（横の一覧）。出典は答えの下の閉じた折りたたみ。</figcaption><img src="docs/screenshot-answer-figure.png" alt="AI の土台の問いと、略図つきの答え" loading="lazy"></figure>
-        <figure><figcaption class="cap-top">組んだ数式と、▶ とつまみで動かせる図の付いた答え（土台の問い #2）。</figcaption><img src="docs/screenshot-interactive.png" alt="動かせる図と、組んだ式の答え" loading="lazy"></figure>
+        <figure><figcaption class="cap-top">組んだ数式と、▶ とつまみで動かせる図の付いた答え（土台の問い #2）。</figcaption><img src="docs/screenshot-interactive.png" alt="▶ と時間のつまみで動かせる図と、組んだ式の答え" loading="lazy"></figure>
       </div>
     </details>
   </div>
@@ -280,7 +280,7 @@ main{position:relative}
     <p>Give a paper PDF to an AI agent (such as Codex or Claude Code) and ask it to "make a readable HTML of this paper". You get one HTML page with the original text (the whole text, extracted from the PDF), the figures and the equations, and a full translation when the paper is in another language than your request.
       With the page open, comments you write there are answered on that same page.</p>
     <p>The page follows the language of your request: an English paper requested in English gets no translation, a Japanese paper requested in English is translated into English. The page is labeled in English or Japanese (a request in another language gives English labels and a translation into that language). The instructions for the agent are written in Japanese.</p>
-    <figure><img src="docs/flow-en.gif" alt="From the request (an English paper asked in English, so no translation): the AI states its settings once, the finished page already holds the AI's own questions (foundation questions first), the AI says the page is ready and answers them one by one, the reader selects a sentence and boxes part of a figure to comment, and the answers appear on the open page with an interactive diagram (animated)"><figcaption>How it goes. The screens are the bundled example paper (the first observation of gravitational waves: Abbott et al., Phys. Rev. Lett. 116, 061102 (2016), CC BY 3.0), made from an English request and opened live. The answers to the reader's comments were written on the spot by the answering agent.</figcaption></figure>
+    <figure><img src="docs/flow-en.gif" alt="From the request (an English paper asked in English, so no translation): the AI asks one button question about how familiar the reader is and states its settings once, the finished page already holds the AI's own questions (foundation questions first), the AI says the page is ready and answers them one by one, the reader selects a sentence and boxes part of a figure to comment, and the answers appear on the open page with an interactive diagram (animated)"><figcaption>How it goes. The screens are the bundled example paper (the first observation of gravitational waves: Abbott et al., Phys. Rev. Lett. 116, 061102 (2016), CC BY 3.0), made from an English request and opened live. The answers to the reader's comments were written by the answering agent and fed into the open page for the recording.</figcaption></figure>
     <div class="feats">
       <div><b>Text, never retyped</b><p>A script extracts the text layer of the PDF; the AI only writes fixes such as reading order, paragraph breaks and broken fractions. Retyping would bring in typos and gaps.</p></div>
       <div><b>One translation per paragraph</b><p>No summarizing, skipping or merging of paragraphs. When you switch, each paragraph stays in the same place. After translating, a script checks the translation against the original.</p></div>
@@ -294,7 +294,7 @@ main{position:relative}
         <figure><figcaption class="cap-top">The original (comment list closed). Switch to the Japanese translation with the button at the top left (T key).</figcaption><img src="docs/screenshot-original.png" alt="The original text" loading="lazy"></figure>
         <figure><figcaption class="cap-top">The Japanese translation. ⇄ to the right of a paragraph shows that paragraph next to the original.</figcaption><img src="docs/screenshot-translation.png" alt="The Japanese translation" loading="lazy"></figure>
         <figure><figcaption class="cap-top">One of the AI's foundation questions (#3, how sure "real" is) and its answer with a schematic (in the side list). Sources sit in a closed fold under the answer.</figcaption><img src="docs/screenshot-answer-figure.png" alt="An AI foundation question and its answer with a schematic" loading="lazy"></figure>
-        <figure><figcaption class="cap-top">An answer with typeset math and a diagram you can play (▶) and drag (foundation question #2).</figcaption><img src="docs/screenshot-interactive.png" alt="An answer with typeset math and an interactive diagram" loading="lazy"></figure>
+        <figure><figcaption class="cap-top">An answer with typeset math and a diagram you can play (▶) and drag (foundation question #2).</figcaption><img src="docs/screenshot-interactive.png" alt="An answer with typeset math and an interactive diagram with a play button and a time slider" loading="lazy"></figure>
       </div>
     </details>
   </div>

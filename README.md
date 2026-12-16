@@ -4,7 +4,7 @@
 
 **Live diagrams for the papers you read.** An agent skill (Codex, Claude Code, Antigravity, GitHub Copilot, Gemini CLI) that turns a paper PDF into one HTML page: the original text and a full translation paired paragraph by paragraph, the figures, and comments. If the paper and your request are in the same language, nothing is translated; otherwise the paper is translated into the language of your request. Comment on a sentence or drag over part of a figure, and the AI answers on the same page, with a schematic or an interactive diagram you can play with. The page is handed over live by default (an address (URL) plus the HTML file path): with the page open, your comment reaches the agent as you write it, and the answer appears without reloading.
 
-![From a paper PDF and one request (an English paper asked in English, so no translation): the AI states its settings once, the PDF comes out as this skill's HTML page (full text, figures, contents), the page already holds the AI's own questions (foundation questions first), the AI says the page is ready and answers them one by one on the open page, the reader selects a sentence and boxes part of a figure to comment, and the answers appear on the page with an interactive diagram whose slider is moved (the example paper, animated)](docs/flow-en.gif)
+![From a paper PDF and one request (an English paper asked in English, so no translation): the AI asks one button question about how familiar the reader is and states its settings once, the PDF comes out as this skill's HTML page (full text, figures, contents), the page already holds the AI's own questions (foundation questions first), the AI says the page is ready and answers them one by one on the open page, the reader selects a sentence and boxes part of a figure to comment, and the answers appear on the page with an interactive diagram whose slider is moved (the example paper, animated)](docs/flow-en.gif)
 
 Version 0.2.0 (2026-12-15). **[Download the latest release](https://github.com/naito-kanato/paper-live-diagram/releases/latest/download/paper-live-diagram.zip)** (a work folder with the skill installed). Changes: [CHANGELOG.md](CHANGELOG.md) (in Japanese).
 
@@ -14,9 +14,9 @@ How to use: **[how_to_use.html](how_to_use.html)** (download it and open it in a
 
 ## What it does
 
-![The Japanese translation with the comment list open: one of the AI's foundation questions (how sure "real" is) and its answer with a schematic](docs/screenshot-answer-figure.png)
+![The page opened live: the Japanese translation with the comment list open, showing one of the AI's foundation questions (how sure "real" is) and its answer with a schematic](docs/screenshot-answer-figure.png)
 
-![An answer with typeset math and an interactive diagram with sliders](docs/screenshot-interactive.png)
+![An answer with typeset math and an interactive diagram with a play button and a time slider](docs/screenshot-interactive.png)
 
 These pages are from the example in [examples/](examples/README.md): the first observation of gravitational waves (Abbott et al., *Phys. Rev. Lett.* **116**, 061102 (2016), CC BY 3.0), with the AI's 18 questions (3 of them foundation questions) and their answers.
 

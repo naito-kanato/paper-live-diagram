@@ -8,7 +8,7 @@ B. P. Abbott et al., "Observation of Gravitational Waves from a Binary Black Hol
 |---|---|
 | ![原文の表示](../docs/screenshot-original.png) | ![日本語訳の表示](../docs/screenshot-translation.png) |
 | **土台の問いと略図の答え** | **動かせる図の答え** |
-| ![土台の問い #3 と、略図つきの答え](../docs/screenshot-answer-figure.png) | ![土台の問い #2 と、▶ で動く図の答え](../docs/screenshot-interactive.png) |
+| ![土台の問い #3 と、略図つきの答え](../docs/screenshot-answer-figure.png) | ![土台の問い #2 と、▶ と時間のつまみで動く図の答え](../docs/screenshot-interactive.png) |
 
 ### 何が見えるか
 
