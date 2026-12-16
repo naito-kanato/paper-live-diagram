@@ -539,6 +539,43 @@ def test_server_puts_comments_into_the_html_when_quiet(copy_built, monkeypatch):
     assert [c["id"] for c in seed()] == ["c2"]
 
 
+def test_answers_go_into_the_html_copy(copy_built, monkeypatch):
+    """答えを取りこむと、HTML の写し（ANS・FIGS・ANST・FIGWH と動かせる図の <script>）にも入る：ライブのサーバーが動いていなければ
+    answers_add.py がすぐ、動いていれば、サーバーがコメントと同じく少し間を置いて（止めるときも）。答えの記録（answers_log.json）は
+    書かない（作り直しの区切り）。新しい答えは「今回の回答」（いちばん新しい時刻）になる。ファイルで開いたページ（読むだけ・
+    Firefox・Safari のファイルで書ける形）で、作り直さなくても答えが出るように（前は作り直したときにしか入らなかった）"""
+    sys.path.insert(0, str(SCRIPTS))
+    import live_server as ls
+    work, html = copy_built["work"], copy_built["html"]
+    const = lambda name: json.loads(re.search(r"^const %s=(.*?);$" % name, html.read_text(encoding="utf-8"), re.M).group(1))
+    log0 = (work / "answers_log.json").read_text(encoding="utf-8") if (work / "answers_log.json").exists() else None
+    (work / "ans").mkdir(exist_ok=True)
+    (work / "ans" / "swing.png").write_bytes(ls.PING_PNG)
+    (work / "ans" / "swing.js").write_text("window.__swing_fig__=1;</script>", encoding="utf-8")
+    write_json(work / "answers_add.json", {"#1": {"text": "すぐ入る答え。", "fig": "ans/swing.png", "js": "ans/swing.js", "alt": "振れの図"}})
+    r = run("answers_add.py", work)
+    assert "HTML に入れた" in r.out, r.out
+    t = html.read_text(encoding="utf-8")
+    assert const("ANS")["#1"]["text"] == "すぐ入る答え。" and const("FIGS")["ans/swing.png"].startswith("data:image/png;base64,")
+    assert const("FIGWH")["ans/swing.png"] == [1, 1] and "window.__swing_fig__=1;<\\/script>" in t
+    assert const("ANST")["#1"] == max(const("ANST").values())
+    log1 = (work / "answers_log.json").read_text(encoding="utf-8") if (work / "answers_log.json").exists() else None
+    assert log1 == log0
+    assert ls.build_html.put_copy(html, work, SHORT) == (False, False)        # 同じなら書かない
+    # ライブのサーバー：answers.json が変わったら、静かになってから入れる。入れただけの書き換えは「作り直した」と知らせない
+    live = ls.Live(work, SHORT, html)
+    t0 = live.html_t()
+    a = json.loads((work / "answers.json").read_text(encoding="utf-8"))
+    a["#2"] = "あとの答え。"
+    write_json(work / "answers.json", a)
+    live.answers_tick()
+    live.flush_page()
+    assert "#2" not in const("ANS")
+    monkeypatch.setattr(ls, "HTML_QUIET", 0.0)
+    live.flush_page()
+    assert const("ANS")["#2"] == "あとの答え。" and live.html_t() == t0 and live.page_t == (0.0, 0.0)
+
+
 def test_file_page_is_read_only_and_moves_to_live():
     """ファイルで開いたページ（ライブでない）は読むだけ：コメントは HTML の中（SEED）から出し、書こうとすると「ライブで開いて」の案内。
     書き出し・⋯（コピー・読み込み）は出さない。このページのサーバーが動いていれば移る。ライブのページは書き出しを出さない

@@ -521,7 +521,7 @@ const FIGWH=%%FIGWH%%;
 const REFS=%%REFS%%;
 const SEED=%%SEED%%;   /* ページに入れたコメント（ライブの live.json・事前のコメント・見本の --comments）。ファイルで開いた読むだけのページはこれを出す。ライブのページは、このブラウザに保存がまだないときだけ使う */
 </script>
-%%JSFIG%%
+<!--jsfig-->%%JSFIG%%<!--/jsfig-->
 <script>
 (function(){
   'use strict';
@@ -1430,7 +1430,7 @@ const SEED=%%SEED%%;   /* ページに入れたコメント（ライブの live.
      ダウンロードのフォルダで窓を開く（startIn）。選んだフォルダは名前で確かめ、専用のフォルダでなければ同じ小窓で知らせて選び直す。
      選んだフォルダはこのブラウザ（IndexedDB）に1つ覚え、許可が切れたら、そう出して聞き直す。
      File System Access の無いブラウザ（Firefox・Safari）は「書き出し」1つだけ（同じ名前で、ダウンロードの直下へ。AI の道具は名前の形と
-     中身の印で拾う。答えは HTML を作り直して開き直すと出る）。保存はいつもこのブラウザにもする（失わない） */
+     中身の印で拾う。答えは、AI の answers_add.py が HTML に入れるので、開き直すと出る）。保存はいつもこのブラウザにもする（失わない） */
   const SKILL='paper-live-diagram',DL_SUB=SKILL+'-comments';
   const FST={dir:null,busy:false,dirty:false,st:'',figT:{}};
   function idb(){return new Promise((ok,ng)=>{const r=indexedDB.open('paper-comments',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>ng(r.error)})}

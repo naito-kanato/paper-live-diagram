@@ -151,6 +151,115 @@ def png_size(path):
     return None
 
 
+def answer_figs(work, answers, say=print):
+    """答えの図：埋めこむ図（{名前: data URL}）・図の大きさ（{名前: [幅, 高さ]}）・動かせる図の <script> の並び。
+    build_html.py（作り直し）と put_copy（取りこむたびの写し）が使う（同じ HTML の欄を、同じ作り方で埋める）"""
+    # 答えに付ける図（answers.json の {"text": …, "fig": "ans/xxx.png"}）。同じ図を複数の答えで使っても、埋め込むのは1回
+    # 図の大きさ（幅・高さ）も渡す：画像が読みこまれる前から場所を取っておけるので、一覧の位置がずれない
+    ans_figs, ans_wh = {}, {}
+    for key, val in answers.items():
+        name = val.get("fig") if isinstance(val, dict) else None
+        if not name or name in ans_figs:
+            continue
+        f = livelib.ans_file(work, name)      # ans/ の外を指す図は埋めこまない（作業フォルダの外のファイルが HTML に入る）
+        if f is None:
+            say("  ！答え %s の図は ans/ の外を指すので入れません: %s" % (key, name))
+        elif f.exists():
+            ans_figs[name] = data_uri(f)
+            wh = png_size(f)
+            if wh:
+                ans_wh[name] = wh
+        else:
+            say("  ！答え %s の図がありません: %s" % (key, work / name))
+
+    # 動かせる図（answers.json の "js": "ans/名前.js"）。部品（assets/jsfig.js）と、使っている図のスクリプトを入れる。
+    # 図ごとに別の <script> にする：1つに文法の誤りがあっても、ほかの図と本体は動く（その図は、止まった図 fig のまま出る）
+    js_files = []
+    for key, val in answers.items():
+        name = val.get("js") if isinstance(val, dict) else None
+        if not name or name in js_files:
+            continue
+        if livelib.ans_file(work, name) is None:
+            say("  ！答え %s の動かせる図は ans/ の外を指すので入れません: %s" % (key, name))
+        elif (work / name).exists():
+            js_files.append(name)
+            if not val.get("fig"):      # ライブで、確かめる前に出した図。HTML には出すが、確かめを促す
+                say("  ！答え %s の動かせる図は、まだ確かめていません: %s（jsfig_check.py で確かめ、answers_add.py --fig で止まった図を付ける）" % (key, name))
+        else:
+            say("  ！答え %s の動かせる図がありません: %s（止まった図を出す）" % (key, work / name))
+    js_html = ""
+    if js_files:
+        sc = lambda s: "<script>\n" + s.replace("</", "<\\/") + "\n</script>"
+        lib = Path(__file__).resolve().parent.parent / "assets" / "jsfig.js"
+        js_html = "\n".join([sc(lib.read_text(encoding="utf-8"))] + [sc((work / n).read_text(encoding="utf-8")) for n in js_files])
+    return ans_figs, ans_wh, js_files, js_html
+
+
+def answer_times(answers, log, fresh_t):
+    """答えごとの時刻（ページの ANST。いちばん新しい時刻の答えが「今回の回答」）：答えの記録（answers_log.json）の指紋が
+    今の答えと同じなら、その記録の時刻。違う・無い（前の作り直しのあとで足した・直した）なら fresh_t"""
+    out = {}
+    for k, v in answers.items():
+        r = log.get(k) if isinstance(log, dict) else None
+        out[k] = r["t"] if isinstance(r, dict) and r.get("t") and r.get("fp") == livelib.ans_fp(v) else fresh_t
+    return out
+
+
+JS_HEAD, JS_TAIL = "<!--jsfig-->", "<!--/jsfig-->"     # 動かせる図の <script> の欄（template.html。put_copy が書きかえる）
+JS = lambda o: json.dumps(o, ensure_ascii=False).replace("</", "<\\/")
+
+
+def _put_const(t, name, obj):
+    """HTML の「const 名前=…;」の値を obj にする。欄が無ければ None"""
+    i = t.find("\nconst %s=" % name)
+    if i < 0:
+        return None
+    i += len("\nconst %s=" % name)
+    try:
+        _, j = json.JSONDecoder().raw_decode(t, i)
+    except ValueError:
+        return None
+    return t[:i] + JS(obj) + t[j:]
+
+
+def put_copy(html, work, doc):
+    """HTML の写し（ファイルで開いたページが出すもの）を、正本（作業フォルダ）に合わせる：答え（ANS・FIGS・ANST・FIGWH と
+    動かせる図の <script>）と、ライブのコメント（comments/live.json があれば SEED に）。1回の書き換えにまとめる（HTML は図を
+    埋めこんだ数 MB のファイルで、同期は書き換えのたびに丸ごと送り直す）。原子的。答えの記録（answers_log.json）は書かない
+    （記録は作り直しの区切り。記録より後の答えは、answers.json の時刻で「今回の回答」になる）。
+    answers_add.py（ライブのサーバーが動いていないとき：すぐ）と live_server.py（コメントと同じく、少し間を置いて・止めるとき）が呼ぶ。
+    前は答えが作り直したときにしか入らず、ファイルで開いたページ（読むだけ・Firefox・Safari のファイルで書ける形）には出なかった。
+    戻り値：(書いたか, 前の版の HTML か)。前の版（答えの欄の無い HTML）は、コメントだけ合わせる（答えは作り直すと入る）。
+    HTML が読めなければ None。
+    answers.json・live.json があるのに読めなければ livelib.Unreadable（書かない）"""
+    work = Path(work)
+    try:
+        t0 = Path(html).read_text(encoding="utf-8")
+    except OSError:
+        return None
+    t = t0
+    lv = livelib.load_json(livelib.live_path(work), None)
+    if livelib.valid_export(lv, doc):
+        seed = [{k: v for k, v in c.items() if k not in ("page", "lost")} for c in lv.get("comments") or [] if isinstance(c, dict) and c.get("id")]
+        t = _put_const(t, "SEED", seed) or t
+    a, b = t.find(JS_HEAD), t.find(JS_TAIL)
+    old = a < 0 or b < a
+    if not old:
+        ap = work / "answers.json"
+        answers = livelib.load_json(ap, {})
+        answers = answers if isinstance(answers, dict) else {}
+        log = livelib.read_json(work / "answers_log.json", {}) or {}
+        logged = [r.get("t") for r in log.values() if isinstance(r, dict) and r.get("t")] if isinstance(log, dict) else []
+        fresh_t = max([time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(ap.stat().st_mtime))] + logged) if ap.exists() else ""
+        figs, wh, _, js_html = answer_figs(work, answers, say=lambda *_: None)
+        t = t[:a + len(JS_HEAD)] + js_html + t[b:]
+        for name, obj in (("ANS", answers), ("FIGS", figs), ("ANST", answer_times(answers, log, fresh_t)), ("FIGWH", wh)):
+            t = _put_const(t, name, obj) or t
+    if t != t0:
+        livelib.write_atomic(html, t)
+    return t != t0, old
+
+
 def main():
     ap = argparse.ArgumentParser(description="原文・訳・図・コメント機能つきの HTML を作る")
     ap.add_argument("work", help="作業フォルダ（paper.json がある所）")
@@ -365,44 +474,7 @@ def main():
         foot.append("<p>%s</p>" % T("訳に疑問がある所は原文に切り替えて確かめる（段落の右の ⇄ で、その段落だけ並べて見られる）。"))
     foot.append("</footer>")
 
-    # 答えに付ける図（answers.json の {"text": …, "fig": "ans/xxx.png"}）。同じ図を複数の答えで使っても、埋め込むのは1回
-    # 図の大きさ（幅・高さ）も渡す：画像が読みこまれる前から場所を取っておけるので、一覧の位置がずれない
-    ans_figs, ans_wh = {}, {}
-    for key, val in answers.items():
-        name = val.get("fig") if isinstance(val, dict) else None
-        if not name or name in ans_figs:
-            continue
-        f = livelib.ans_file(work, name)      # ans/ の外を指す図は埋めこまない（作業フォルダの外のファイルが HTML に入る）
-        if f is None:
-            print("  ！答え %s の図は ans/ の外を指すので入れません: %s" % (key, name))
-        elif f.exists():
-            ans_figs[name] = data_uri(f)
-            wh = png_size(f)
-            if wh:
-                ans_wh[name] = wh
-        else:
-            print("  ！答え %s の図がありません: %s" % (key, work / name))
-
-    # 動かせる図（answers.json の "js": "ans/名前.js"）。部品（assets/jsfig.js）と、使っている図のスクリプトを入れる。
-    # 図ごとに別の <script> にする：1つに文法の誤りがあっても、ほかの図と本体は動く（その図は、止まった図 fig のまま出る）
-    js_files = []
-    for key, val in answers.items():
-        name = val.get("js") if isinstance(val, dict) else None
-        if not name or name in js_files:
-            continue
-        if livelib.ans_file(work, name) is None:
-            print("  ！答え %s の動かせる図は ans/ の外を指すので入れません: %s" % (key, name))
-        elif (work / name).exists():
-            js_files.append(name)
-            if not val.get("fig"):      # ライブで、確かめる前に出した図。HTML には出すが、確かめを促す
-                print("  ！答え %s の動かせる図は、まだ確かめていません: %s（jsfig_check.py で確かめ、answers_add.py --fig で止まった図を付ける）" % (key, name))
-        else:
-            print("  ！答え %s の動かせる図がありません: %s（止まった図を出す）" % (key, work / name))
-    js_html = ""
-    if js_files:
-        sc = lambda s: "<script>\n" + s.replace("</", "<\\/") + "\n</script>"
-        lib = Path(__file__).resolve().parent.parent / "assets" / "jsfig.js"
-        js_html = "\n".join([sc(lib.read_text(encoding="utf-8"))] + [sc((work / n).read_text(encoding="utf-8")) for n in js_files])
+    ans_figs, ans_wh, js_files, js_html = answer_figs(work, answers)
 
     # 答えの記録（answers_log.json。答えの時刻の正本はここだけ）：答えごとに、どの作り直しで入ったか（fp＝その時の答えの指紋、
     # t＝その作り直しの時刻）。前の作り直しのあとで増えた・文が変わった答えに、今の時刻を付ける。
@@ -413,18 +485,10 @@ def main():
     #   「前からあるもの」にしていた。下書きは取りこむたびに書きかわるので、時刻の元にしない）
     log_path = work / "answers_log.json"
     log = json.loads(log_path.read_text(encoding="utf-8")) if log_path.exists() else {}
-    now, changed = time.strftime("%Y-%m-%dT%H:%M:%S"), False
-    for key, val in answers.items():
-        fp = livelib.ans_fp(val)
-        if key not in log or log[key].get("fp") != fp:
-            log[key] = {"fp": fp, "t": now}
-            changed = True
-    for key in [k for k in log if k not in answers]:
-        del log[key]
-        changed = True
-    if changed and answers:
-        log_path.write_text(json.dumps(log, ensure_ascii=False, indent=1), encoding="utf-8")
-    ans_t = {k: v["t"] for k, v in log.items() if v.get("t")}
+    ans_t = answer_times(answers, log, time.strftime("%Y-%m-%dT%H:%M:%S"))
+    new_log = {k: {"fp": livelib.ans_fp(v), "t": ans_t[k]} for k, v in answers.items()}
+    if new_log != log and answers:
+        log_path.write_text(json.dumps(new_log, ensure_ascii=False, indent=1), encoding="utf-8")
 
     seed = []
     seed_path = Path(a.comments) if a.comments else livelib.ai_export_path(work, doc_id)
@@ -450,7 +514,7 @@ def main():
         store_rel = work.name
     lab = lang.labels(lp)
     page_title = (plain(tja) + " — " if tja else "") + plain(title)
-    js = lambda o: json.dumps(o, ensure_ascii=False).replace("</", "<\\/")
+    js = JS
     rep = {
         "%%TITLE%%": html.escape(page_title),
         "%%SHORT%%": html.escape(meta.get("nav_title") or (plain(tja) if tja else plain(title))),

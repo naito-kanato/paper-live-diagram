@@ -22,7 +22,9 @@ answers_add.json の形（answers.json と同じ）:
       （根の問いの答えは、分野の前提・前の研究など論文の外の事実に立つので、出典を付けるのが前提）
     ⚠ キーが、いちばん新しい書き出しのどのコメントにも当たらない（番号の打ち間違いかもしれない）
 answers.json があるのに読めない（壊れた・同期中）ときは、確かめも取りこみもせずに止まる（前の答えを消さないため）。
-取りこんだあと、書き出しの中でまだ答えのないコメントの数を出す。0 になっていれば、build_html.py で作り直す。
+取りこんだあと、書き出しの中でまだ答えのないコメントの数を出す。
+答えは、HTML の写し（ファイルで開いたページが出すもの）にも入る：ライブのサーバーが動いていなければ、ここですぐ
+（build_html.put_copy）。動いていれば、サーバーがコメントと同じく少し間を置いて入れる（止めるときも）。
 
 あとから図を足す（ライブで、文を先に返したあと）:
     --fig キー 名前、または answers_add.json に文のない項目 {"#12": {"fig": "ans/名前.png", "alt": "…"}} を書く。
@@ -221,14 +223,27 @@ def main():
     except OSError:
         live = False
     print("取りこみ: %s（全部で %d 件）" % (ans_path, len(answers)))
-    import live_server      # サーバーが動いていなければ、ここで窓口（ダウンロードの専用フォルダ）へ答えを写す（動いていれば、サーバーが写す）
+    import build_html
+    import live_server      # サーバーが動いていなければ、ここで HTML の写しと窓口（ダウンロードの専用フォルダ）へ答えを写す（動いていれば、サーバーが写す）
     import live_wait
     doc = livelib.doc_id(work)
-    if not live_wait.alive(livelib.default_port(work), doc, work):
+    copied = None
+    if live_wait.alive(livelib.default_port(work), doc, work):
+        print("ライブのページにはすぐ出る（HTML の写しには、サーバーが少し間を置いて入れる）")
+    else:
+        html = live_server.find_html(work, doc)
         try:
-            for m in live_server.sync_window(work, doc, live_server.find_html(work, doc), pull=False):
+            r = build_html.put_copy(html, work, doc) if html else None
+            if r and r[1]:
+                print("！%s は前の版の build_html.py で作った HTML なので、答えを入れられない（check.py → build_html.py で作り直すと入る）" % html.name)
+            elif r:
+                copied = html
+                print("HTML に入れた：%s（開き直すと出る）" % html.name)
+            for m in live_server.sync_window(work, doc, html, pull=False):
                 print(m)
-        except (livelib.Unreadable, OSError):
+        except livelib.Unreadable as e:
+            print("！%s が読めないので、HTML に答えを入れていない（直してから、もう一度 answers_add.py か build_html.py）" % e)
+        except OSError:
             pass
     # 取りこんだ answers_add.json は消す（中身は answers.json に入った。残すと、次の答えを書くときに前の答えが混ざる・
     # 取りこみ済みかが分からない）。--file で渡したファイル（ユーザーの物かもしれない）は消さない
@@ -250,7 +265,7 @@ def main():
         else:
             print("書き出しのコメントは全部答え済み。%s" % (
                 "ライブのページには、もう出ている（作り直しは区切りで、頼んだ側が：guide.py live 区切りと終わり方）" if live
-                else "check.py → build_html.py で作り直す"))
+                else "HTML にも入っている（開き直すと出る）" if copied else "check.py → build_html.py で作り直す"))
 
 
 if __name__ == "__main__":

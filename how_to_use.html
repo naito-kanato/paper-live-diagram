@@ -505,7 +505,7 @@ main{position:relative}
         <div class="say"><span>ライブで答えて</span></div></li>
       <li><b>コメントを書く</b>書いたコメントは、そのまま作業フォルダの <code>comments/live.json</code>（正本）に保存され、AI に届きます。「書き出し」は押さなくてかまいません。</li>
       <li><b>答えを読む</b>答えはページに自動で出ます。再読み込みも要りません。コマンドの終わりに知らせが来ないエージェントでは、AI が待っていないことがあるので、そのときは「ライブで」と言ってください。</li>
-      <li><b>終える</b>区切りで AI が HTML を作り直すと、ライブで足した答えと図も全部入ります（ページに「新しい版を読みこむ」のボタンが出ます）。終えるときは AI がサーバーを止めます。止めたあとに書いたコメントはブラウザに残り、次に始めたときに保存されます。</li>
+      <li><b>終える</b>ライブで足した答えと図は、少し間を置いて HTML にも入ります。区切りで AI が HTML を作り直すと、ページに「新しい版を読みこむ」のボタンが出ます。終えるときは AI がサーバーを止めます。止めたあとに書いたコメントはブラウザに残り、次に始めたときに保存されます。</li>
     </ol>
     <p>サーバーはこの PC の中（127.0.0.1）からしかつながらず、ほかのサイトのページからの書き込みは断ります。</p>
   </div>
@@ -518,7 +518,7 @@ main{position:relative}
       <thead><tr><th>ブラウザ</th><th>すること</th></tr></thead>
       <tbody>
         <tr><td>Chrome・Edge</td><td>最初にコメントを保存したとき、「次に開く窓で『paper-live-diagram-comments』を選んで『フォルダーの選択』を押してください」と出ます。OK を押すと、ダウンロードのフォルダで窓が開きます（このフォルダは AI が作っておきます。見当たらないとき（別の PC など）は、窓の「新しいフォルダー」で同じ名前に作って選びます）。ほかのフォルダは選べません。以後は自動で保存され、答えも開いたままのページに出ます。許可が切れたら、そうページに出るので「許可する」を押します。</td></tr>
-        <tr><td>Firefox・Safari</td><td>書き終えたら「書き出し」を押します（ダウンロードフォルダに保存されます）。答えは、AI が作り直した HTML を開き直すと出ます。</td></tr>
+        <tr><td>Firefox・Safari</td><td>書き終えたら「書き出し」を押します（ダウンロードフォルダに保存されます）。答えは、ページを開き直すと出ます。</td></tr>
       </tbody>
     </table>
   </div>
@@ -529,7 +529,7 @@ main{position:relative}
       <thead><tr><th>置き場</th><th>役目</th></tr></thead>
       <tbody>
         <tr><td>正本</td><td>作業フォルダ <code>_paper_work/</code> の <code>comments/live.json</code>・<code>answers.json</code>。ライブのページは、ここへ保存します。</td></tr>
-        <tr><td>写し</td><td>HTML の中。読むためのもので、コメントは正本が変わるたび少し間を置いて、答えは AI が作り直したときに入ります。出力フォルダを OneDrive などで同期していれば、別の PC・別の場所で開いても読めます。</td></tr>
+        <tr><td>写し</td><td>HTML の中。読むためのもので、コメントと答えは正本が変わるたびに入ります（ライブのあいだは少し間を置いて）。出力フォルダを OneDrive などで同期していれば、別の PC・別の場所で開いても読めます。</td></tr>
         <tr><td>窓口</td><td>ダウンロードの中の <code>paper-live-diagram-comments</code>。ライブにできないときだけ使います。この PC の中だけで、同期されません。</td></tr>
       </tbody>
     </table>
@@ -580,7 +580,7 @@ main{position:relative}
         <div class="say"><span>ライブで答えて (answer live)</span></div></li>
       <li><b>Write comments</b>Each comment is saved to <code>comments/live.json</code> in the work folder (the main copy) as you write it, and reaches the AI. You do not need to press "書き出し" (export).</li>
       <li><b>Read the answers</b>Answers appear on the page by themselves, with no reload. In agents that are not notified when a command ends, the AI may not be waiting; then say "ライブで" (live).</li>
-      <li><b>Finish</b>When the AI rebuilds the HTML at a break, the answers and figures added live are all included (a "新しい版を読みこむ" (load the new version) button appears on the page). At the end the AI stops the server. Comments written after that stay in the browser and are saved the next time live mode starts.</li>
+      <li><b>Finish</b>The answers and figures added live also go into the HTML a short while later. When the AI rebuilds the HTML at a break, a "新しい版を読みこむ" (load the new version) button appears on the page. At the end the AI stops the server. Comments written after that stay in the browser and are saved the next time live mode starts.</li>
     </ol>
     <p>The server accepts connections only from this PC (127.0.0.1) and refuses writes from pages on other sites.</p>
   </div>
@@ -593,7 +593,7 @@ main{position:relative}
       <thead><tr><th>Browser</th><th>What to do</th></tr></thead>
       <tbody>
         <tr><td>Chrome, Edge</td><td>The first time you save a comment, it says "In the window that opens next, choose 'paper-live-diagram-comments' and press 'Select Folder'". Press OK, and the window opens in your Downloads folder (the AI makes this folder in advance; if it is not there, for example on another PC, make it with "New folder" in the window under the same name and choose it). Other folders cannot be chosen. After that, comments are saved automatically, and answers appear on the open page. If the permission ends, the page says so; press "Allow".</td></tr>
-        <tr><td>Firefox, Safari</td><td>When you finish, press "書き出し" (export); it is saved in your Downloads folder. The answers appear when you reopen the HTML after the AI rebuilds it.</td></tr>
+        <tr><td>Firefox, Safari</td><td>When you finish, press "書き出し" (export); it is saved in your Downloads folder. Reopen the page to see the answers.</td></tr>
       </tbody>
     </table>
   </div>
@@ -604,7 +604,7 @@ main{position:relative}
       <thead><tr><th>Place</th><th>Role</th></tr></thead>
       <tbody>
         <tr><td>Main copy</td><td><code>comments/live.json</code> and <code>answers.json</code> in the work folder <code>_paper_work/</code>. The live page saves here.</td></tr>
-        <tr><td>Copy</td><td>Inside the HTML. It is for reading: comments go in a short while after the main copy changes, and answers when the AI rebuilds the HTML. If the output folder is synced with OneDrive or similar, you can read it on another PC or in another place.</td></tr>
+        <tr><td>Copy</td><td>Inside the HTML. It is for reading: comments and answers go in whenever the main copy changes (a short while later during live mode). If the output folder is synced with OneDrive or similar, you can read it on another PC or in another place.</td></tr>
         <tr><td>Exchange folder</td><td><code>paper-live-diagram-comments</code> inside Downloads. Used only when live is not possible. It stays on this PC and is not synced.</td></tr>
       </tbody>
     </table>
