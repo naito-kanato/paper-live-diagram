@@ -7,6 +7,7 @@
     python guide.py steps                 references/steps.md の見出しの一覧（節の名前と字数）
     python guide.py steps 2 3             「2.」「3.」で始まる節（その下の小見出しも含む）
     python guide.py live 始める           見出しにその語を含む節
+    python guide.py figures 1 2           番号の見出しの無い手順書では、上から1番目・2番目の ## の節（一覧の [1] [2]）
     python guide.py 訳の担当              assets/briefs/訳の担当.md（依頼文の雛形）の見出しの一覧
 
 名前：skill（SKILL.md）か、references の名前（steps・answers・figures・live・page・japanese・scan・edits・
@@ -70,11 +71,26 @@ def match(head: str, key: str) -> bool:
     return key in head
 
 
+def numbered(secs) -> bool:
+    """見出しが「1.」「2b.」のように番号で始まる手順書か（steps・answers）"""
+    return any(re.match(r"^\d+[a-z]?[.．\s]", h) for _, h, _, _ in secs)
+
+
+def find(secs, key: str):
+    """key に当たる節。番号の見出しの無い手順書（figures・live など）では、番号は、上から何番目の ## の節か（一覧の [1] [2] …）"""
+    hit = [s for s in secs if match(s[1], key)]
+    if not hit and re.fullmatch(r"\d+", key) and not numbered(secs):
+        top = [s for s in secs if s[0] == 2]
+        k = int(key)
+        hit = [top[k - 1]] if 1 <= k <= len(top) else []
+    return hit
+
+
 def section(name: str, key: str):
     """name の手順書の、key に当たる最初の節の本文（見出しから次の同じ深さの見出しの手前まで）。無ければ None。"""
     lines, secs = sections(path_of(name).read_text(encoding="utf-8"))
-    hit = [(a, b) for _, h, a, b in secs if match(h, key)]
-    return "\n".join(lines[hit[0][0]:hit[0][1]]).rstrip() if hit else None
+    hit = find(secs, key)
+    return "\n".join(lines[hit[0][2]:hit[0][3]]).rstrip() if hit else None
 
 
 def title_of(p: Path) -> str:
@@ -96,12 +112,14 @@ def main(argv=None):
     lines, secs = sections(p.read_text(encoding="utf-8"))
     if len(argv) == 1:
         print("%s の節（%d字）：" % (p.name, len("".join(lines))))
+        k, num = 0, not numbered(secs)       # 番号の見出しの無い手順書は、## の節に [1] [2] … を付ける（番号でも引ける）
         for d, h, a, b in secs:
-            print("%s- %s（%d字）" % ("  " * (d - 2), h, len("".join(lines[a:b]))))
+            k += d == 2
+            print("%s- %s%s（%d字）" % ("  " * (d - 2), "[%d] " % k if num and d == 2 else "", h, len("".join(lines[a:b]))))
         return 0
     shown = 0
     for key in argv[1:]:
-        hit = [(d, h, a, b) for d, h, a, b in secs if match(h, key)]
+        hit = find(secs, key)
         if not hit:
             print("（%s に「%s」の節が無い。python guide.py %s で一覧を見る）" % (p.name, key, argv[0]))
             continue

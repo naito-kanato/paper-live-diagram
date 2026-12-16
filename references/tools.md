@@ -35,7 +35,7 @@
 | `scripts/figstyle.py` | 答えに付ける模式図の色・線・文字の決まりと、図を描いて一覧にする `run`（matplotlib） |
 | `scripts/jsfig_check.py` | 動かせる図（`ans/名前.js`）を画面なしの Edge・Chrome で描いて確かめ、止まった図と確認用の一覧を作る |
 | `assets/jsfig.js` | 動かせる図の描画部品（`build_html.py` が、動かせる図のある HTML にだけ入れる） |
-| `assets/ans_figs_start.py` | 答えの図を描くスクリプトのひな形（作業フォルダに `ans_figs.py` の名前で写す） |
+| `assets/ans_figs_start.py` | 答えの図を描くスクリプトのひな形（無ければ `next_step.py` が作業フォルダに `ans_figs.py` の名前で写す） |
 
 ## ライブの道具
 

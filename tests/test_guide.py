@@ -83,6 +83,12 @@ def test_guide_cli():
     assert r.returncode == 1 and "一覧を見る" in r.out
     r = run("guide.py", "nothing", check=False)
     assert r.returncode != 0
+    # 番号の見出しの無い手順書は、一覧に [1] [2] … と出し、その番号で引ける（前は番号では何も出なかった）
+    r = run("guide.py", "figures")
+    assert "[1] いつ描くか" in r.out
+    r = run("guide.py", "figures", "1", "2")
+    assert r.out.startswith("## いつ描くか") and "## 模式図" in r.out and "## 動かせる図" not in r.out
+    assert run("guide.py", "figures", "99", check=False).returncode == 1
 
 
 def test_code_fence_is_not_a_heading(tmp_path):

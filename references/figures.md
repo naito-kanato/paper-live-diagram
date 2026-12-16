@@ -8,7 +8,7 @@
 
 ## 模式図（matplotlib）
 
-- 図は `W/ans_figs.py` に matplotlib で描き、`W/ans/` に PNG を書く。はじめての論文では、`assets/ans_figs_start.py` を `W/ans_figs.py` の名前で写して始める。関数1つ＝図1枚で、関数の名前と PNG の名前を同じにする。関数の説明の1行目に、どの答えの図か（`#12 …`）を書く
+- 図は `W/ans_figs.py` に matplotlib で描き、`W/ans/` に PNG を書く。`W/ans_figs.py` は、無ければ `next_step.py` がひな形（`assets/ans_figs_start.py`）を写して置く（あれば触らない）。関数1つ＝図1枚で、関数の名前と PNG の名前を同じにする。関数の説明の1行目に、どの答えの図か（`#12 …`）を書く
 - 図を足すときは、`W/ans_figs.py` を【ファイルを直す】で直接書きかえる（シェルの中に Python を書いて流しこむと、引用符で壊れる）
 - `python W/ans_figs.py 名前 名前 …` で、その図だけを描き、確認用の一覧 `W/ans/_sheet.jpg` ができる。**一覧を【画像を見る】で開いて、文字と線の重なり・ラベルどうしの重なり・はみ出しを直す**。直したら、その図だけ描き直してもう一度見る
 

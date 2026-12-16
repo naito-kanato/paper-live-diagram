@@ -158,7 +158,9 @@ def main():
         where = "p.%s" % b["page"] if b else "（ブロックなし）"
         if b and b.get("fig") in figs:
             where = figs[b["fig"]]["label"] + "・" + where
-        side = "本文" if mono else {"en": "原文", "ja": "訳"}.get(c.get("lang"), "")
+        # 文を選んだ側（どちらの文に付けたか）。「訳」だけだと、訳への苦情と取り違えうるので「…の文を選んだ」と書く
+        side = ("本文" if mono else {"en": "原文", "ja": "訳"}.get(c.get("lang"), "")) + "の文を選んだ" if mono or c.get("lang") in ("en", "ja") \
+            else "文を選んだ"
         is_eq = bool(b) and b.get("type") == "eq"      # 式の画像へのコメント（式全体か、囲んだ一部）
         kind = side if c.get("kind") == "text" else (("式の範囲" if is_eq else "図の範囲") if c.get("kind") == "region"
                                                       else ("式全体" if is_eq else "段落全体"))

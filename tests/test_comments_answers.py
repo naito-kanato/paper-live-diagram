@@ -175,3 +175,46 @@ def test_first_rebuild_after_live_answers_marks_all_as_this_time(copy_built):
     newest = max(anst.values())
     assert [k for k, t in anst.items() if t == newest] == ["r1"], anst
     assert all(anst[k] == log0[k]["t"] for k in ("#1", "#2", "#3"))
+
+
+def test_answers_add_in_live_clears_answered_keys_and_input(copy_built):
+    """ライブで取りこむ：答えたキーを「いま答えている」控え（live_working.json）から外し（残すと、まだ答えていない事前の問いまで
+    「回答中」と出る）、取りこんだ answers_add.json は消す（中身は answers.json に入った。残すと、次の答えに前の答えが混ざる）。
+    全部に答えても、ライブの最中なら「作り直す」とは言わない（ページにはもう出ている。作り直しは区切りで頼んだ側が）"""
+    import sys
+    import time
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import livelib
+    work = copy_built["work"]
+    write_json(work / "comments" / "x_コメント_1.json", export(comments(work)))
+    livelib.write_working(work, ["#1", "#2"])
+    add = work / "answers_add.json"
+    write_json(add, {"#2": "摩擦の力が、そのときの速さに比例するから。"})
+    r = run("answers_add.py", work)
+    assert livelib.read_working(work) == ["#1"] and time.time() - livelib.working_time(work) < 60
+    assert not add.exists() and "消しました" in r.out
+    write_json(add, {"#1": "振り子のこと。", "#3": "要点。", "r1": "続き。"})
+    r = run("answers_add.py", work)
+    assert "全部答え済み" in r.out and "check.py → build_html.py" not in r.out and "ライブのページには、もう出ている" in r.out
+    # --dry と ✘ のときは消さない
+    write_json(add, {"#1": "別の答え。"})
+    assert run("answers_add.py", work, check=False).returncode == 1 and add.exists()
+
+
+def test_answer_marks_are_japanese_in_any_language(copy_built):
+    """行の頭の印（[注]・[式] …）は、英語の答えでも日本語の形。英語の印（[Note]）は印として読まれず、そのまま出るので ✘"""
+    work = copy_built["work"]
+    write_json(work / "comments" / "x_コメント_1.json", export(comments(work)))
+    write_json(work / "answers_add.json", {"#1": "It is the pendulum.\n[Note] A rough sketch."})
+    r = run("answers_add.py", work, check=False)
+    assert r.returncode == 1 and "[Note] → [注]" in r.out
+    write_json(work / "answers_add.json", {"#1": "It is the pendulum.\n[注] A rough sketch."})
+    run("answers_add.py", work)
+
+
+def test_comments_read_says_which_side_was_selected(copy_built):
+    """文を選んだコメントの見出しは「訳の文を選んだ」（「訳」だけだと、訳への苦情と取り違えうる）"""
+    work = copy_built["work"]
+    write_json(work / "comments" / "x_コメント_1.json", export(comments(work)))
+    r = run("comments_read.py", work)
+    assert "原文の文を選んだ" in r.out and "訳の文を選んだ" in r.out and "　訳　" not in r.out

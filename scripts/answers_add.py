@@ -55,6 +55,12 @@ sin cos tan exp log ln sinh cosh tanh max min lim arcsin arccos arctan""".split(
 FORM_MARK = re.compile(r"^(?:【.+】|〈.+〉|\s*・|\d{1,2}[.．]\s|[\[［](?:要点|例|注|式)[\]］]|\|.*\|$|\*\*[^*]+\*\*[：。])", re.M)
 
 
+# 英語で書いてしまいがちな行の頭の印 → 日本語の印（印の定義は template.html の ANSTAG と references/answer-forms.md 1）
+EN_MARKS = {"note": "注", "notes": "注", "eq": "式", "equation": "式", "formula": "式", "math": "式",
+            "example": "例", "ex": "例", "e.g.": "例", "point": "要点", "keypoint": "要点", "key": "要点", "summary": "要点"}
+EN_MARK = re.compile(r"^[ \t　]*[\[［](note|notes|eq|equation|formula|math|example|ex|e\.g\.|point|key ?point|key|summary)[\]］]", re.I)
+
+
 def main():
     ap = argparse.ArgumentParser(description="今回の答えを確かめて answers.json に取りこむ")
     ap.add_argument("work")
@@ -160,6 +166,14 @@ def main():
         if same and not a.replace:
             if (old.get("text") if isinstance(old, dict) else old) != text:
                 bad.append("%s：前の答えがある（書きかえるなら --replace。足すなら、追加のコメントのキーで）" % key)
+        # 行の頭の印は、答えの言語によらず日本語の形（[注]・[式]・[要点]・[例]。ページは表示の言語で「Note」などと出す）。
+        # 英語の印で書くと、印として読まれず、そのまま文に出る
+        if isinstance(text, str):
+            for ln in text.split("\n"):
+                m = EN_MARK.match(ln)
+                if m:
+                    bad.append("%s：行の頭の印は、英語の答えでも日本語の形で書く（[%s] → [%s]。ページでは表示の言語で出る）：%s"
+                               % (key, m.group(1), EN_MARKS[m.group(1).lower().replace(" ", "")], ln.strip()[:40]))
         # 式：ページが組める書き方か（template.html の ansMath が知っている命令だけ・$ と { } が対）。文字で並べた式は ⚠
         if isinstance(text, str):
             for ln in text.split("\n"):
@@ -203,10 +217,18 @@ def main():
     # 別の名前で書いてから置きかえる（ライブのサーバーが、書きかけの answers.json を読まないように）
     livelib.write_atomic(ans_path, json.dumps(answers, ensure_ascii=False, indent=1))
     try:                                     # ライブの最中なら、AI がまだ付いていると知らせる（次のコメントに、すぐ「回答中」が出る）
-        livelib.touch_working(work)
+        live = livelib.touch_working(work, done={x for k in answers for x in alias.get(k, [k])})
     except OSError:
-        pass
+        live = False
     print("取りこみ: %s（全部で %d 件）" % (ans_path, len(answers)))
+    # 取りこんだ answers_add.json は消す（中身は answers.json に入った。残すと、次の答えを書くときに前の答えが混ざる・
+    # 取りこみ済みかが分からない）。--file で渡したファイル（ユーザーの物かもしれない）は消さない
+    if not a.fig and not a.file:
+        try:
+            src.unlink()
+            print("（取りこんだ %s は消しました）" % src.name)
+        except OSError:
+            pass
     un = livelib.unchecked_js(answers)
     if un:
         print("まだ確かめていない動かせる図 %d 枚: %s（jsfig_check.py → answers_add.py --fig キー 名前）"
@@ -217,7 +239,9 @@ def main():
         if left:
             print("まだ答えのないコメント %d 件: %s" % (len(left), "・".join(left)))
         else:
-            print("書き出しのコメントは全部答え済み。check.py → build_html.py で作り直す")
+            print("書き出しのコメントは全部答え済み。%s" % (
+                "ライブのページには、もう出ている（作り直しは区切りで、頼んだ側が：guide.py live 区切りと終わり方）" if live
+                else "check.py → build_html.py で作り直す"))
 
 
 if __name__ == "__main__":
