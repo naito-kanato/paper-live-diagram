@@ -601,7 +601,7 @@ def test_live_page_hides_export_and_keeps_copy_and_import_in_more():
 
 
 def test_file_page_saves_into_the_window_folder(copy_built):
-    """ファイルで書ける形：HTML は決まった名前の頭（DOC.dl）を持ち、最初の保存で案内の小窓を出してから、ダウンロードのフォルダで窓を開き
+    """ファイルで書ける形：HTML は決まった名前の頭（DOC.dl）を持ち、最初の保存で案内を出してから、ダウンロードのフォルダでウィンドウを開き
     （startIn）、専用のフォルダ（paper-live-diagram-comments）にだけ <頭>.comments.json を書く。ダウンロードのフォルダそのもの・ほかは断る。
     スクリプトが書く <頭>.answers.json を数秒おきに読む。File System Access の無いブラウザは「書き出し」だけ（同じ名前）"""
     sys.path.insert(0, str(SCRIPTS))
@@ -614,7 +614,11 @@ def test_file_page_saves_into_the_window_folder(copy_built):
     assert "function fsOk(d){return String(d&&d.name||'')===DL_SUB}" in t and "function dlName(){return DLB+'.comments.json'}" in t
     assert "getFileHandle(DLB+'.answers.json')" in t and "a.download=FILEMODE?dlName():" in t and "work:DOC.work||''" in t
     assert "毎回許可" not in t                         # 「毎回許可」を勧めない（ブラウザの選択は使い手に任せる）
-    assert "'見当たらないとき（別の PC で開いたときなど）は、窓の「新しいフォルダー」で「'+DL_SUB+'」を作って選ぶ'" in t
+    # 案内は、押す物の名前と順だけを短く（「窓」でなく、画面に出る「ウィンドウ」。sensei-slides と同じ文）
+    assert "'「OK」を押すと、ダウンロードのフォルダがウィンドウで開きます。'" in t and "'「'+DL_SUB+'」を選んで、「フォルダーの選択」を押します。'" in t
+    assert "見つからないときは、ウィンドウの「新しいフォルダー」で同じ名前のフォルダを作って選んでください。" in t
+    page = re.sub(r"/\*.*?\*/", "", t, flags=re.S)
+    assert not re.search(r"窓(?!口)", page)
 
 
 def _page_merge_js():
@@ -716,8 +720,8 @@ def run_page(html, body, size="1280,800"):
 
 
 def test_first_save_shows_the_guide_then_opens_the_picker_in_downloads(copy_built):
-    """本物のブラウザ（画面なし）：案内の小窓は開いたときには出ず、最初にコメントを保存したときに出る。「OK」を押すと、ダウンロードの
-    フォルダで窓を開く（startIn: 'downloads'。窓は差し替え）。2回目の保存では出ない（黙って上書き）"""
+    """本物のブラウザ（画面なし）：案内は開いたときには出ず、最初にコメントを保存したときに出る。「OK」を押すと、ダウンロードの
+    フォルダでウィンドウを開く（startIn: 'downloads'。ウィンドウは差し替え）。2回目の保存では出ない（黙って上書き）"""
     sys.path.insert(0, str(SCRIPTS))
     import livelib
     html = copy_built["html"]
@@ -741,7 +745,7 @@ def test_first_save_shows_the_guide_then_opens_the_picker_in_downloads(copy_buil
 
 
 def test_tap_outside_closes_the_comment_box_and_keeps_the_draft(copy_built):
-    """コメントの小窓の外を押してすぐ離したら閉じる。書きかけはこのブラウザに残り、同じ所をもう一度選ぶと戻る。空なら黙って閉じ、書きかけも消す。
+    """コメントを書く小さなウィンドウの外を押してすぐ離したら閉じる。書きかけはこのブラウザに残り、同じ所をもう一度選ぶと戻る。空なら黙って閉じ、書きかけも消す。
     ドラッグ（選択を広げる）・長押しでは閉じない（スマホのタッチとパソコンのクリックを、同じ pointer の出来事で見る）"""
     sys.path.insert(0, str(SCRIPTS))
     import livelib

@@ -1426,8 +1426,8 @@ const SEED=%%SEED%%;   /* ページに入れたコメント（ライブの live.
      ダウンロードのフォルダ全体は選ばせない：ファイルで開いたページ（file://）は、ブラウザの中でページどうし保存の置き場
      （IndexedDB・許可）を分け合う（Chromium・Chrome・Edge で確かめた）ので、全体の許可とその扱い（ハンドル）を残すと、あとで開いた
      別のローカルの HTML がダウンロードの中を読み書きできうる。専用のフォルダなら、触れるのはコメントのファイルだけ。
-     Chrome・Edge（File System Access）：最初にコメントを保存したとき、案内の小窓を出し、その「OK」を押した操作をきっかけに、
-     ダウンロードのフォルダで窓を開く（startIn）。選んだフォルダは名前で確かめ、専用のフォルダでなければ同じ小窓で知らせて選び直す。
+     Chrome・Edge（File System Access）：最初にコメントを保存したとき、案内を出し、その「OK」を押した操作をきっかけに、
+     ダウンロードのフォルダでウィンドウを開く（startIn）。選んだフォルダは名前で確かめ、専用のフォルダでなければ同じ案内で知らせて選び直す。
      選んだフォルダはこのブラウザ（IndexedDB）に1つ覚え、許可が切れたら、そう出して聞き直す。
      File System Access の無いブラウザ（Firefox・Safari）は「書き出し」1つだけ（同じ名前で、ダウンロードの直下へ。AI の道具は名前の形と
      中身の印で拾う。答えは、AI の answers_add.py が HTML に入れるので、開き直すと出る）。保存はいつもこのブラウザにもする（失わない） */
@@ -1451,20 +1451,20 @@ const SEED=%%SEED%%;   /* ページに入れたコメント（ライブの live.
   function fsOk(d){return String(d&&d.name||'')===DL_SUB}   /* 専用のフォルダだけ（ダウンロードのフォルダそのもの・ほかのフォルダは断る） */
   async function fsWrite(){const f=await FST.dir.getFileHandle(dlName(),{create:true}),w=await f.createWritable();
     await w.write(JSON.stringify(exportData(),null,1));await w.close()}
-  /* 窓を開く前の案内の小窓（kind：first＝はじめて選ぶ・wrong＝選び間違えた・again＝許可が切れた）。「フォルダを選ぶ」（again は
-     「許可する」）を押した操作をきっかけに窓を開く。「やめる」ならコメントはこのブラウザに残る。ブラウザの窓の言葉は版で変わるので、言い切りすぎない */
+  /* フォルダを選ぶウィンドウを開く前の案内（kind：first＝はじめて選ぶ・wrong＝選び間違えた・again＝許可が切れた）。「OK」（again は
+     「許可する」）を押した操作をきっかけにウィンドウを開く。「やめる」ならコメントはこのブラウザに残る。文は、押す物の名前と順だけを短く
+     （本人「文章ももうちょいわかりやすくして」2026-12-16。sensei-slides と同じ文）。ブラウザのボタンの言葉は版で変わるので「または」で添える */
   function fsAsk(kind){return new Promise(res=>{let g=$('#fs-guide');
     if(!g){g=document.createElement('div');g.id='fs-guide';g.className='fs-guide';g.setAttribute('role','dialog');g.setAttribute('aria-modal','true');document.body.appendChild(g)}
     const head=kind==='wrong'?'選んだフォルダは「'+DL_SUB+'」ではありませんでした。ダウンロードのフォルダそのものも選べません。もう一度選んでください。'
       :kind==='again'?'「'+DL_SUB+'」への保存を、もう一度許可してください（ページを開き直すと、許可が切れることがあります）。'
-      :'コメントの保存先を選びます。次に開く窓で「'+DL_SUB+'」を選んで、「フォルダーの選択」を押してください。';
-    const steps=['窓はダウンロードのフォルダで開きます（「'+DL_SUB+'」は AI が作っておきました。ダウンロードのフォルダそのものは選べません）',
-      'ボタンの言葉は、ブラウザや版で少し違います',
-      '見当たらないとき（別の PC で開いたときなど）は、窓の「新しいフォルダー」で「'+DL_SUB+'」を作って選ぶ',
-      'そのあとの確認で、ファイルの編集（変更の保存）を許可する'];
+      :'コメントの保存先を選びます';
+    const steps=['「OK」を押すと、ダウンロードのフォルダがウィンドウで開きます。',
+      '「'+DL_SUB+'」を選んで、「フォルダーの選択」を押します。',
+      'ブラウザに聞かれたら、「変更を保存」（または「編集を許可」）を押します。'];
     g.innerHTML='<div class="box"><p class="h">'+esc(head)+'</p>'
-      +(kind==='again'?'':'<ol>'+steps.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol><p class="note">'+esc('この HTML が書くのは '+dlName()+' の1つだけです（書くたびに上書き）。ほかのファイルには触りません。')+'</p>')
-      +'<div class="row"><button class="btn cancel" type="button">やめる（コメントはこのブラウザに残る）</button><button class="btn pri ok" type="button">'+(kind==='again'?'許可する':'OK（窓を開く）')+'</button></div></div>';
+      +(kind==='again'?'':'<ol>'+steps.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol><p class="note">'+esc('見つからないときは、ウィンドウの「新しいフォルダー」で同じ名前のフォルダを作って選んでください。このページが書くのは、そのフォルダの中の1つのファイルだけです。')+'</p>')
+      +'<div class="row"><button class="btn cancel" type="button">やめる</button><button class="btn pri ok" type="button">'+(kind==='again'?'許可する':'OK')+'</button></div></div>';
     g.hidden=false;const done=v=>{g.hidden=true;res(v)};
     g.querySelector('.ok').onclick=()=>done(true);g.querySelector('.cancel').onclick=()=>done(false);g.querySelector('.ok').focus()})}
   async function fsSave(){
@@ -1477,7 +1477,7 @@ const SEED=%%SEED%%;   /* ページに入れたコメント（ライブの live.
       else{for(let kind='first';;kind='wrong'){
           if(!(await fsAsk(kind))){fsNote('ask');return}
           const d=await window.showDirectoryPicker({id:'paper-dl',mode:'readwrite',startIn:'downloads'});
-          if(fsOk(d)){FST.dir=d;await kv('dl:'+SKILL,d).catch(()=>{});break}}}   /* 違うフォルダ：同じ小窓で知らせて、選び直す */
+          if(fsOk(d)){FST.dir=d;await kv('dl:'+SKILL,d).catch(()=>{});break}}}   /* 違うフォルダ：同じ案内で知らせて、選び直す */
       await fsWrite();fsNote('ok');fsPoll()}
     catch(e){if(e&&(e.name==='AbortError'||e.name==='SecurityError'||e.name==='NotAllowedError')){fsNote('ask');return}
       FST.dir=null;fsNote('fail',e&&e.message)}}
