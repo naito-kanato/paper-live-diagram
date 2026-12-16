@@ -408,6 +408,28 @@ body.list-drag main{transition:none}
 #lb .jsbig canvas{display:block;width:100%;height:auto;background:#fff;border-radius:6px}
 #lb .jsbig .jsctl{max-width:none;margin:10px 0 0;padding:8px 12px;border-radius:6px;background:var(--surface);color:var(--text);font-size:.86rem}
 #toast{position:fixed;z-index:60;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:var(--surface);border-radius:8px;padding:8px 16px;font-size:.8125rem;display:none;max-width:calc(100vw - 24px)}
+/* 一覧を閉じたまま印・番号の札を押したときのカード（コメントと AI の答え。JS の PEEK）。印のそばに出て、ページと一緒に流れる。
+   一覧の文字の大きさ（A− A＋）には付いていかない。スマホの幅（600px まで）は下から出るシート。一覧・左の欄・右上のボタンより下に重なる */
+#peek{position:absolute;z-index:34;width:min(420px,calc(100vw - 16px));max-height:min(70vh,560px);display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow);font-size:.875rem;line-height:1.65;overflow-wrap:anywhere}
+#peek[hidden]{display:none}
+#peek.mid{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%)}
+#peek.sheet{position:fixed;left:0;right:0;bottom:0;width:auto;max-height:62vh;border-radius:12px 12px 0 0;border-bottom:0}
+#peek .pk-h{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;border-bottom:1px solid var(--border);font-size:.72rem;font-weight:700;color:var(--text-3)}
+#peek .pk-k{flex:1;min-width:0}
+#peek .pk-h .btn{flex:none;padding:2px 10px;font-size:.75rem;font-weight:400}
+#peek .pk-x{flex:none;border:0;background:none;font-size:18px;line-height:1;padding:3px 8px;color:var(--text-3);cursor:pointer}
+#peek .pk-x:hover{color:var(--text)}
+#peek.sheet .pk-h .btn{padding:5px 12px}#peek.sheet .pk-x{padding:5px 10px}
+#peek .pk-b{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:8px 12px 12px}
+#peek b.todo{color:var(--accent)}#peek b.ok{color:var(--ans-line)}
+#peek .w{font-size:.72rem;color:var(--text-3);font-weight:700}
+#peek .q{font-size:.8rem;color:var(--text-2);border-left:3px solid var(--mark-on);padding-left:8px;margin:3px 0;max-height:4.8em;overflow:auto}
+#peek .c{white-space:pre-wrap}
+#peek .rp{margin:12px 0 0 14px;padding:2px 0 2px 10px;border-left:2px solid var(--border-strong)}
+#peek .rgn{position:relative;overflow:hidden;width:100%;max-width:min(240px,calc(300px*var(--ar,10)));margin:4px 0;border:1px solid var(--border-strong);border-radius:4px;background:#fff}
+#peek .rgn img{position:absolute;max-width:none;height:auto}
+#peek .pk-none{margin:6px 0 0;font-size:.8rem;color:var(--accent)}
+.chip.peek{box-shadow:0 0 0 2px var(--key)}
 footer.end{margin-top:56px;padding-top:18px;border-top:1px solid var(--border);font-size:.78rem;color:var(--text-3);line-height:1.75}
 footer.end p{margin:0 0 6px}
 
@@ -441,7 +463,7 @@ footer.end p{margin:0 0 6px}
   .blk{scroll-margin-top:64px}
 }
 @media print{
-  nav.side,.tools,.cm-row,#cm-banner,#cm-open,#pop,#tip,#list,#lb,#toast{display:none!important}
+  nav.side,.tools,.cm-row,#cm-banner,#cm-open,#pop,#peek,#tip,#list,#lb,#toast{display:none!important}
   main{padding:0}article{max-width:none}
   body.list-open main{margin-left:0!important}
   figure.blk{break-inside:avoid}
@@ -892,7 +914,7 @@ const SEED=%%SEED%%;   /* ページに入れたコメント（ライブの live.
       const chip=document.createElement('button');chip.type='button';chip.className='chip'+(c.by==='ai'?' ai':'')+(ansOf(c)?' ans':'')+(newOf(c)?' new':'');chip.dataset.id=c.id;
       chip.textContent=chipText(c);chip.title=c.comment;row.appendChild(chip)});
     $('#cm-count').textContent=C.length;$('#cm-count2').textContent=C.length;counts();
-    if(selId&&!C.some(c=>c.id===selId))selId=null;if(selR&&!(selId&&(C.find(c=>c.id===selId).replies||[]).some(r=>r.id===selR)))selR=null;renderFilt(true);renderList();renderCtoc();updateToc();paintSel()}
+    if(selId&&!C.some(c=>c.id===selId))selId=null;if(selR&&!(selId&&(C.find(c=>c.id===selId).replies||[]).some(r=>r.id===selR)))selR=null;renderFilt(true);renderList();renderCtoc();updateToc();paintSel();peekFill()}
   /* コメントの目次（左の欄）：節ごとに、番号と、選んだ文の頭（段落全体のコメントは、コメントの頭）を並べる。
      番号の色は、答えがそろっていれば緑、まだ答えのないものがあれば橙。＋N は追加のコメントの数 */
   const secOf={};(()=>{let h='';$$('article .blk').forEach(b=>{if(b.matches('h2,h3'))h=b.id;secOf[b.id]=h})})();
@@ -935,6 +957,7 @@ const SEED=%%SEED%%;   /* ページに入れたコメント（ライブの live.
     const sl=getSelection();if(sl&&!sl.isCollapsed)return;
     const p=rf.dataset.ref.split('-'),c=C.find(x=>String(x.n)===p[0]);if(!c){toast('#'+rf.dataset.ref+' は、いまの一覧にありません');return}
     const r=p[1]?(c.replies||[]).find(x=>String(x.n)===p[1]):null;if(rf.closest('#pop'))closePop();
+    if(rf.closest('#peek')){peekGo(c,r?r.id:null);return}   /* カードの中の #12：一覧は開かず、そのコメントの印へ移って、そのカードを出す */
     /* 押した番号のある項目を、先に「いた所」として覚える（← で、読んでいた所へ戻れるように） */
     const it=rf.closest('#list-items .it'),rp=rf.closest('.rp');
     if(it&&it.dataset.id&&(selId!==it.dataset.id||(selR||null)!==((rp&&rp.dataset.rid)||null)))select(it.dataset.id,false,rp?rp.dataset.rid:null);
@@ -999,7 +1022,7 @@ const SEED=%%SEED%%;   /* ページに入れたコメント（ライブの live.
   function onSelect(e){if(drag){endDrag(e);return}
     if(!cmOn||!e.target.closest)return;
     if(e.target.closest('#list-items')){setTimeout(listSel,0);return}
-    if(e.target.closest('#pop,#list,nav.side,#cm-open,#tip,#lb,.tools,.cm-row'))return;
+    if(e.target.closest('#pop,#peek,#list,nav.side,#cm-open,#tip,#lb,.tools,.cm-row'))return;
     setTimeout(()=>{const i=selInfo();if(!i)return;const rect={left:i.rect.left,bottom:i.rect.bottom};
       try{getSelection().removeAllRanges()}catch(_){}
       wrap(i.el,i.data.start,i.data.end,{id:'_tmp',n:'',comment:''});       /* 選んだ範囲を仮の印で見せておく */
@@ -1041,7 +1064,7 @@ const SEED=%%SEED%%;   /* ページに入れたコメント（ライブの live.
     el.style.left=Math.max(8,Math.min(x,innerWidth-w-8))+'px';el.style.top=Math.max(8,(y+h>innerHeight-8)?Math.max(8,y-h-40):y)+'px'}
   function hide(el){el.style.display='none'}
   const nextRn=c=>(c.replies||[]).reduce((m,r)=>Math.max(m,r.n||0),0)+1;   /* 次に足す追加のコメントの番号（保存のときと同じ決め方） */
-  function openPop(x,y,o){if(RO){roTell();return}cur=o;pop.querySelector('.lab').textContent=o.label;const q=pop.querySelector('.q');q.textContent=o.quote||'';q.style.display=o.quote?'block':'none';
+  function openPop(x,y,o){if(RO){roTell();return}closePeek();cur=o;pop.querySelector('.lab').textContent=o.label;const q=pop.querySelector('.q');q.textContent=o.quote||'';q.style.display=o.quote?'block':'none';
     ta.value=o.text||'';const dk=draftKey(o);if(DR[dk]){ta.value=DR[dk];toast('書きかけを戻しました')}   /* 書きかけを戻す */
     const a=pop.querySelector('.ansbox');const an=o.id&&ansOf(C.find(c=>c.id===o.id));a.hidden=!an;if(an){a.innerHTML=ansHtml(an);mountJs(a,o.id)}
     pop.querySelector('[data-a="del"]').style.visibility=o.id?'visible':'hidden';place(pop,x,y);ta.focus();openedAt=performance.now();
@@ -1075,14 +1098,18 @@ const SEED=%%SEED%%;   /* ページに入れたコメント（ライブの live.
       C=C.filter(c=>c.id!==cur.id);save();closePop(false);render()}});
   ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();savePop()}});
   document.addEventListener('click',e=>{
-    /* 書いたコメントの印・番号の札を押したら、小窓ではなく、一覧を開いてそのコメントを見せる（直す・消すも一覧で）。
+    /* 書いたコメントの印・番号の札を押したら、書く小窓ではなく、そのコメントと答えを見せる（直す・消すは一覧で）。
+       一覧が開いていれば、一覧のそのコメントへ。閉じていれば、一覧は開かずに、印のそばにカードを出す（下の PEEK。同じ印をもう一度押すと閉じる）。
        コメントモードで印の上の文を選んだときは、新しいコメントのほうを優先する */
     const m=e.target.closest('mark.cm, .chip, .cm-rect:not(.tmp)');const sl=getSelection();
-    if(m&&m.dataset.id!=='_tmp'&&!(cmOn&&sl&&!sl.isCollapsed)){select(m.dataset.id,true,m.dataset.rid||null);return}
+    if(m&&m.dataset.id!=='_tmp'&&!(cmOn&&sl&&!sl.isCollapsed)){
+      if(listOpen()||m.closest('#list')){select(m.dataset.id,true,m.dataset.rid||null);return}
+      if(PK.id===m.dataset.id){closePeek();return}
+      openPeek(m.dataset.id,m.dataset.rid||null,m,{x:e.clientX,y:e.clientY});return}
     /* 別の所を押したら解除する：選んでいるコメント（一覧のその項目・左の欄・一覧の上のボタン・図の拡大は除く）と、
        一覧で開いたまま何も書き変えていない「直す」の入力欄。書きかけの文は、消えないように残す */
     /* isConnected：一覧を作り直す操作（追加のコメントの保存など）で消えたボタンは「別の所」に数えない */
-    if(selId&&e.target.isConnected&&!e.target.closest('#list-items .it, #list .hd, nav.side, #cm-open, #pop, #lb'))select(null,false);
+    if(selId&&e.target.isConnected&&!e.target.closest('#list-items .it, #list .hd, nav.side, #cm-open, #pop, #lb, #peek'))select(null,false);
     $$('#list-items .it.ed').forEach(it=>{if(it.contains(e.target))return;const bx=it.querySelector('.edbox'),t=bx&&bx.querySelector('textarea');
       if(!t||t.value.trim()===(bx.dataset.orig||'').trim())endEdit(it)});
     const add=e.target.closest('.tools [data-a="add"]');
@@ -1098,10 +1125,67 @@ const SEED=%%SEED%%;   /* ページに入れたコメント（ライブの live.
     if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>10||performance.now()-d.t>600)return;
     setTimeout(()=>{const s=getSelection();if(s&&!s.isCollapsed&&String(s).trim())return;if(popOpen()&&openedAt<d.t)closePop()},0)},true);
 
+  /* ---- 印を押したときのカード（PEEK） ----
+     一覧が閉じているとき、本文の印・番号の札・図の範囲の枠を押すと、一覧は開かずに、印のそばに小さなカードを出す（一覧を開くと本文が狭くなって読みにくいので）。
+     中身は一覧の項目と同じ：選んだ文・コメント・AI の答え（組んだ式・#12 のリンク・答えの図。動かせる図は一覧と同じつまみで動き、値も一覧と共有）・
+     追加のコメントとその答え。答えが無ければ「まだ答えていません」（ライブで AI が書いているあいだは、一覧と同じ「AI が答えを書いています」）。
+     直す・消す・コメントを足すは一覧で（カードの「一覧で開く」）。開くとそのコメントを選ぶ（本文の印に色。一覧で選んだときと同じく、答えを「見た」にする）。
+     カードはページと一緒に流れる（印のそばにいる）。スマホの幅（600px まで）は、下から出る（印はシートの上に見える所へ送る）。
+     閉じる：カードの外をタップ・クリック（押してすぐ離したときだけ。スクロール・長押し・文を選ぶでは閉じない）、Esc、×、同じ印をもう一度。
+     一覧を開く・新しいコメントを書き始めると閉じる。ライブで答えが届くと、中身だけ描き直す（変わったときだけ。スクロールの位置は保つ）。
+     sensei-slides の原稿のページと同じ動き・同じ言葉 */
+  const PK={id:null,sub:null,at:0,html:''},PK_SHEET=matchMedia('(max-width:600px)');
+  const peekEl=(()=>{const d=document.createElement('div');d.id='peek';d.hidden=true;d.setAttribute('role','dialog');d.setAttribute('aria-label','コメントと答え');
+    d.innerHTML='<div class="pk-h"><span class="pk-k"></span><button class="btn" data-a="pk-list" type="button" title="一覧でこのコメントを開きます（直す・コメントを足すは一覧で）">一覧で開く</button>'
+      +'<button class="pk-x" data-a="pk-x" type="button" title="閉じる（Esc）" aria-label="閉じる（Esc）">×</button></div><div class="pk-b"></div>';
+    document.body.appendChild(d);return d})();
+  /* 答えの欄：答えがあれば一覧と同じ中身（いつも開いた形。data-ak は一覧と同じなので、動かせる図のつまみの値も一覧と共有）。無ければ、AI が書いている印か「まだ答えていません」 */
+  const pkAns=(a,key,wk)=>a?'<div class="ansbox" data-ak="'+esc(key)+'">'+ansHtml(a)+'</div>':wk?LOADH:'<p class="pk-none">まだ答えていません</p>';
+  function peekHtml(c){const {WK}=liveWk();
+    return '<div class="pk-c">'+(c.kind==='text'?'<div class="q">'+esc(c.quote)+'</div>':'')+'<div class="c">'+esc(c.comment)+'</div>'+pkAns(ansOf(c),c.id,WK('#'+c.n))+'</div>'
+      +(c.replies||[]).map(r=>'<div class="rp" data-rid="'+esc(r.id)+'"><div class="w"><b class="'+(ansOfR(c,r)?'ok':'todo')+'">#'+esc(c.n+'-'+r.n)+'</b>'+'　追加のコメント'+(r.of?'（'+ofHtml(r.of)+'の一部へ）':'')+'</div>'
+        +(r.quote?'<div class="q">'+esc(r.quote)+'</div>':'')+(r.rect&&(r.snap||FIGS[r.fig])?'<div class="rgn" data-rrgn="'+esc(c.id+'|'+r.id)+'"></div>':'')+'<div class="c">'+esc(r.comment)+'</div>'
+        +pkAns(ansOfR(c,r),r.id,WK('#'+c.n+'-'+r.n))+'</div>').join('')}
+  /* 中身を入れる（render のたびに呼ぶ。変わっていなければ触らない）。カードの元の番号の札にも印（.peek）を付ける（文の印・枠は、選んだ色 .on） */
+  function peekFill(){if(!PK.id)return;const c=C.find(x=>x.id===PK.id);if(!c){closePeek();return}
+    $$('.chip').forEach(p=>p.classList.toggle('peek',p.dataset.id===c.id));
+    const h=aiTag(c)+'<b class="'+(todoOf(c)?'todo':'ok')+'">#'+esc(c.n)+'</b>　'+esc(where(c))+(c.lost?'（場所が見つかりません）':''),b=peekHtml(c);if(h+b===PK.html)return;PK.html=h+b;
+    peekEl.querySelector('.pk-k').innerHTML=h;const box=peekEl.querySelector('.pk-b'),st=box.scrollTop;box.innerHTML=b;rcrops(box);mountJs(box);box.scrollTop=st}
+  /* el：押した印（無ければ画面の真ん中に出す）。pt：押した所（文の印が2行にまたがるとき、押した行のそばに出す） */
+  function openPeek(id,rid,el,pt){const c=C.find(x=>x.id===id);if(!c)return;if(popOpen())closePop();
+    const rs=el?[...el.getClientRects()]:[],r=el?(pt&&rs.find(q=>pt.x>=q.left-2&&pt.x<=q.right+2&&pt.y>=q.top-2&&pt.y<=q.bottom+2))||rs[0]||el.getBoundingClientRect():null;
+    PK.id=id;PK.sub=rid||null;PK.at=performance.now();PK.html='';select(id,false,rid||null);peekFill();placePeek(r,pt)}
+  function placePeek(r,pt){const d=peekEl,sh=PK_SHEET.matches;d.hidden=false;d.classList.toggle('sheet',sh);d.classList.toggle('mid',!sh&&!r);d.style.maxHeight='';d.style.left=d.style.top='';
+    if(sh){if(r&&r.bottom>innerHeight*.38)scrollBy(0,r.top-innerHeight*.18);return}   /* 下から出るシートに印が隠れないよう、印を上の方へ */
+    if(!r)return;
+    const sr=side.getBoundingClientRect(),hb=innerWidth<=860?Math.max(0,sr.bottom):0,lb=innerWidth>860?Math.max(0,sr.right):0;   /* 左の欄（狭い幅では上の欄）には重ねない */
+    const W=d.offsetWidth,H=d.offsetHeight,below=innerHeight-r.bottom-16,above=r.top-hb-16;let top;
+    if(H<=below||below>=above){if(H>below)d.style.maxHeight=Math.max(160,below)+'px';top=r.bottom+8}   /* 下に入らなければ、広いほうへ（入るだけの高さにして、中を送る） */
+    else{if(H>above)d.style.maxHeight=above+'px';top=r.top-8-d.offsetHeight}
+    const x=pt&&pt.x>=r.left-2&&pt.x<=r.right+2?pt.x:r.left;   /* 押した所のそば（押した所が分からなければ印の左端） */
+    d.style.left=Math.max(lb+8,Math.min(innerWidth-W-8,x-28))+scrollX+'px';d.style.top=Math.max(hb+8,top)+scrollY+'px'}
+  function closePeek(){if(!PK.id)return;PK.id=PK.sub=null;PK.html='';peekEl.hidden=true;peekEl.querySelector('.pk-b').innerHTML='';$$('.chip.peek').forEach(p=>p.classList.remove('peek'))}
+  /* カードの中の #12：そのコメントの印へ移って、そのカードを出す（#12-3 は、カードの中のその追加のコメントへ送る） */
+  function peekGo(c,rid){if(c.kind==='text'&&c.lang!==root.dataset.lang&&tEl(c.block,c.lang)&&tEl(c.block,c.lang).dataset.l===c.lang)setLang(c.lang,false);
+    const el=$$('mark.cm, .cm-rect:not(.tmp), .chip').find(x=>x.dataset.id===c.id&&!x.dataset.rid&&!x.closest('#list, #peek')&&x.getClientRects().length);
+    if(el)el.scrollIntoView({block:'center'});openPeek(c.id,rid,el||null);
+    const rp=rid&&[...peekEl.querySelectorAll('.rp')].find(x=>x.dataset.rid===rid);
+    if(rp){const box=peekEl.querySelector('.pk-b');box.scrollTop=rp.getBoundingClientRect().top-box.getBoundingClientRect().top+box.scrollTop-6;anim(rp)}}
+  peekEl.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(!a)return;
+    if(a.dataset.a==='pk-x')closePeek();else if(a.dataset.a==='pk-list'){const id=PK.id,rid=PK.sub;closePeek();select(id,true,rid)}});
+  /* 外をタップ・クリックしたら閉じる（コメントの小窓と同じ決まり。大きく見る図の上は数えない。別の印を押したときは、その印のカードに替わる） */
+  let pkT=null;
+  document.addEventListener('pointerdown',e=>{pkT=PK.id&&e.target.closest&&!e.target.closest('#peek, #lb')?{x:e.clientX,y:e.clientY,t:performance.now()}:null},true);
+  document.addEventListener('pointercancel',()=>{pkT=null},true);
+  document.addEventListener('pointerup',e=>{const d=pkT;pkT=null;if(!d||!PK.id||PK.at>d.t)return;
+    if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>10||performance.now()-d.t>600)return;
+    setTimeout(()=>{const s=getSelection();if(s&&!s.isCollapsed&&String(s).trim())return;if(PK.id&&PK.at<d.t)closePeek()},0)},true);
+  addEventListener('resize',()=>{if(PK.id&&PK_SHEET.matches!==peekEl.classList.contains('sheet'))closePeek()});
+
   /* 一覧・書き出し・読み込み */
   const list=$('#list');
   /* 一覧の開け閉め：本文の幅が変わって行が流れ直るので、読んでいた段落の位置を合わせ直す */
-  function setList(open){const art=$('article'),x0=art.getBoundingClientRect().left;
+  function setList(open){if(open)closePeek();const art=$('article'),x0=art.getBoundingClientRect().left;
     const a=anchor();list.classList.toggle('open',open);document.body.classList.toggle('list-open',open);$('#cm-open').setAttribute('aria-expanded',open?'true':'false');
     if(innerWidth>860)mem.set('paper:list',open?'1':'0');updateToc();
     if(a){const r=a.b.getBoundingClientRect();scrollBy(0,r.top-a.top)}
@@ -1120,23 +1204,25 @@ const SEED=%%SEED%%;   /* ページに入れたコメント（ライブの live.
   /* AI が事前に入れた問いの印（根の問いは、そう添える） */
   const aiTag=c=>c.by==='ai'?'<span class="tag ai" title="'+(c.root?'土台の問い：多くのつまずきが通る、大もとの問い（AI が先に入れて、先に答える）':'AI が、読む人がつまずきそうな所に先に入れた問い')+'">'+(c.root?'AI の問い（土台）':'AI の問い')+'</span>':'';
   const ofHtml=of=>esc(of).replace(/^#(\d+)(?:-(\d+))?/,(m,a,b)=>'<a class="rf" data-ref="'+a+(b?'-'+b:'')+'" title="このコメントへ行く（一覧の ← で戻る）">'+m+'</a>');
+  /* 回答中＝AI が拾ったコメント（キーは "#3"・"#3-1"）。AI がライブに付いていて（LIVE.attend）、ほかに書きかけの答えがないときは、届いたばかりのコメントも回答中と出す
+     （拾うまでの間や、前の答えを仕上げている間に届いたコメントに、印が出ないことがあった）。
+     ただし AI の事前のコメントは、拾ったもの（WK0）だけ：事前のコメントは待ち受けが1件ずつ拾うので、AI が付いていても、
+     まだ拾っていない問いは答えを書いていない（前は、答えを取りこんだあと、残りの事前の問いが全部「回答中」と出た）。
+     BUSY：AI がいま別のコメントに答えている（回答中のものが1つでもある）。そのあいだに届いたコメントは、「未回答」ではなく「順番待ち」と出す。一覧とカードで同じ */
+  function liveWk(){const WK0=k=>LIVE.on&&LIVE.working.has(k);
+    const PICK=LIVE.on&&C.some(c=>(!ansOf(c)&&WK0('#'+c.n))||(c.replies||[]).some(r=>!ansOfR(c,r)&&WK0('#'+c.n+'-'+r.n)));
+    const AIK=new Set(C.filter(c=>c.by==='ai').map(c=>'#'+c.n));
+    return {WK:k=>WK0(k)||(LIVE.on&&LIVE.attend&&!PICK&&!AIK.has(k)),BUSY:PICK}}
+  const LOADH='<div class="ansload" role="status"><span class="sp"></span>AI が答えを書いています<div class="sk"></div><div class="sk"></div><div class="sk"></div></div>';
   function renderList(){const box=$('#list-items'),st=box.scrollTop;
     /* 読むだけのページ（RO）は、コメントモードにできないので、書き方ではなく「ライブで開いて」の案内を出す */
     if(!C.length){box.innerHTML='<p class="empty">'+(RO?esc('まだコメントはありません。'+RO_MSG):'まだコメントがありません。「コメント」ボタン（C キー）でコメントモードにして、本文の文を選んでください。段落の右の「＋」で段落全体にも付けられます。')+'</p>';return}
     /* 「未読の答え」の印は、ひと続きの頭に1つ（追加のコメントには付けない）。「未回答」は、答えのないコメントごと */
     const NW={};C.forEach(c=>{NW[c.id]=newOf(c)});
-    /* 回答中＝AI が拾ったコメント。AI がライブに付いていて（LIVE.attend）、ほかに書きかけの答えがないときは、届いたばかりのコメントも回答中と出す
-       （拾うまでの間や、前の答えを仕上げている間に届いたコメントに、印が出ないことがあった） */
-    const WK0=k=>LIVE.on&&LIVE.working.has(k);
-    const PICK=LIVE.on&&C.some(c=>(!ansOf(c)&&WK0('#'+c.n))||(c.replies||[]).some(r=>!ansOfR(c,r)&&WK0('#'+c.n+'-'+r.n)));
-    /* ただし AI の事前のコメントは、拾ったもの（WK0）だけ：事前のコメントは待ち受けが1件ずつ拾うので、AI が付いていても、
-       まだ拾っていない問いは答えを書いていない（前は、答えを取りこんだあと、残りの事前の問いが全部「回答中」と出た） */
-    const AIK=new Set(C.filter(c=>c.by==='ai').map(c=>'#'+c.n));
-    const WK=k=>WK0(k)||(LIVE.on&&LIVE.attend&&!PICK&&!AIK.has(k));
-    /* AI がいま別のコメントに答えている（回答中のものが1つでもある）あいだに届いたコメントは、「未回答」ではなく「順番待ち」と出す */
-    const BUSY=PICK;
+    /* 回答中・順番待ち（liveWk） */
+    const {WK,BUSY}=liveWk();
     const tags=(nw,a,was,k)=>(nw?'<span class="tag new">未読の答え</span>':was?'<span class="tag new seen" title="読んだ答え（このページを開いているあいだは、印を残す）">未読の答え</span>':'')+(!a?(WK(k)?'<span class="tag work" title="AI がこのコメントを読んで、答えを書いています">回答中</span>':BUSY?'<span class="tag wait" title="届いています。AI は、いま別のコメントに答えています">順番待ち</span>':'<span class="tag todo">未回答</span>'):'');
-    const LOAD=(a,k)=>!a&&WK(k)?'<div class="ansload" role="status"><span class="sp"></span>AI が答えを書いています<div class="sk"></div><div class="sk"></div><div class="sk"></div></div>':'';
+    const LOAD=(a,k)=>!a&&WK(k)?LOADH:'';
     /* 答えが付いたコメントは、直す・消すを出さない（質問の文があとから変わると、答えと合わなくなる）。続きは「＋ コメントを足す」で書く。
        AI の問い（by:"ai"）は読む人の文ではないので「直す」を出さない（要らない問いは消せる） */
     const ACT=(e,d)=>'<div class="act">'+(e?'<button class="btn" data-a="'+e+'" type="button">直す</button>':'')+'<button class="btn del" data-a="'+d+'" type="button">消す</button></div>';
@@ -1160,13 +1246,15 @@ const SEED=%%SEED%%;   /* ページに入れたコメント（ライブの live.
       const [x,y,w,h]=c.rect,W=+im.getAttribute('width')||im.naturalWidth||1,H=+im.getAttribute('height')||im.naturalHeight||1;
       d.style.aspectRatio=(w*W)+' / '+(h*H);d.style.setProperty('--ar',((w*W)/(h*H)).toFixed(4));const t=new Image();t.alt='';t.draggable=false;t.src=im.currentSrc||im.src;
       t.style.width=(100/w)+'%';t.style.left=(-x/w*100)+'%';t.style.top=(-y/h*100)+'%';d.appendChild(t)});
-    /* 答えの図の範囲への追加のコメント：切り抜きを小さく見せ、もとの答えの図の上に枠を置く */
-    box.querySelectorAll('.rgn[data-rrgn]').forEach(d=>{const k=d.dataset.rrgn.split('|'),c=C.find(x=>x.id===k[0]),r=c&&(c.replies||[]).find(x=>x.id===k[1]);if(!r||!r.rect||!(r.snap||FIGS[r.fig]))return;
-      const [x,y,w,h]=r.rect,wh=r.snapwh||FIGWH[r.fig]||[1,1];d.style.aspectRatio=(w*wh[0])+' / '+(h*wh[1]);d.style.setProperty('--ar',((w*wh[0])/(h*wh[1])).toFixed(4));const t=new Image();t.alt='';t.draggable=false;t.src=r.snap||FIGS[r.fig];
-      t.style.width=(100/w)+'%';t.style.left=(-x/w*100)+'%';t.style.top=(-y/h*100)+'%';d.appendChild(t)});
+    /* 答えの図の範囲への追加のコメント：切り抜きを小さく見せ（rcrops）、もとの答えの図の上に枠を置く */
+    rcrops(box);
     C.forEach(c=>(c.replies||[]).forEach(r=>{if(!r.rect||!r.akey)return;const bx=[...box.querySelectorAll('.ansbox')].find(b=>b.dataset.ak===r.akey),l=bx&&bx.querySelector('.cm-layer');if(!l)return;
       const d=document.createElement('div');d.className='cm-rect';d.dataset.id=c.id;d.dataset.rid=r.id;d.dataset.n=c.n+'-'+r.n;d.title='#'+c.n+'-'+r.n+' '+r.comment;putRect(d,r.rect);l.appendChild(d)}));
     box.scrollTop=st}
+  /* 答えの図の範囲への追加のコメントの切り抜き（一覧とカードで同じ） */
+  function rcrops(box){box.querySelectorAll('.rgn[data-rrgn]').forEach(d=>{const k=d.dataset.rrgn.split('|'),c=C.find(x=>x.id===k[0]),r=c&&(c.replies||[]).find(x=>x.id===k[1]);if(!r||!r.rect||!(r.snap||FIGS[r.fig]))return;
+      const [x,y,w,h]=r.rect,wh=r.snapwh||FIGWH[r.fig]||[1,1];d.style.aspectRatio=(w*wh[0])+' / '+(h*wh[1]);d.style.setProperty('--ar',((w*wh[0])/(h*wh[1])).toFixed(4));const t=new Image();t.alt='';t.draggable=false;t.src=r.snap||FIGS[r.fig];
+      t.style.width=(100/w)+'%';t.style.left=(-x/w*100)+'%';t.style.top=(-y/h*100)+'%';d.appendChild(t)})}
   /* 一覧の中でコメントを直す：その項目の文を入力欄に替える（一覧は作り直さないので、位置が動かない） */
   function endEdit(it){it.classList.remove('ed');const b=it.querySelector('.edbox');if(b)b.remove();it.querySelectorAll('.editing').forEach(x=>x.classList.remove('editing'))}
   /* 入力欄を開く。kind：main＝もとのコメントを直す、redit＝追加のコメントを直す、reply＝追加のコメントを新しく書く。
@@ -1301,7 +1389,7 @@ const SEED=%%SEED%%;   /* ページに入れたコメント（ライブの live.
 
   /* ---- キー ---- */
   document.addEventListener('keydown',e=>{
-    if(e.key==='Escape'){if(lb.style.display==='block')closeLb();else if(pop.style.display==='block')closePop();else if(cmOn)setMode(false);else if(selId)select(null,false);else{if(listOpen()&&innerWidth<=860)setList(false);hide(tip)}return}   /* 一覧は、上に重なるスマホ幅のときだけ Esc で閉じる */
+    if(e.key==='Escape'){if(lb.style.display==='block')closeLb();else if(pop.style.display==='block')closePop();else if(PK.id)closePeek();else if(cmOn)setMode(false);else if(selId)select(null,false);else{if(listOpen()&&innerWidth<=860)setList(false);hide(tip)}return}   /* 一覧は、上に重なるスマホ幅のときだけ Esc で閉じる */
     if((e.target.closest&&e.target.closest('textarea,input'))||e.ctrlKey||e.metaKey||e.altKey)return;
     if(e.key==='t'||e.key==='T')flip();
     else if(e.key==='c'||e.key==='C')setMode(!cmOn);

@@ -848,3 +848,57 @@ def test_live_page_says_when_the_ai_is_not_waiting(server):
             b.close()
     table = json.loads((ASSETS / "ui_en.json").read_text(encoding="utf-8"))
     assert table["const RESUME='コメントに答えて';"] == "const RESUME='Answer my comments';"
+
+
+CARD_STEPS = """const card=()=>!document.getElementById('peek').hidden,lsOpen=()=>document.body.classList.contains('list-open'),pk=document.getElementById('peek');
+  const chip=()=>document.querySelector('.chip[data-id="%(id)s"]');
+  const tap2=(x,y)=>{const t=document.elementFromPoint(x,y)||document.body,o={bubbles:true,clientX:x,clientY:y,pointerId:1,isPrimary:true};
+    t.dispatchEvent(new PointerEvent('pointerdown',o));t.dispatchEvent(new PointerEvent('pointerup',o))};
+  await sleep(300);if(lsOpen()){document.getElementById('cm-open').click();await sleep(400)}
+  chip().scrollIntoView({block:'center'});await sleep(100);chip().click();await sleep(300);
+  log.card=card();log.list_closed=!lsOpen();log.sheet=pk.classList.contains('sheet');
+  const r=pk.getBoundingClientRect();log.fits=r.left>=0&&r.right<=innerWidth+1&&document.documentElement.scrollWidth<=innerWidth;
+  log.parts=[pk.innerText.includes('答えの文です'),!!pk.querySelector('.ansbox math'),pk.querySelectorAll('.rp').length,pk.innerText.includes('まだ答えていません')];
+  log.marked=chip().classList.contains('peek');
+  tap2(r.left+20,r.top+40);await sleep(100);log.inside_kept=card();
+  tap2(innerWidth-3,innerHeight/2);await sleep(100);log.outside_closed=!card();
+  chip().click();await sleep(200);chip().click();await sleep(200);log.again_closed=!card();
+  chip().click();await sleep(200);document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));await sleep(100);log.esc_closed=!card();
+  const mk=document.querySelector('mark.cm');document.getElementById('cm-mode').click();const tw=document.createTreeWalker(mk,NodeFilter.SHOW_TEXT);let t;while((t=tw.nextNode())&&t.nodeValue.length<2);const g=document.createRange();g.setStart(t,0);g.setEnd(t,2);
+  getSelection().removeAllRanges();getSelection().addRange(g);mk.dispatchEvent(new MouseEvent('mouseup',{bubbles:true}));mk.click();await sleep(300);
+  log.select_writes=isOpen()&&!card();document.querySelector('#pop [data-a=close]').click();document.getElementById('cm-mode').click();await sleep(100);
+  chip().click();await sleep(200);pk.querySelector('[data-a=pk-list]').click();await sleep(400);
+  log.to_list=lsOpen()&&!card()&&!!document.querySelector('#list-items .it.sel[data-id="%(id)s"]');
+  chip().click();await sleep(200);log.list_open_no_card=!card();"""
+
+
+@pytest.mark.parametrize("size", ["375,800", "1280,800"])
+def test_mark_shows_a_card_when_the_list_is_closed(copy_full, size):
+    """一覧を閉じたまま本文の印・番号の札を押すと、一覧は開かずに、その場でコメントと AI の答えのカードが出る（スマホの幅は下から出て、はみ出さない）。
+    中身は一覧と同じ（コメント・組んだ式・追加のコメント・答えが無ければ「まだ答えていません」）。開くと、そのコメントを選んで答えを「見た」にする。
+    カードの中を押しても閉じず、外を押す・同じ印をもう一度・Esc で閉じる。コメントモードで印の上の文を選んだときは、新しいコメントを書く。
+    「一覧で開く」で一覧のそのコメントへ。一覧が開いているあいだは、今までどおり一覧へ（カードは出ない）。sensei-slides の原稿のページと同じ動き"""
+    sys.path.insert(0, str(SCRIPTS))
+    import livelib
+    work, html = copy_full["work"], copy_full["html"]
+    pre = json.loads((work / "comments" / ("%s_ai_precomments.json" % SHORT)).read_text(encoding="utf-8"))["comments"]
+    cid = pre[0]["id"]
+    pre[0]["replies"] = [{"id": "r1", "n": 1, "comment": "もう少し", "created": "2026-12-07T10:00:00Z"}]
+    write_json(work / "card.json", export(pre))
+    write_json(work / "answers.json", {cid: "答えの文です。\n[式] a = \\frac{b}{c}"})
+    run("build_html.py", work, html, "--comments", work / "card.json")
+    livelib.set_page_mode(html, livelib.FILE_MODE)
+    log = run_page(html, CARD_STEPS % {"id": cid}, size)
+    assert log == {"card": True, "list_closed": True, "sheet": size.startswith("375"), "fits": True,
+                   "parts": [True, True, 1, True], "marked": True, "inside_kept": True, "outside_closed": True,
+                   "again_closed": True, "esc_closed": True, "select_writes": True, "to_list": True, "list_open_no_card": True}, log
+
+
+def test_card_words_and_print():
+    """カードの言葉は英語の表示にもある（ui_en.json）。印刷には出さない。カードの中の #12 は、一覧を開かずにそのコメントのカードへ"""
+    page = (ASSETS / "template.html").read_text(encoding="utf-8")
+    table = json.loads((ASSETS / "ui_en.json").read_text(encoding="utf-8"))
+    assert "if(listOpen()||m.closest('#list')){select(m.dataset.id,true,m.dataset.rid||null);return}" in page
+    assert "if(rf.closest('#peek')){peekGo(c,r?r.id:null);return}" in page
+    assert re.search(r"@media print\{\s*[^}]*#peek[,{]", page)
+    assert all(k in table for k in ("一覧で開く", "まだ答えていません", "閉じる（Esc）", "コメントと答え"))
