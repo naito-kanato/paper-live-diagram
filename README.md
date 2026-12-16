@@ -6,7 +6,7 @@
 
 ![From a paper PDF and one request (an English paper asked in English, so no translation): the AI asks one button question about how familiar the reader is and states its settings once, the PDF comes out as this skill's HTML page (full text, figures, contents), the page already holds the AI's own questions (foundation questions first), the AI says the page is ready and answers them one by one on the open page, the reader selects a sentence and boxes part of a figure to comment, and the answers appear on the page with an interactive diagram whose slider is moved (the example paper, animated)](docs/flow-en.gif)
 
-Version 0.2.0 (2026-12-15). **[Download the latest release](https://github.com/naito-kanato/paper-live-diagram/releases/latest/download/paper-live-diagram.zip)** (a work folder with the skill installed). Changes: [CHANGELOG.md](CHANGELOG.md) (in Japanese).
+Version 0.3.0 (2026-12-16). **[Download the latest release](https://github.com/naito-kanato/paper-live-diagram/releases/latest/download/paper-live-diagram.zip)** (a work folder with the skill installed). Changes: [CHANGELOG.md](CHANGELOG.md) (in Japanese).
 
 How to use: **[how_to_use.html](how_to_use.html)** (download it and open it in a browser; it is also in the zip; switch to English with the button at the top right).
 
