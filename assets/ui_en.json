@@ -190,6 +190,6 @@
  "'「OK」を押すと、ダウンロードのフォルダがウィンドウで開きます。'": "'Press \"OK\" to open your Downloads folder in a window.'",
  "'「'+DL_SUB+'」を選んで、「フォルダーの選択」を押します。'": "'Select \"'+DL_SUB+'\" and press \"Select Folder\".'",
  "'ブラウザに聞かれたら、「変更を保存」（または「編集を許可」）を押します。'": "'If the browser asks, press \"Save changes\" (or \"Allow edit\").'",
- "'見つからないときは、ウィンドウの「新しいフォルダー」で同じ名前のフォルダを作って選んでください。このページが書くのは、そのフォルダの中の1つのファイルだけです。'": "'If you can\\'t find it, create a folder with that name using \"New folder\" in the window and select it. This page writes only one file in that folder.'",
+ "'見つからないときは、ウィンドウの「新しいフォルダー」で同じ名前のフォルダを作って選んでください。このページが書くのは、そのフォルダの中の1つのファイルだけです。'": "'If you can’t find it, create a folder with that name using \"New folder\" in the window and select it. This page writes only one file in that folder.'",
  "'まだコメントはありません。'": "'No comments yet. '"
 }
