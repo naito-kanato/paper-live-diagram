@@ -156,11 +156,11 @@ def test_unreadable_files_are_not_zero(copy_full, tmp_path):
 def test_next_step_places_the_figure_script(copy_full):
     """答えの図のスクリプト W/ans_figs.py が無ければ、next_step.py がひな形を写して置く（前は手順書の1行だけで、読まずに答え始めた
     担当には無く、略図を描けなかった）。あれば触らない（描いた図の関数が入っている）"""
-    from conftest import ROOT
+    from conftest import SKILL
     work = copy_full["work"]
     (work / "ans_figs.py").unlink(missing_ok=True)
     r = run("next_step.py", work, "--no-live", "--short")
-    start = (ROOT / "assets" / "ans_figs_start.py").read_bytes()
+    start = (SKILL / "assets" / "ans_figs_start.py").read_bytes()
     assert (work / "ans_figs.py").read_bytes() == start and "ans_figs.py" in r.out
     (work / "ans_figs.py").write_text("# 描いた図\n", encoding="utf-8")
     run("next_step.py", work, "--no-live", "--short")

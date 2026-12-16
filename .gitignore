@@ -25,7 +25,7 @@ __pycache__/
 *_コメント*.json
 
 # ひな形をその場で走らせたときにできるもの
-assets/ans/
+skills/paper-live-diagram/assets/ans/
 
 # 配布の一式（tools/make_starter.py が作る）
 dist/

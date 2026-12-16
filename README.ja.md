@@ -64,7 +64,15 @@ AI が最初に読む `SKILL.md` は、何を作るか・大事な考え方・�
 
 ## 入れ方
 
-このフォルダを、使うエージェントがスキルを読む場所に、**`paper-live-diagram` という名前のまま**置きます（フォルダ名を変えると読み込まないツールがあります）。
+Node.js があれば、次の1行で入ります。聞かれたら、使うエージェントと入れる場所（いまのフォルダか、個人の場所か）を選びます。新しい版にするときも、同じ1行をもう一度走らせます。
+
+```bash
+npx skills add naito-kanato/paper-live-diagram
+```
+
+入るのは、このリポジトリの `skills/paper-live-diagram/`（スキルを使うときに要る物と LICENSE）だけです。説明の動画や画像・テスト・見本は入りません。
+
+Node.js が無いときは、上の「最新版をダウンロード」の zip（スキル入りの作業フォルダの一式）を解凍して、そのフォルダで AI エージェントを開きます。自分のフォルダに入れるときは、zip の中の `.agents/skills/paper-live-diagram/`（リポジトリの `skills/paper-live-diagram/` と同じ中身）を、使うエージェントがスキルを読む場所に、**`paper-live-diagram` という名前のまま**置きます（フォルダ名を変えると読み込まないツールがあります）。
 
 | エージェント | 置く場所（作業フォルダの中） | 個人の場所 |
 |---|---|---|
@@ -74,17 +82,17 @@ AI が最初に読む `SKILL.md` は、何を作るか・大事な考え方・�
 | GitHub Copilot | `.github/skills/paper-live-diagram/`（VS Code なら `.agents/skills/`・`.claude/skills/` も可） | `~/.copilot/skills/paper-live-diagram/` |
 | Gemini CLI | `.gemini/skills/paper-live-diagram/` か `.agents/skills/paper-live-diagram/` | `~/.gemini/skills/`・`~/.agents/skills/` の下 |
 
-答えの図を描くスクリプトは、作業フォルダに書かれたスキルの場所（手順の中で `next_step.py` が自動で書きます）と、上の表の場所（作業フォルダから上のフォルダとホーム）からこのスキルを探すので、設定は要りません（探す場所の一覧は `references/agents.md`）。
+答えの図を描くスクリプトは、作業フォルダに書かれたスキルの場所（手順の中で `next_step.py` が自動で書きます）と、上の表の場所（作業フォルダから上のフォルダとホーム）からこのスキルを探すので、設定は要りません（探す場所の一覧は `skills/paper-live-diagram/references/agents.md`）。
 
-**Codex で使うとき**は、`assets/codex/paper-live-diagram.rules` を、論文を読むフォルダの `.codex/rules/` に写し（全部のフォルダで使うなら `~/.codex/rules/`）、そのフォルダを「信頼する」にします。ライブのサーバー・待ち受けと、動かせる図を確かめる画面なしのブラウザだけが、確認なしでサンドボックスの外で動きます（サンドボックスの中では、localhost のポートやブラウザの起動が止められることがあるためです）。
+**Codex で使うとき**は、スキルの中の `assets/codex/paper-live-diagram.rules` を（zip の一式には入っています）、論文を読むフォルダの `.codex/rules/` に写し（全部のフォルダで使うなら `~/.codex/rules/`）、そのフォルダを「信頼する」にします。ライブのサーバー・待ち受けと、動かせる図を確かめる画面なしのブラウザだけが、確認なしでサンドボックスの外で動きます（サンドボックスの中では、localhost のポートやブラウザの起動が止められることがあるためです）。
 
-手順書は、特定のエージェントに頼らない中立の言葉（【画像を見る】【並行して頼む】【知らせを待つ】など）で書いてあり、どのエージェントでも同じ手順で動くようにしてあります。ツールごとに何に当たるか・無いときどうするかは、`references/agents.md` の**対応表**にまとめてあります。ライブは、コマンドの終わりに知らせが来るエージェントではバックグラウンドで待ち、知らせが来ないエージェントでは、サーバーを `--detach` で切り離して起動し、待ち受けを `--timeout` 付きで前景でくり返します。
+手順書は、特定のエージェントに頼らない中立の言葉（【画像を見る】【並行して頼む】【知らせを待つ】など）で書いてあり、どのエージェントでも同じ手順で動くようにしてあります。ツールごとに何に当たるか・無いときどうするかは、スキルの中の `references/agents.md` の**対応表**にまとめてあります。ライブは、コマンドの終わりに知らせが来るエージェントではバックグラウンドで待ち、知らせが来ないエージェントでは、サーバーを `--detach` で切り離して起動し、待ち受けを `--timeout` 付きで前景でくり返します。
 
-スキル入りの作業フォルダの一式（`.agents`・`.claude` の2組と `.codex/rules`・使い方のページ `how_to_use.html`）は、上の「最新版をダウンロード」の zip です。リポジトリから `python tools/make_starter.py` でも作れます。
+zip の一式（`.agents`・`.claude` の2組のスキルと `.codex/rules`・使い方のページ `how_to_use.html`）は、リポジトリから `python tools/make_starter.py` でも作れます。
 
 ### 必要なもの
 
-- Python 3.10 以上と、`pip install -r requirements.txt`（PyMuPDF・Pillow・matplotlib・numpy）
+- Python 3.10 以上と、`python -m pip install -r <入れたスキルのフォルダ>/requirements.txt`（PyMuPDF・Pillow・matplotlib・numpy。AI に「部品を入れて」と頼んでもかまいません）
 - Edge か Chrome（ページを読むのと、動かせる図を確かめるのに使います）
 - スキャンの PDF を OCR で読むときだけ、Tesseract か、Windows に最初から入っている OCR（Windows PowerShell 5.1 から呼びます。読む言語の OCR の言語パックが要ります）
 
@@ -149,6 +157,8 @@ AI が `live_server.py --no-live` で、HTML を「ファイルで開いても�
 
 ## フォルダ構成
 
+スキルのフォルダ `skills/paper-live-diagram/`（`npx skills add` と zip で入るのは、このフォルダだけ）：
+
 | 場所 | 中身 |
 |---|---|
 | `SKILL.md` | スキル本体（AI が最初に読む要点：何を作るか・大事な考え方・流れの骨・手順書の地図） |
@@ -171,8 +181,16 @@ AI が `live_server.py --no-live` で、HTML を「ファイルで開いても�
 | `references/` | 細かい決まり：作る流れと訳し方（`steps.md`）・日本語の本文（`japanese.md`）・スキャンの PDF（`scan.md`）・`edits.json` の書き方（`edits.md`）・コメントへの答え（`answers.md`）・答えの型（`answer-forms.md`）・答えの図（`figures.md`・`jsfig.md`）・ライブ（`live.md`）・ページの振る舞い（`page.md`）・道具の一覧（`tools.md`）・エージェントごとの道具の対応表（`agents.md`） |
 | `assets/briefs/訳の担当.md` | 長い論文を分けて訳すときの、別のエージェントへの依頼文の雛形 |
 | `assets/codex/paper-live-diagram.rules` | Codex で、サンドボックスの外で要るコマンドだけを確認なしで動かす決まり |
-| `how_to_use.html` | 使い方のページ（日本語と英語。画像は `docs/`） |
-| `tools/make_starter.py` | 配る側の道具：スキル入りの作業フォルダの一式を zip にする（一式には入らない） |
+| `requirements.txt` | Python の部品の一覧 |
+| `LICENSE` | ライセンス（リポジトリの一番上と同じ文。入れた先にも付くように） |
+
+リポジトリの一番上（入れる人には配らない、説明・確かめ・配る側の物）：
+
+| 場所 | 中身 |
+|---|---|
+| `how_to_use.html` | 使い方のページ（日本語と英語。画像は `docs/`。zip には画像を中に埋めこんだ写しが入る） |
+| `docs/` | README と使い方のページの画像・流れの動画 |
+| `tools/make_starter.py` | 配る側の道具：スキル入りの作業フォルダの一式を zip にする |
 | `examples/` | 見本（重力波の初観測の論文。コメントと答えつき） |
 | `tests/` | テスト |
 
@@ -181,11 +199,11 @@ AI が `live_server.py --no-live` で、HTML を「ファイルで開いても�
 ## テスト
 
 ```bash
-pip install -r requirements.txt pytest
+pip install -r skills/paper-live-diagram/requirements.txt pytest
 python -m pytest -q
 ```
 
-テストの中で小さな英文と日本語の PDF を作り、取り出し → `edits.json` → 訳 → 突き合わせ → HTML、コメントの拾い方、答えの取りこみ（`--replace`・`--fig`）、ライブのサーバー（コメントの保存・答えの変わり目の知らせ・`--detach` と `--stop`）と待ち受け（`--timeout` の終わり方）、手順書に特定のエージェントの言葉が残っていないこと、`SKILL.md` が要点だけの長さで全部の手順書を地図に載せていること、手順書とスクリプトが指す `guide.py <名前> <節>` が本当にあること、`next_step.py` が作業フォルダの状態から正しい次の1手を出し、`check_done.py` が古い HTML・訳の抜け・確かめていない図を ✘ にし、ライブの番地を出すこと、Codex の決まり、配布の一式（いちばん上の使い方のページから、画像が zip の中で切れていないこと）、答えの図のスクリプトがスキルを見つけること（置き場所・環境変数・ホーム）、answers.json や書き出しが読めないときに答えを消さず ✘ で止まること、Python と JavaScript に分かれた定義（図の色と線・式の命令）がそろっていることを確かめます。動かせる図の確かめは、Edge も Chrome もない PC では飛ばします。ネットワークは localhost だけを使います。GitHub に push すると、GitHub Actions が Ubuntu と Windows で走らせます。
+テストの中で小さな英文と日本語の PDF を作り、取り出し → `edits.json` → 訳 → 突き合わせ → HTML、コメントの拾い方、答えの取りこみ（`--replace`・`--fig`）、ライブのサーバー（コメントの保存・答えの変わり目の知らせ・`--detach` と `--stop`）と待ち受け（`--timeout` の終わり方）、手順書に特定のエージェントの言葉が残っていないこと、`SKILL.md` が要点だけの長さで全部の手順書を地図に載せていること、手順書とスクリプトが指す `guide.py <名前> <節>` が本当にあること、`next_step.py` が作業フォルダの状態から正しい次の1手を出し、`check_done.py` が古い HTML・訳の抜け・確かめていない図を ✘ にし、ライブの番地を出すこと、Codex の決まり、配る物（スキルのフォルダに、使うときに要る物と LICENSE だけがあること・zip の2組のスキルがそのフォルダと同じ中身であること・zip の使い方のページに画像が入っていること）、答えの図のスクリプトがスキルを見つけること（置き場所・環境変数・ホーム）、answers.json や書き出しが読めないときに答えを消さず ✘ で止まること、Python と JavaScript に分かれた定義（図の色と線・式の命令）がそろっていることを確かめます。動かせる図の確かめは、Edge も Chrome もない PC では飛ばします。ネットワークは localhost だけを使います。GitHub に push すると、GitHub Actions が Ubuntu と Windows で走らせます。
 
 ## 注意
 

@@ -65,6 +65,10 @@
 - 英語のページの一覧の上の欄：狭い幅（375）で、保存の印（Downloads save など）が折り返すとき、件数の数ごと次の行へ出て「Comments」と数が離れていたのを直した（印だけが次の行へ）
 - 骨組みの HTML の日本語の注釈（一覧の上の欄の作りの説明）が、英語のページにもそのまま入っていたのを直した（注釈は CSS の中へ）。英語のページの確かめは、CSS・JS の注釈だけを外して見る（前は HTML の注釈も外して見ていて、漏れに気づけなかった）
 - 最初の保存の案内のブラウザのテストが、6回に1〜4回落ちていたのを直した（画面なしの virtual time で、ファイルの書きこみの前に決まった時間で見ていた）。ページを開くテストは、Playwright があれば実時間で開き、時間でなく「案内が出た・ファイルが書けた」の印で待つ（無ければ前と同じ画面なしの Edge・Chrome）
+- スキルを `skills/paper-live-diagram/` に移した（`git mv`）。`npx skills add naito-kanato/paper-live-diagram` で入るのは、このフォルダ（SKILL.md・scripts・assets・references・requirements.txt と LICENSE の写し）だけになる。前は一番上に SKILL.md があり、リポジトリ丸ごと（説明の動画・テスト・見本を含む 14 MB ほど）が入った。README・CHANGELOG・CITATION・LICENSE・使い方のページ（how_to_use.html と画像の docs/）・tests・examples・tools はリポジトリの一番上に残す（入れた人がスキルとして使わない物）。LICENSE は配る物に付くよう、スキルの中にも同じ文を置く（テストで同じかを見る）
+- 配布の zip（`tools/make_starter.py`）：中のスキルの2組は `skills/paper-live-diagram/` そのまま（`npx skills add` と同じ中身）。使い方のページは、画像を中に埋めこんだ1つのファイルにして一番上に置く（前は画像を `.agents` のスキルの中の docs/ に入れていた）。zip の形（`.agents`・`.claude`・`.codex/rules`・how_to_use.html）は前と同じ
+- 答えの図のスクリプトのひな形（`assets/ans_figs_start.py`）と見本の `ans_figs.py`：上へたどるとき、リポジトリの `skills/paper-live-diagram/` も見る（見本 examples/ からスキルを見つけるため）。テスト・CI・`examples/README.md` のパスを新しい場所に合わせた。README（日英）と使い方のページの入れ方は `npx skills add` を先に、zip とフォルダを写す道をあとに書いた
+- 前の形で入れた人の更新：`npx skills add` で入れた人は、同じ1行をもう一度走らせると、前のリポジトリ丸ごとのフォルダが新しいスキルのフォルダだけに置きかわる（手元の写しで、前の形を入れたあとに新しい形を入れ直して確かめた）。リポジトリを丸ごと写して置いた人は、そのフォルダを消して `skills/paper-live-diagram/` を同じ名前で置く。zip の人は前と同じ（フォルダを置きかえる）。作業フォルダはそのまま使える（スキルの場所の `skill_path.txt` は `next_step.py` が走るたびに書き直す）
 
 ## 0.2.0（2026-12-15）
 

@@ -384,7 +384,13 @@ main{position:relative}
     <details class="fold">
       <summary><svg class="i"><use href="#i-chev"/></svg>自分のフォルダにスキルだけ入れるとき</summary>
       <div class="in">
-        <p>GitHub のリポジトリのフォルダを、使うエージェントがスキルを読む場所に、<code>paper-live-diagram</code> という名前のまま置きます（フォルダ名を変えると読み込まないツールがあります）。</p>
+        <p>Node.js があれば、そのフォルダで次の1行を走らせます。聞かれたら、使うエージェントと入れる場所を選びます。新しい版にするときも同じ1行です。</p>
+        <table class="kv">
+          <tbody>
+            <tr><td>Node.js</td><td><code>npx skills add naito-kanato/paper-live-diagram</code></td></tr>
+          </tbody>
+        </table>
+        <p>Node.js が無いときは、この一式の <code>.agents/skills/paper-live-diagram/</code> のフォルダを、使うエージェントがスキルを読む場所に、<code>paper-live-diagram</code> という名前のまま写します（フォルダ名を変えると読み込まないツールがあります）。</p>
         <table class="kv">
           <thead><tr><th>エージェント</th><th>置く場所（作業フォルダの中）</th></tr></thead>
           <tbody>
@@ -454,7 +460,13 @@ main{position:relative}
     <details class="fold">
       <summary><svg class="i"><use href="#i-chev"/></svg>Installing only the skill in your own folder</summary>
       <div class="in">
-        <p>Put the repository folder where your agent looks for skills, keeping the name <code>paper-live-diagram</code> (some tools skip a skill whose folder name differs).</p>
+        <p>With Node.js, run this line in that folder. When asked, choose your agents and where to install. Run the same line again to update.</p>
+        <table class="kv">
+          <tbody>
+            <tr><td>Node.js</td><td><code>npx skills add naito-kanato/paper-live-diagram</code></td></tr>
+          </tbody>
+        </table>
+        <p>Without Node.js, copy the folder <code>.agents/skills/paper-live-diagram/</code> of this kit to where your agent looks for skills, keeping the name <code>paper-live-diagram</code> (some tools skip a skill whose folder name differs).</p>
         <table class="kv">
           <thead><tr><th>Agent</th><th>Place (inside the work folder)</th></tr></thead>
           <tbody>

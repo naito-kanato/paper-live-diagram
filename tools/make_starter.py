@@ -7,16 +7,16 @@ zip の中身（フォルダで包まずに一番上に置く。解凍ツール�
     .agents/skills/paper-live-diagram/        スキル（Codex・Antigravity・Gemini CLI・VS Code の Copilot が読む）
     .claude/skills/paper-live-diagram/        同じスキル（Claude Code が読む。Windows の zip にはリンクを入れられないので2組）
     .codex/rules/paper-live-diagram.rules     Codex で、ライブのサーバー・待ち受け・画面なしのブラウザだけを外で動かす決まり
-    how_to_use.html                           使い方のページ（画像の場所を .agents/skills/paper-live-diagram/docs/ に書き換えた写し。
-                                              隠しフォルダの奥まで探さずに、解凍してすぐ開ける）
+    how_to_use.html                           使い方のページ（画像 docs/ を中に埋めこんだ写し。1つのファイルで開ける）
 
-入れるのは git が知っているファイル（コミット済みと、.gitignore に当たらない新しいファイル）のうち、スキルを使うのに要る物と、
-使い方のページの画像（docs/）だけ。リポジトリを作る・確かめる・説明するための物（LEAVE_OUT：tools/・.github/・examples/・tests/・
-README・CHANGELOG・CITATION など）は入れない。
+スキルの2組は、リポジトリの skills/paper-live-diagram/ の、git が知っているファイル（コミット済みと、.gitignore に当たらない
+新しいファイル）そのまま。`npx skills add` で入る物と同じ（配るスキルの中身は、このフォルダ1か所で決める）。
 """
 from __future__ import annotations
 
 import argparse
+import base64
+import re
 import subprocess
 import sys
 import zipfile
@@ -27,11 +27,11 @@ if hasattr(sys.stdout, "reconfigure"):
 
 ROOT = Path(__file__).resolve().parents[1]
 NAME = "paper-live-diagram"
+SKILL = f"skills/{NAME}/"          # リポジトリの中のスキルのフォルダ
 SKILL_DIRS = (".agents/skills", ".claude/skills")
-GUIDE = "how_to_use.html"
-LEAVE_OUT = ("tools/", ".github/", "examples/", "tests/", "pytest.ini", "README.md", "README.ja.md",
-             "CHANGELOG.md", "CITATION.cff", ".gitattributes", ".gitignore")
+GUIDE = "how_to_use.html"          # リポジトリの一番上（画像は docs/）
 RULES = "assets/codex/paper-live-diagram.rules"
+MIME = {".png": "image/png", ".gif": "image/gif", ".jpg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml"}
 
 
 def git(*args) -> bytes:
@@ -39,21 +39,35 @@ def git(*args) -> bytes:
 
 
 def skill_files():
-    """[(リポジトリの中の場所, 中身)]：git が知っているファイル（LEAVE_OUT を除く）。"""
-    names = git("ls-files", "-z", "--cached", "--others", "--exclude-standard").decode("utf-8").split("\0")
+    """[(スキルのフォルダの中の場所, 中身)]：skills/paper-live-diagram/ の、git が知っているファイル。"""
+    names = git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", SKILL).decode("utf-8").split("\0")
     out = []
     for n in sorted(set(names)):
         p = ROOT / n
-        if n and not n.startswith(LEAVE_OUT) and p.is_file():
-            out.append((n, p.read_bytes()))
+        if n.startswith(SKILL) and p.is_file():
+            out.append((n[len(SKILL):], p.read_bytes()))
     return out
+
+
+def guide_page() -> bytes:
+    """使い方のページの写し：docs/ の画像を data: で中に埋めこむ（zip の一番上に、ページ1つだけを置く）。"""
+    text = (ROOT / GUIDE).read_text(encoding="utf-8")
+
+    def embed(m):
+        src = m.group(1)
+        p = ROOT / src
+        if not p.is_file() or p.suffix.lower() not in MIME:
+            raise SystemExit(f"{GUIDE} の画像 {src} が見つからない")
+        return 'src="data:%s;base64,%s"' % (MIME[p.suffix.lower()], base64.b64encode(p.read_bytes()).decode("ascii"))
+
+    return re.sub(r'src="(docs/[^"]+)"', embed, text).encode("utf-8")
 
 
 def build(out_dir: Path) -> Path:
     files = skill_files()
     by_name = dict(files)
-    if RULES not in by_name or "SKILL.md" not in by_name or GUIDE not in by_name:
-        raise SystemExit(f"{RULES}・SKILL.md・{GUIDE} のどれかが見つからない")
+    if RULES not in by_name or "SKILL.md" not in by_name:
+        raise SystemExit(f"{SKILL} に SKILL.md・{RULES} のどれかが見つからない")
     out_dir.mkdir(parents=True, exist_ok=True)
     zpath = out_dir / f"{NAME}.zip"
 
@@ -66,12 +80,9 @@ def build(out_dir: Path) -> Path:
     with zipfile.ZipFile(zpath, "w") as z:
         for d in SKILL_DIRS:
             for n, b in files:
-                if d != SKILL_DIRS[0] and (n.startswith("docs/") or n == GUIDE):
-                    continue   # 使い方のページとその画像は1組だけ（いちばん上のページが .agents の側を指す。2組にすると zip が倍になる）
                 add(z, f"{d}/{NAME}/{n}", b, exe=n.endswith(".sh"))
         add(z, f".codex/rules/{NAME}.rules", by_name[RULES])
-        guide = by_name[GUIDE].decode("utf-8").replace('src="docs/', f'src=".agents/skills/{NAME}/docs/')
-        add(z, GUIDE, guide.encode("utf-8"))
+        add(z, GUIDE, guide_page())
     print(f"{zpath}（{zpath.stat().st_size / 1e6:.1f} MB、{len(files)} ファイル × {len(SKILL_DIRS)} 組）")
     return zpath
 

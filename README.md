@@ -30,7 +30,15 @@ These pages are from the example in [examples/](examples/README.md): the first o
 
 ## Install
 
-Put this folder where your agent looks for skills, keeping the name `paper-live-diagram` (some tools skip a skill whose folder name differs from its `name`).
+With Node.js, one line installs it. When asked, choose your agents and where to install (this folder or your personal folder). Run the same line again to update.
+
+```bash
+npx skills add naito-kanato/paper-live-diagram
+```
+
+It installs only `skills/paper-live-diagram/` of this repository (what the skill uses, plus the LICENSE); the videos and images, tests and examples are not installed.
+
+Without Node.js, unzip the download at the top (a work folder with the skill installed) and open that folder in your agent. To add the skill to a folder of your own, put `.agents/skills/paper-live-diagram/` from the zip (the same as `skills/paper-live-diagram/` in this repository) where your agent looks for skills, keeping the name `paper-live-diagram` (some tools skip a skill whose folder name differs from its `name`).
 
 | Agent | Project | Personal |
 |---|---|---|
@@ -40,26 +48,26 @@ Put this folder where your agent looks for skills, keeping the name `paper-live-
 | GitHub Copilot | `.github/skills/paper-live-diagram/` (VS Code also reads `.agents/skills/` and `.claude/skills/`) | `~/.copilot/skills/paper-live-diagram/` |
 | Gemini CLI | `.gemini/skills/paper-live-diagram/` or `.agents/skills/paper-live-diagram/` | under `~/.gemini/skills/` or `~/.agents/skills/` |
 
-The script that draws answer figures finds the skill from the location written into the work folder (`next_step.py` writes it during the steps) and from the places in the table (in the folders above the work folder and in your home folder), so it needs no setup (the full list of places is in `references/agents.md`).
+The script that draws answer figures finds the skill from the location written into the work folder (`next_step.py` writes it during the steps) and from the places in the table (in the folders above the work folder and in your home folder), so it needs no setup (the full list of places is in `skills/paper-live-diagram/references/agents.md`).
 
-**Codex:** copy `assets/codex/paper-live-diagram.rules` to `.codex/rules/` in the folder where you read papers (or `~/.codex/rules/`) and mark the folder as trusted. Only the live server, the live waiter and the headless browser check then run outside the sandbox without asking (inside the sandbox, localhost ports and the browser may be blocked).
+**Codex:** copy `assets/codex/paper-live-diagram.rules` in the skill (the zip already has it in place) to `.codex/rules/` in the folder where you read papers (or `~/.codex/rules/`) and mark the folder as trusted. Only the live server, the live waiter and the headless browser check then run outside the sandbox without asking (inside the sandbox, localhost ports and the browser may be blocked).
 
-The instructions are written in neutral words (【画像を見る】 "look at an image", 【並行して頼む】 "hand work to another agent", 【知らせを待つ】 "run in the background and wait for the notice"…), so the same steps work in any agent. `references/agents.md` maps them to each tool and says what to do when a tool is missing. In live mode, agents that are notified when a background command ends wait in the background; agents that are not start the server with `--detach` and repeat `live_wait.py --timeout` in the foreground.
+The instructions are written in neutral words (【画像を見る】 "look at an image", 【並行して頼む】 "hand work to another agent", 【知らせを待つ】 "run in the background and wait for the notice"…), so the same steps work in any agent. `references/agents.md` in the skill maps them to each tool and says what to do when a tool is missing. In live mode, agents that are notified when a background command ends wait in the background; agents that are not start the server with `--detach` and repeat `live_wait.py --timeout` in the foreground.
 
-The download link at the top is a ready-to-use work folder as a zip; `python tools/make_starter.py` builds the same zip (the skill under both `.agents` and `.claude`, the Codex rules and the usage page `how_to_use.html`).
+`python tools/make_starter.py` builds the same zip from the repository (the skill under both `.agents` and `.claude`, the Codex rules and the usage page `how_to_use.html`).
 
 Then ask, for example: "Make a readable HTML of paper.pdf" (an English paper in English: no translation), "Translate paper.pdf into English" or 「この論文を全文訳して」. To answer comments live: "Answer live" or 「ライブで答えて」.
 
 ## Requirements
 
-- Python 3.10+ and `pip install -r requirements.txt` (PyMuPDF, Pillow, matplotlib, numpy)
+- Python 3.10+ and `python -m pip install -r <installed skill folder>/requirements.txt` (PyMuPDF, Pillow, matplotlib, numpy; you can also ask the agent to install them)
 - Edge or Chrome, to check interactive diagrams (headless) and to read the page
 - Optional, for scanned PDFs without a text layer: Tesseract, or the OCR built into Windows (called from Windows PowerShell 5.1; needs the OCR language pack for the language you read). Without either, the agent reads the page images and transcribes them
 
 ## Tests
 
 ```bash
-pip install -r requirements.txt pytest
+pip install -r skills/paper-live-diagram/requirements.txt pytest
 python -m pytest -q
 ```
 

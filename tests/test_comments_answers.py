@@ -5,7 +5,7 @@ import re
 
 from PIL import Image
 
-from conftest import ROOT, export, run, write_json
+from conftest import SKILL, export, run, write_json
 
 
 def first_p(work):
@@ -107,7 +107,7 @@ def test_answers_add_rejects_bad(copy_built):
 def test_answer_form_examples_pass(copy_built):
     """references/answer-forms.md の例は、どれも answers_add.py を ✘・⚠ なしで通る"""
     work = copy_built["work"]
-    md = (ROOT / "references" / "answer-forms.md").read_text(encoding="utf-8")
+    md = (SKILL / "references" / "answer-forms.md").read_text(encoding="utf-8")
     ex = re.findall(r"```例\n(.*?)```", md, re.S)
     assert len(ex) == 9
     write_json(work / "answers_add.json", {"#%d" % (i + 1): t.strip() for i, t in enumerate(ex)})
@@ -183,7 +183,7 @@ def test_answers_add_in_live_clears_answered_keys_and_input(copy_built):
     全部に答えても、ライブの最中なら「作り直す」とは言わない（ページにはもう出ている。作り直しは区切りで頼んだ側が）"""
     import sys
     import time
-    sys.path.insert(0, str(ROOT / "scripts"))
+    sys.path.insert(0, str(SKILL / "scripts"))
     import livelib
     work = copy_built["work"]
     write_json(work / "comments" / "x_コメント_1.json", export(comments(work)))

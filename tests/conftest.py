@@ -13,9 +13,10 @@ from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parent.parent
-SCRIPTS = ROOT / "scripts"
-ASSETS = ROOT / "assets"
+ROOT = Path(__file__).resolve().parent.parent                 # リポジトリ
+SKILL = ROOT / "skills" / "paper-live-diagram"                # スキル（入れる人に配るのは、このフォルダだけ）
+SCRIPTS = SKILL / "scripts"
+ASSETS = SKILL / "assets"
 SHORT = "Example2024_pendulum"
 
 

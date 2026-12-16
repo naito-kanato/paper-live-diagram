@@ -3,7 +3,7 @@
 import re
 import sys
 
-from conftest import ROOT, SCRIPTS, run
+from conftest import ROOT, SCRIPTS, SKILL, run
 
 sys.path.insert(0, str(SCRIPTS))
 import guide  # noqa: E402
@@ -13,8 +13,8 @@ REF = re.compile(r"guide\.py\s+([A-Za-z][\w.-]*)((?:[ \t]+(?![<`'\"（(|→、�
 
 
 def texts():
-    files = [ROOT / "SKILL.md", *sorted((ROOT / "references").glob("*.md")),
-             *sorted((ROOT / "assets" / "briefs").glob("*.md")),
+    files = [SKILL / "SKILL.md", *sorted((SKILL / "references").glob("*.md")),
+             *sorted((SKILL / "assets" / "briefs").glob("*.md")),
              *sorted(f for f in SCRIPTS.glob("*.py") if f.name != "guide.py")]   # guide.py の説明文は例
     return [(f, f.read_text(encoding="utf-8")) for f in files]
 
@@ -41,7 +41,7 @@ def test_guide_references_exist():
 
 def test_backtick_names_in_skill_map_exist():
     """SKILL.md の「手順書の地図」と「作る流れ」の表の `名前 節` も、本当にある節か"""
-    skill = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+    skill = (SKILL / "SKILL.md").read_text(encoding="utf-8")
     bad = []
     for name, key in re.findall(r"`([a-z][\w-]*)(?: ([^`]+))?`", skill):
         if name not in guide.docs():
@@ -57,16 +57,16 @@ def test_paths_to_references_exist():
     bad = []
     for f, text in texts() + [(ROOT / "README.ja.md", (ROOT / "README.ja.md").read_text(encoding="utf-8"))]:
         for rel in re.findall(r"(?:references|assets/briefs)/[^\s`'\"）)「」、。|]+\.md", text):
-            if not (ROOT / rel).exists():
+            if not (SKILL / rel).exists():
                 bad.append("%s: %s" % (f.name, rel))
     assert not bad, bad
 
 
 def test_skill_md_is_the_short_entry():
     """SKILL.md は、何を作るか・大事な考え方・流れの骨・どの節をいつ読むかだけ（細部は references へ）"""
-    text = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+    text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
     assert len(text) < 12000 and len(text.splitlines()) < 110, (len(text), len(text.splitlines()))
-    for name in sorted(p.stem for p in (ROOT / "references").glob("*.md")):
+    for name in sorted(p.stem for p in (SKILL / "references").glob("*.md")):
         assert "`%s`" % name in text, "SKILL.md の手順書の地図に %s が無い" % name
     for s in ("next_step.py", "guide.py", "check_done.py", "ライブ"):
         assert s in text, s
@@ -99,7 +99,7 @@ def test_code_fence_is_not_a_heading(tmp_path):
 def test_odd_source_marks_and_readthrough_are_written_down():
     """訳の担当は原文のおかしな所に印を付けて返す（原文は直さない）。頼んだ側の直し方と通し読み（2b）は steps にあり、
     画像で確かめた所だけ直す・直さなかった疑いは doubts・件数の目安は無い。通し読みの担当は edits.json を書かない"""
-    briefs = ROOT / "assets" / "briefs"
+    briefs = SKILL / "assets" / "briefs"
     tr = (briefs / "訳の担当.md").read_text(encoding="utf-8")
     assert "原文のおかしな所の印" in tr and "原文（paper.json・edits.json）は直さない" in tr and "steps 3" in tr
     s3 = guide.section("steps", "3")
@@ -115,7 +115,7 @@ def test_odd_source_marks_and_readthrough_are_written_down():
 def test_answers_are_written_by_the_answerer():
     """渡したあとのコメントに答えるのは回答の担当（答えの文と図をメインの会話に入れない）。依頼文は答え方の正本を指し、
     写さない。メインは担当が動いているあいだ待ち受けを走らせない。手順書・SKILL.md・次の1手が同じことを言う"""
-    brief = (ROOT / "assets" / "briefs" / "回答の担当.md").read_text(encoding="utf-8")
+    brief = (SKILL / "assets" / "briefs" / "回答の担当.md").read_text(encoding="utf-8")
     for ref in ("guide.py answers", "guide.py answer-forms", "guide.py live コメントが来るたび", "answers_add.py",
                 "live_wait.py", "comments_read.py", "PYTHONUTF8=1"):
         assert ref in brief, ref
@@ -123,7 +123,7 @@ def test_answers_are_written_by_the_answerer():
     s6 = guide.section("steps", "6")
     assert "回答の担当" in s6 and "live_wait.py` を走らせない" in s6
     assert "回答の担当" in guide.section("live", "始める") and "回答の担当" in guide.section("answers", "流れ")
-    skill = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+    skill = (SKILL / "SKILL.md").read_text(encoding="utf-8")
     assert "**答えを書くのは回答の担当**" in skill and "`回答の担当`" in skill
     src = (SCRIPTS / "next_step.py").read_text(encoding="utf-8")
     assert src.count("回答の担当") >= 3
@@ -132,7 +132,7 @@ def test_answers_are_written_by_the_answerer():
 def test_briefs_for_holes_roots_and_translation():
     """穴探し：上限は穴と根の問いの合計で、根の数は読めないので目安を言う・同じブロックに重なる問いは判断でまとめる・
     PYTHONUTF8=1。根：1つの穴を2つの根に入れてよい場合と理由・芯の言い切りは ⚠。訳：⚠式 の意味と、説明文の頭の線引き"""
-    briefs = ROOT / "assets" / "briefs"
+    briefs = SKILL / "assets" / "briefs"
     holes = (briefs / "穴探しの担当.md").read_text(encoding="utf-8")
     assert "**合計**" in holes and "上限から3を引いた数" in holes and "上限より1つ以上少なく" not in holes
     assert "同じブロックに問いが重なったら" in holes and "件数の線は無い" in holes

@@ -25,7 +25,7 @@ def _skill_scripts():
     2. このファイルと同じフォルダ（作業フォルダ）の skill_path.txt（next_step.py が、走るたびに今のスキルの場所を書く。
        作業フォルダがスキルの外・一時フォルダにあっても見つかる）
     3. このファイルから上へたどって、<フォルダ>/.claude/skills/<名前>/scripts（.agents・.codex・.github・.gemini・.copilot も）。
-       たどる途中にスキルのフォルダそのもの（SKILL.md と scripts/figstyle.py）があれば、それ（リポジトリの見本 examples/ など）
+       たどる途中にスキルのフォルダそのもの（SKILL.md と scripts/figstyle.py）か、リポジトリの skills/<名前>/ があれば、それ（リポジトリの見本 examples/ など）
     4. ホームの ~/.claude/skills/<名前>/scripts（~/.agents・~/.codex・~/.github・~/.gemini・~/.copilot も）
     """
     def ok(d):
@@ -61,7 +61,7 @@ def _skill_scripts():
             hit = ok(os.path.join(d, t))
             if hit:
                 return hit
-        hit = is_skill(d)
+        hit = is_skill(d) or is_skill(os.path.join(d, "skills", SKILL_NAME))
         if hit:
             return hit
         up = os.path.dirname(d)

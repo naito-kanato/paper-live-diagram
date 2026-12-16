@@ -23,7 +23,7 @@ B. P. Abbott et al., "Observation of Gravitational Waves from a Binary Black Hol
 ### 開き方
 
 `gw150914/Abbott2016_GW150914_原文と日本語訳.html` を、ダウンロードしてブラウザで開きます（1ファイルで完結。2.5 MB）。
-事前のコメントと答えは HTML に入れてあり、開くと一覧に出ます。ファイルで開いたページは読むだけです。コメントを書いてみるときは、`python scripts/live_server.py examples/gw150914/_paper_work --detach` が出す番地で開きます（書いたコメントは `_paper_work/comments/live.json` に保存されます）。
+事前のコメントと答えは HTML に入れてあり、開くと一覧に出ます。ファイルで開いたページは読むだけです。コメントを書いてみるときは、`python skills/paper-live-diagram/scripts/live_server.py examples/gw150914/_paper_work --detach` が出す番地で開きます（書いたコメントは `_paper_work/comments/live.json` に保存されます）。
 
 ### 作り直し方
 
@@ -31,21 +31,21 @@ B. P. Abbott et al., "Observation of Gravitational Waves from a Binary Black Hol
 
 ```bash
 # 取り出し済みの物（_paper_work/）から HTML だけを作る（PDF は要らない。事前のコメントは comments/ から自動で入る）
-python scripts/check.py examples/gw150914/_paper_work
-python scripts/build_html.py examples/gw150914/_paper_work examples/gw150914/Abbott2016_GW150914_原文と日本語訳.html
+python skills/paper-live-diagram/scripts/check.py examples/gw150914/_paper_work
+python skills/paper-live-diagram/scripts/build_html.py examples/gw150914/_paper_work examples/gw150914/Abbott2016_GW150914_原文と日本語訳.html
 ```
 
 PDF から取り出し直すときは、DOI の頁から PDF を入手して `examples/gw150914/Abbott2016_PRL116_061102.pdf` に置き、先に次を走らせます（`edits.json` の直しが当たり、`paper.json`・`figs/`・`outline.md` ができ直す。頁の画像 `pages/` もできるが、リポジトリには入れない）。
 
 ```bash
-python scripts/extract.py examples/gw150914/Abbott2016_PRL116_061102.pdf examples/gw150914/_paper_work
+python skills/paper-live-diagram/scripts/extract.py examples/gw150914/Abbott2016_PRL116_061102.pdf examples/gw150914/_paper_work
 ```
 
 答えの図を描き直すとき：
 
 ```bash
-python examples/gw150914/_paper_work/ans_figs.py            # 略図（ans/*.png）。スキルは、このリポジトリの SKILL.md から見つける
-python scripts/jsfig_check.py examples/gw150914/_paper_work # 動かせる図（ans/*.js）を画面なしの Edge・Chrome で確かめ、止まった図を作り直す
+python examples/gw150914/_paper_work/ans_figs.py            # 略図（ans/*.png）。スキルは、このリポジトリの skills/paper-live-diagram/ から見つける
+python skills/paper-live-diagram/scripts/jsfig_check.py examples/gw150914/_paper_work # 動かせる図（ans/*.js）を画面なしの Edge・Chrome で確かめ、止まった図を作り直す
 ```
 
 README の画像（`docs/screenshot-*.png`、1600×1000、256 色の PNG）は、撮るスクリプトがありません。テンプレートや見本を直して HTML を作り直したら、ブラウザで開き、原文・日本語訳（どちらも II. 観測の頭、一覧は閉じる）・#3 の答え（略図）・#2 の答え（動かせる図）を出した画面を撮って、同じ名前・同じ大きさで置きかえます。

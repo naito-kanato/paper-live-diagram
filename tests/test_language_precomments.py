@@ -10,7 +10,7 @@ import tempfile
 
 import pytest
 
-from conftest import ASSETS, ROOT, SCRIPTS, SHORT, export, fake_precomments, make_en_pdf, make_ja_pdf, run, write_json
+from conftest import ASSETS, SCRIPTS, SHORT, export, fake_precomments, make_en_pdf, make_ja_pdf, run, write_json
 
 sys.path.insert(0, str(SCRIPTS))
 import lang  # noqa: E402

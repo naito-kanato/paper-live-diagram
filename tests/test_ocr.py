@@ -12,7 +12,7 @@ import sys
 import fitz
 import pytest
 
-from conftest import ROOT, SCRIPTS, run, write_json
+from conftest import SCRIPTS, SKILL, run, write_json
 
 sys.path.insert(0, str(SCRIPTS))
 import ocr  # noqa: E402
@@ -324,7 +324,7 @@ def test_edits_md_documents_every_key():
     import re
     src = (SCRIPTS / "extract.py").read_text(encoding="utf-8")
     keys = set(re.findall(r'ed\.get\("(\w+)"\)', src)) | {"meta"}
-    doc = (ROOT / "references" / "edits.md").read_text(encoding="utf-8")
+    doc = (SKILL / "references" / "edits.md").read_text(encoding="utf-8")
     missing = [k for k in sorted(keys) if "| `%s` |" % k not in doc]
     assert not missing, missing
     assert "set" in keys

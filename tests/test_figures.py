@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from conftest import ASSETS, ROOT, SCRIPTS, run
+from conftest import ASSETS, SCRIPTS, SKILL, run
 
 
 def fake_skill(base, name, kind=".claude"):
@@ -80,6 +80,18 @@ def test_finds_skill_folder_itself(tmp_path, home):
     assert same(used, skill / "scripts" / "figstyle.py")
 
 
+def test_finds_skill_in_repo_layout(tmp_path, home):
+    """リポジトリの形（<リポジトリ>/skills/<名前>/ と、見本 <リポジトリ>/examples/x/_paper_work）でも見つける"""
+    repo = tmp_path / "repo"
+    skill = repo / "skills" / "paper-live-diagram"
+    (skill / "scripts").mkdir(parents=True)
+    shutil.copy(SCRIPTS / "figstyle.py", skill / "scripts" / "figstyle.py")
+    (skill / "SKILL.md").write_text("---\nname: paper-live-diagram\n---\n", encoding="utf-8")
+    r, used = run_ans_figs(repo / "examples" / "x" / "_paper_work", home)
+    assert r.returncode == 0, r.out + r.err
+    assert same(used, skill / "scripts" / "figstyle.py")
+
+
 def test_env_var_wins(tmp_path, home):
     fake_skill(tmp_path / "proj", "paper-live-diagram")
     other = tmp_path / "anywhere" / "my-skill"
@@ -114,7 +126,7 @@ def test_next_step_writes_skill_path(tmp_path):
     work = tmp_path / "w"
     work.mkdir()
     r = run("next_step.py", work, "--no-live")
-    assert (work / "skill_path.txt").read_text(encoding="utf-8").strip() == str(ROOT.resolve())
+    assert (work / "skill_path.txt").read_text(encoding="utf-8").strip() == str(SKILL.resolve())
     assert "skill_path.txt に書きました" in r.out
     assert "skill_path.txt に書きました" not in run("next_step.py", work, "--no-live").out      # 同じなら書かない
     run("next_step.py", tmp_path / "none", "--no-live", check=False)
@@ -143,7 +155,7 @@ def browsers():
 @pytest.mark.skipif(not browsers(), reason="Edge も Chrome も見つからない")
 def test_jsfig_example_from_reference(tmp_path):
     """references/jsfig.md の例の図が、そのまま描けて、⚠ が出ない"""
-    md = (ROOT / "references" / "jsfig.md").read_text(encoding="utf-8")
+    md = (SKILL / "references" / "jsfig.md").read_text(encoding="utf-8")
     js = re.search(r"```js\n(.*?)```", md, re.S).group(1)
     name = re.search(r"PF\.reg\('([^']+)'", js).group(1)
     ans = tmp_path / "w" / "ans"
