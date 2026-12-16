@@ -69,6 +69,7 @@
 - 配布の zip（`tools/make_starter.py`）：中のスキルの2組は `skills/paper-live-diagram/` そのまま（`npx skills add` と同じ中身）。使い方のページは、画像を中に埋めこんだ1つのファイルにして一番上に置く（前は画像を `.agents` のスキルの中の docs/ に入れていた）。zip の形（`.agents`・`.claude`・`.codex/rules`・how_to_use.html）は前と同じ
 - 答えの図のスクリプトのひな形（`assets/ans_figs_start.py`）と見本の `ans_figs.py`：上へたどるとき、リポジトリの `skills/paper-live-diagram/` も見る（見本 examples/ からスキルを見つけるため）。テスト・CI・`examples/README.md` のパスを新しい場所に合わせた。README（日英）と使い方のページの入れ方は `npx skills add` を先に、zip とフォルダを写す道をあとに書いた
 - 前の形で入れた人の更新：`npx skills add` で入れた人は、同じ1行をもう一度走らせると、前のリポジトリ丸ごとのフォルダが新しいスキルのフォルダだけに置きかわる（手元の写しで、前の形を入れたあとに新しい形を入れ直して確かめた）。リポジトリを丸ごと写して置いた人は、そのフォルダを消して `skills/paper-live-diagram/` を同じ名前で置く。zip の人は前と同じ（フォルダを置きかえる）。作業フォルダはそのまま使える（スキルの場所の `skill_path.txt` は `next_step.py` が走るたびに書き直す）
+- 見本（`examples/gw150914`）の HTML を今の版で作り直した（AI の問いに「直す」を出さない・一覧の上の欄の注釈を CSS へ・保存の印の折り返しが入った）
 
 ## 0.2.0（2026-12-15）
 
