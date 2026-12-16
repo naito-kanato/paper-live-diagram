@@ -228,3 +228,43 @@ def test_math_commands_match_template():
     page |= set(re.search(r"\\\\\((text\|mathrm[^)]*)\)", t).group(1).split("|"))        # text mathrm mathit …
     page |= set(re.search(r"\\\\\(\?:(mathcal\|mathscr)\)", t).group(1).split("|"))
     assert page == answers_add.MATH_CMD, (sorted(page - answers_add.MATH_CMD), sorted(answers_add.MATH_CMD - page))
+
+
+def test_try_sample_opens_a_copy_and_leaves_the_example_unchanged():
+    """tools/try_sample.py：見本を一時のフォルダに写してライブで出し、アドレスと止め方を出す。リポジトリの見本は書き換えない
+    （前は examples/README.md の命令が、見本の HTML を書き換え comments/live.json を増やし、クローンが変更ありになった）"""
+    import os
+    import time
+    import urllib.request
+    from pathlib import Path
+    before = {p.relative_to(EX): (p.stat().st_size, p.stat().st_mtime_ns) for p in EX.rglob("*") if p.is_file()}
+    p = subprocess.Popen([sys.executable, str(ROOT / "tools" / "try_sample.py"), "--no-open"], stdout=subprocess.PIPE,
+                         stderr=subprocess.STDOUT, env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+    lines, work = [], None
+    try:
+        t0 = time.monotonic()
+        while time.monotonic() - t0 < 60:
+            ln = p.stdout.readline().decode("utf-8", "replace")
+            if not ln:
+                break
+            lines.append(ln)
+            if ln.strip().startswith("写し"):
+                break
+        out = "".join(lines)
+        assert "Ctrl+C" in out, out
+        url = re.search(r"http://localhost:\d+/", out).group(0).replace("localhost", "127.0.0.1")
+        work = re.search(r"写し: (.+?)（", out).group(1).strip()
+        assert EX.resolve() not in Path(work).resolve().parents     # 写しは見本の外
+        with urllib.request.urlopen(url, timeout=10) as r:
+            assert b"/live/state" in r.read()
+    finally:
+        if work:
+            subprocess.run([sys.executable, str(SCRIPTS / "live_server.py"), str(Path(work) / "_paper_work"),
+                            "--stop"], capture_output=True, timeout=30)
+        if p.poll() is None:
+            p.kill()
+        p.wait(15)
+    after = {q.relative_to(EX): (q.stat().st_size, q.stat().st_mtime_ns) for q in EX.rglob("*") if q.is_file()}
+    assert after == before
+    if work:
+        shutil.rmtree(Path(work).parent, ignore_errors=True)

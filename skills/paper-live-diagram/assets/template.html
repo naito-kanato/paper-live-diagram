@@ -328,10 +328,11 @@ body.cm-on article ::selection{background:var(--mark-on)}
 #list{position:fixed;z-index:35;top:0;right:0;bottom:0;width:min(var(--listw),100vw);background:var(--surface);border-left:1px solid var(--border);box-shadow:var(--shadow);
   transform:translateX(105%);transition:transform .28s cubic-bezier(.22,.61,.36,1);display:flex;flex-direction:column}
 #list.open{transform:none}
-/* 一覧を開くボタンは、画面の右上に置く。一覧を開いているあいだは、同じ場所で「閉じる」になる（開け閉めを、同じ所で押せる）。
+/* 一覧を開くボタンは、画面の右上に置く。一覧を開いているあいだは、同じ場所で「一覧を閉じる」になる（開け閉めを、同じ所で押せる）。
    どの幅でも一覧より上に出し、指・カーソルの下から動かさない。一覧の上の欄に別の「閉じる」は出さない（2つあると、どちらで閉じるか迷う）。
+   文言は「一覧を閉じる」（ボタンは一覧から離れた右上にあるので、「閉じる」だけでは何を閉じるか分からなかった）。
    スマホ幅では一覧がこのボタンの下に重なるので、一覧の上の欄の右をあける */
-#cm-open{position:fixed;z-index:36;top:12px;right:16px;box-shadow:var(--shadow);min-width:5.4em;justify-content:center}
+#cm-open{position:fixed;z-index:36;top:12px;right:16px;box-shadow:var(--shadow);min-width:7.4em;justify-content:center}
 #cm-open .c{display:none}
 body.list-open #cm-open .o{display:none}
 body.list-open #cm-open .c{display:inline}
@@ -430,7 +431,7 @@ footer.end p{margin:0 0 6px}
   .app{display:block}
   nav.side{position:sticky;top:0;z-index:20;width:auto;height:auto;flex-direction:row;align-items:center;gap:10px;padding:8px 96px 8px 12px;border-right:0;border-bottom:1px solid var(--border);overflow:visible}
   #cm-open{top:8px;right:12px;box-shadow:none}
-  #list .hd .r1{padding-right:84px}               /* 一覧の上に重なる右上の「閉じる」の分をあける */
+  #list .hd .r1{padding-right:120px}              /* 一覧の上に重なる右上の「一覧を閉じる」の分をあける */
   .brand,.toc,.tocsw,.filt,.hint,#theme{display:none}
   .side .row{margin:0;padding:0;border:0;flex-wrap:nowrap}
   #cm-banner{left:50%;top:auto;bottom:14px;white-space:normal;text-align:center;border-radius:12px}
@@ -475,7 +476,7 @@ footer.end p{margin:0 0 6px}
 </main>
 </div>
 
-<button class="pill" id="cm-open" type="button" title="コメントの一覧を開く・閉じる（L キー）" aria-controls="list" aria-expanded="false"><span class="o">一覧 <b id="cm-count">0</b></span><span class="c">閉じる</span></button>
+<button class="pill" id="cm-open" type="button" title="コメントの一覧を開く・閉じる（L キー）" aria-controls="list" aria-expanded="false"><span class="o">一覧 <b id="cm-count">0</b></span><span class="c">一覧を閉じる</span></button>
 <div id="cm-banner" role="status">コメントモード：文を選ぶ・図をドラッグで囲む・一覧の答えの文を選ぶと、そこにコメントできます（<kbd>C</kbd> か <kbd>Esc</kbd> で終了）</div>
 <div id="pop" role="dialog" aria-label="コメント">
   <p class="lab"></p>
@@ -491,7 +492,7 @@ footer.end p{margin:0 0 6px}
     <div class="r1"><b>コメント <span id="cm-count2">0</span> 件<span id="live-dot" hidden></span></b>
       <button class="btn nav" id="cm-back" type="button" title="ひとつ前に選んでいたコメントへ戻る（[ キー）" disabled>←</button><button class="btn nav" id="cm-fwd" type="button" title="戻る前に選んでいたコメントへ進む（] キー）" disabled>→</button></div>
     <div class="btns">
-      <button class="btn pri" id="cm-export" type="button" title="JSON ファイルに書き出す（AI に渡す用）。書き終えたら押して、AI に「コメントの回答を再開して」と伝える">書き出し</button>
+      <button class="btn pri" id="cm-export" type="button" title="JSON ファイルに書き出す（AI に渡す用）。書き終えたら押して、AI に「コメントに答えて」と伝える">書き出し</button>
       <button class="btn" id="cm-fold" type="button" title="AI の答えを、全部たたむ">全部たたむ</button>
       <button class="btn" id="cm-unfold" type="button" title="AI の答えを、全部開く">全部開く</button>
       <span class="fs"><button class="btn" id="list-fs-dn" type="button" title="一覧の文字を小さく">A−</button><button class="btn" id="list-fs-up" type="button" title="一覧の文字を大きく">A＋</button><button class="btn" id="cm-more" type="button" title="そのほか（コピー・読み込み）" aria-expanded="false" aria-controls="cm-extra">⋯</button></span>
@@ -829,7 +830,7 @@ const SEED=%%SEED%%;   /* ページに入れたコメント（ライブの live.
   let ANST_MAX=Object.values(ANST).reduce((m,t)=>t>m?t:m,'');   /* ライブでは、前の作り直しのあとに届いた答えが「今回の回答」になる（liveApply が書きかえる） */
   const tOf=(id,key)=>ANST[id]||ANST[key]||'';
   const lastOf=c=>!!ANST_MAX&&((!!ansOf(c)&&tOf(c.id,'#'+c.n)===ANST_MAX)||(c.replies||[]).some(r=>!!ansOfR(c,r)&&tOf(r.id,'#'+c.n+'-'+r.n)===ANST_MAX));
-  const FILT=[['all','すべて',()=>true,'全部のコメントを出す'],['last','今回の回答',lastOf,'いちばん最近に AI が答えを足した・直したコメント'],
+  const FILT=[['all','すべて',()=>true,'全部のコメントを出す'],['last','最新の答え',lastOf,'いちばん最近に AI が答えを足した・直したコメント'],
     ['new','未読の答え',newOf,'まだ開いていない答えのあるコメント'],['todo','未回答',todoOf,'まだ答えのないコメント']];
   let filt='all';
   const fdef=()=>FILT.find(f=>f[0]===filt)||FILT[0];
@@ -1117,7 +1118,7 @@ const SEED=%%SEED%%;   /* ページに入れたコメント（ライブの live.
     setTimeout(()=>{list.style.transition=''},60)}
   /* 「#1-11 の答え」の番号を、押すとそのコメントへ行くリンクにする（コメントの番号が出ている所は、押すと飛べる） */
   /* AI が事前に入れた問いの印（根の問いは、そう添える） */
-  const aiTag=c=>c.by==='ai'?'<span class="tag ai" title="AI が、読む人がつまずきそうな所に先に入れた問い">'+(c.root?'AI の問い・根':'AI の問い')+'</span>':'';
+  const aiTag=c=>c.by==='ai'?'<span class="tag ai" title="'+(c.root?'土台の問い：多くのつまずきが通る、大もとの問い（AI が先に入れて、先に答える）':'AI が、読む人がつまずきそうな所に先に入れた問い')+'">'+(c.root?'AI の問い（土台）':'AI の問い')+'</span>':'';
   const ofHtml=of=>esc(of).replace(/^#(\d+)(?:-(\d+))?/,(m,a,b)=>'<a class="rf" data-ref="'+a+(b?'-'+b:'')+'" title="このコメントへ行く（一覧の ← で戻る）">'+m+'</a>');
   function renderList(){const box=$('#list-items'),st=box.scrollTop;
     /* 読むだけのページ（RO）は、コメントモードにできないので、書き方ではなく「ライブで開いて」の案内を出す */
@@ -1151,8 +1152,8 @@ const SEED=%%SEED%%;   /* ページに入れたコメント（ライブの live.
         +(ansOfR(c,r)?ansBox(r.id,ansOfR(c,r),NW[c.id]):'')+'</div>').join('')
       +'<div class="more"><button class="btn" data-a="reply" type="button" title="このコメントや答えに、追加で質問・コメントする">＋ コメントを足す</button></div>'
       +'</div>').join('')
-      +'<p class="note">'+(RO?RO_MSG:FSA?'コメントは、ダウンロードの中の '+DL_SUB+' に自動で保存されます。書き終えたら AI に「コメントの回答を再開して」と伝えてください。':LIVE.on?'ライブ中：コメントは作業フォルダに自動で保存され、AI の答えは、このページにそのまま出ます（「書き出し」は押さなくてよい）。'
-        :'コメントはこのブラウザに自動で保存されます。書き終えたら上の「書き出し」を押して、AI に「コメントの回答を再開して」と伝えてください。')+'</p>';
+      +'<p class="note">'+(RO?RO_MSG:FSA?'コメントは、ダウンロードの中の '+DL_SUB+' に自動で保存されます。書き終えたら AI に「コメントに答えて」と伝えてください。':LIVE.on?'ライブ中：コメントは作業フォルダに自動で保存され、AI の答えは、このページにそのまま出ます（「書き出し」は押さなくてよい）。'
+        :'コメントはこのブラウザに自動で保存されます。書き終えたら上の「書き出し」を押して、AI に「コメントに答えて」と伝えてください。')+'</p>';
     mountJs(box);
     /* 図の範囲へのコメントには、選んだ範囲の切り抜きを小さく見せる（図を、範囲がちょうど枠に収まる大きさと位置に置く） */
     box.querySelectorAll('.rgn').forEach(d=>{const c=C.find(x=>x.id===d.dataset.rgn),f=c&&document.getElementById(c.block),im=f&&f.querySelector('img');if(!im)return;
@@ -1252,7 +1253,7 @@ const SEED=%%SEED%%;   /* ページに入れたコメント（ライブの live.
   $('#cm-export').onclick=()=>{if(!C.length){toast('コメントがありません');return}
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(exportData(),null,1)],{type:'application/json'}));
     a.download=FILEMODE?dlName():DOC.id+'_コメント.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);   /* ファイルで書ける形は、AI の道具が探す決まった名前 */
-    toast('書き出しました（'+C.length+'件、ダウンロードフォルダ）。AI に「コメントの回答を再開して」と伝えてください。')};
+    toast('書き出しました（'+C.length+'件、ダウンロードフォルダ）。AI に「コメントに答えて」と伝えてください。')};
   $('#cm-copy').onclick=async()=>{if(!C.length){toast('コメントがありません');return}
     try{await navigator.clipboard.writeText(asText());toast('コメントを文章でコピーしました（チャットに貼り付けられます）。')}catch(e){toast('コピーできませんでした。「書き出し」を使ってください。')}};
   $('#cm-import').onclick=()=>$('#cm-file').click();
@@ -1320,18 +1321,25 @@ const SEED=%%SEED%%;   /* ページに入れたコメント（ライブの live.
   const liveUrl=(p,t)=>'/live/'+p.split('/').map(encodeURIComponent).join('/')+'?v='+t;
   /* ふだんは、件数の横の「● ライブ」だけ（高さを取らない）。下の行は、止まった・保存できない・読めないファイルがある・新しい版があるときだけ出す。
      ライブ中は「書き出し」を押さなくてよいので、「⋯」の中へ移す */
+  const RESUME='コメントに答えて';
   function liveNote(){const el=$('#live-st'),dot=$('#live-dot');dot.hidden=!LIVE.on;if(!LIVE.on){el.hidden=true;return}
     const bad=LIVE.down||LIVE.other||LIVE.saved===false||!!LIVE.unread;document.body.classList.toggle('save-bad',LIVE.saved===false||!!LIVE.down||!!LIVE.other);el.className=bad?'bad':'';dot.className=bad?'bad':'';
     dot.textContent=bad?'⚠ ライブ':'● ライブ';dot.title=bad?'':'ライブ中：コメントは自動で保存され、答えはこのまま出ます';
-    el.hidden=!(bad||LIVE.newer);
-    el.innerHTML=LIVE.other?'⚠ この番地では、別の作業フォルダのライブ（同じ論文の別の言語・写し）が動いています。このページのコメントは、そちらに送らず、このブラウザに残します。チャットで AI に、このページのライブを始め直すよう伝えてください。'
-      :LIVE.down?'⚠ ライブが止まっています。コメントはこのブラウザに残ります。チャットに「コメントの回答を再開して」と送ってください。'
+    /* 答えていないコメントがあるのに、AI が待っていない（待ち受けも答えを書いている最中でもない）：チャットに送る一言と、それを写すボタンを出す。
+       一覧を閉じているときは、そうなったときに1回だけ短く知らせる（帯は一覧の上の欄にあるので） */
+    const idle=!bad&&!LIVE.newer&&LIVE.ready&&!LIVE.attend&&C.some(todoOf);
+    if(idle&&!LIVE.idle&&!listOpen())toast('AI はいまコメントを待っていません。チャットに「'+RESUME+'」と送ってください。');LIVE.idle=idle;
+    el.hidden=!(bad||LIVE.newer||idle);
+    el.innerHTML=LIVE.other?'⚠ このアドレスでは、別の作業フォルダのライブ（同じ論文の別の言語・写し）が動いています。このページのコメントは、そちらに送らず、このブラウザに残します。チャットで AI に、このページのライブを始め直すよう伝えてください。'
+      :LIVE.down?'⚠ ライブが止まっています。コメントはこのブラウザに残ります。チャットに「コメントに答えて」と送ってください。'
       :LIVE.unread?'⚠ 作業フォルダの '+esc(LIVE.unread)+' が読めません（壊れた・同期の途中）。前に読めた答えを出し、コメントはこのブラウザに残しています。チャットで AI に伝えてください。'
       :LIVE.saved===false?(LIVE.big?'⚠ コメントが大きすぎて、作業フォルダに保存できません（図を囲んだ追加のコメントの絵が多い）。「書き出し」でファイルに残してください。':'⚠ コメントをまだ保存できていません。もう一度試しています。')
-      :LIVE.newer?'<button class="btn" id="live-reload" type="button" title="作り直した HTML に替える（コメントはそのまま残る）">新しい版を読みこむ</button>':''}
-  $('#live-st').addEventListener('click',e=>{if(e.target.closest('#live-reload'))location.reload()});
+      :LIVE.newer?'<button class="btn" id="live-reload" type="button" title="作り直した HTML に替える（コメントはそのまま残る）">新しい版を読みこむ</button>'
+      :idle?'AI はいまコメントを待っていません。チャットに「'+RESUME+'」と送ると、AI が書いたコメントを見つけて、ここに答えます（コメントは貼らなくてよい）。<button class="btn" id="live-copy" type="button">その一言をコピー</button>':''}
+  $('#live-st').addEventListener('click',e=>{if(e.target.closest('#live-reload'))location.reload();
+    if(e.target.closest('#live-copy')){const done=()=>toast('コピーしました。チャットに貼って送ってください');try{navigator.clipboard.writeText(RESUME).then(done,()=>toast(RESUME))}catch(x){toast(RESUME)}}});
   $('#cm-more').onclick=()=>{const x=$('#cm-extra');x.hidden=!x.hidden;$('#cm-more').setAttribute('aria-expanded',String(!x.hidden))};
-  function livePush(){if(!LIVE.on)return;LIVE.dirty=true;clearTimeout(LIVE.pushT);LIVE.pushT=setTimeout(liveSend,250)}
+  function livePush(){if(!LIVE.on)return;liveNote();LIVE.dirty=true;clearTimeout(LIVE.pushT);LIVE.pushT=setTimeout(liveSend,250)}
   /* 保存は、ページが最後に読んだ・書いた作業フォルダの版（LIVE.cv）を添えて送る。そのあいだに別のタブが保存していれば、サーバーは
      書かずに 409 を返すので、読みこんで重ねて（mergeC）から送り直す。live.json が読めない（503。サーバーは上書きしない）ときは、
      印（LIVE.resync）を付け、読めるようになってから、まず読みこんで重ねてから送る。どちらも、ページに無いコメント
@@ -1364,7 +1372,7 @@ const SEED=%%SEED%%;   /* ページに入れたコメント（ライブの live.
     const mine=JSON.stringify(next)!==JSON.stringify(mergeC(svC,[],DEL))||[...DEL].some(x=>!svDel.has(x));
     C=next;saveLocal();if(mine)livePush();return true}
   /* 別の作業フォルダのサーバー：送るのも読むのもやめ、そう出す（ほかのページのコメントを混ぜない）。戻れば（on=false）また始める */
-  function liveOther(on){if(!!LIVE.other===on)return;LIVE.other=on;liveNote();if(on)toast('この番地では、別の作業フォルダのライブが動いています。コメントはこのブラウザに残ります。')}
+  function liveOther(on){if(!!LIVE.other===on)return;LIVE.other=on;liveNote();if(on)toast('このアドレスでは、別の作業フォルダのライブが動いています。コメントはこのブラウザに残ります。')}
   function liveLib(){return LIVE.lib||(LIVE.lib=window.PF?Promise.resolve():new Promise(ok=>{const sc=document.createElement('script');sc.src='/live/jsfig.js';sc.onload=sc.onerror=()=>{jsWords();ok()};document.head.appendChild(sc)}))}
   function liveJs(p,t){liveLib().then(()=>{const sc=document.createElement('script');sc.src=liveUrl(p,t);sc.onload=()=>liveRender();document.head.appendChild(sc)})}
   /* サーバーの状態を、ページのデータ（ANS・FIGS・FIGWH・ANST）に入れる。図は、この HTML を作ったあとに書かれたものだけを読みに行く */
@@ -1395,7 +1403,7 @@ const SEED=%%SEED%%;   /* ページに入れたコメント（ライブの live.
       clearTimeout(LIVE.rT);LIVE.rT=setTimeout(liveFlush,600);return}
     LIVE.pend=false;LIVE.told=false;const box=$('#list-items'),top=box.getBoundingClientRect().top;let an=null;
     for(const it of box.querySelectorAll('.it')){const r=it.getBoundingClientRect();if(r.bottom>top+4){an={id:it.dataset.id,off:r.top-top};break}}
-    render();
+    render();if(LIVE.on)liveNote();
     if(an){const it=[...box.querySelectorAll('.it')].find(x=>x.dataset.id===an.id);if(it)box.scrollTop+=it.getBoundingClientRect().top-top-an.off}
     const ls=LIVE.ready?[...LIVE.got].map(keyLabel).filter(Boolean):[];LIVE.got.clear();
     if(ls.length)toast('AI の答えが届きました：'+ls.slice(0,4).join('・')+(ls.length>4?' ほか':''))}
@@ -1444,7 +1452,7 @@ const SEED=%%SEED%%;   /* ページに入れたコメント（ライブの live.
   function fsNote(st,err){FST.st=st;const el=$('#live-st'),dot=$('#live-dot');if(!FILEMODE)return;
     dot.hidden=false;dot.className='';dot.textContent=FSA?(st==='ok'?'● ダウンロードに保存':'ダウンロードに保存（未）'):'書き出しで渡す';
     dot.title=(FSA?'書いたコメントは、ダウンロードの中の '+DL_SUB+' の ':'このブラウザはフォルダへ保存できません。書き終えたら「書き出し」を押して（ダウンロードのフォルダに ')+dlName()
-      +(FSA?' に自動で保存されます。AI が読んで作業フォルダ（正本）に重ね、答えを同じフォルダに返します':'）、AI に「コメントの回答を再開して」と伝えてください');
+      +(FSA?' に自動で保存されます。AI が読んで作業フォルダに重ね、答えを同じフォルダに返します':'）、AI に「コメントに答えて」と伝えてください');
     const m=st==='ask'?'コメントはまだこのブラウザにだけあります。次に保存するとき、保存先（ダウンロードの中の '+DL_SUB+'）を聞きます。'
       :st==='lapsed'?'保存先（'+DL_SUB+'）の許可が切れています。コメントはこのブラウザにだけ保存され、AI の答えは開き直すまで出ません。'+' <a href="#" id="fs-allow">'+'許可する'+'</a>'
       :st==='fail'?DL_SUB+' に保存できませんでした（'+esc(err||'')+'）。コメントはこのブラウザに残っています。次に保存するとき、もう一度試します。':'';
@@ -1497,7 +1505,7 @@ const SEED=%%SEED%%;   /* ページに入れたコメント（ライブの live.
     try{d=JSON.parse(await f.text())}catch(e){return}   /* 書きかけ：次に読む */
     if(!d||d.work!==DOC.work||d.doc!==DOC.id)return;FST.at=f.lastModified;
     (Array.isArray(d.deleted)?d.deleted:[]).forEach(x=>{if(okId(x))DEL.add(x)});
-    const sv=cleanC((Array.isArray(d.comments)?d.comments:[]).map(c=>{const{page,...k}=c||{};return k}),'窓口のコメント');
+    const sv=cleanC((Array.isArray(d.comments)?d.comments:[]).map(c=>{const{page,...k}=c||{};return k}),'ダウンロードのフォルダのコメント');
     const next=mergeC(sv,C,DEL);let ch=JSON.stringify(next)!==JSON.stringify(C);
     if(ch){C=next;saveLocal()}
     const A=d.answers&&typeof d.answers==='object'?d.answers:{},got=[];
@@ -1535,7 +1543,7 @@ const SEED=%%SEED%%;   /* ページに入れたコメント（ライブの live.
   $('#live-st').addEventListener('click',async e=>{
     if(e.target.closest('#leg-export')){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(exportData(LEG),null,1)],{type:'application/json'}));
       a.download=DOC.id+'_コメント.json';document.body.appendChild(a);a.click();a.remove();
-      toast('書き出しました（ダウンロードフォルダ）。AI に「コメントの回答を再開して」と伝えてください。');legacyDone()}
+      toast('書き出しました（ダウンロードフォルダ）。AI に「コメントに答えて」と伝えてください。');legacyDone()}
     if(e.target.closest('#leg-copy')){try{await navigator.clipboard.writeText(asText(LEG));toast('コメントを文章でコピーしました（チャットに貼り付けられます）。')}catch(x){toast('コピーできませんでした。')}}});
   /* このページのライブのサーバーが動いているか：番地は作業フォルダの印から決まる（livelib.default_port と同じ計算）。画像を1枚読むだけで
      問い合わせ、サーバーは「このページの印か」だけを答える（印が合えば小さな画像、違えば 404。コメントも作業フォルダの場所も返さない）。

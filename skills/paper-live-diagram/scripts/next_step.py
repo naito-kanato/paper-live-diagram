@@ -302,10 +302,10 @@ def start(work, request, level, file_mode):
     print("  - 訳：%s" % ("%s → %s に全文を訳す（原文とボタンで切り替え）" % (lang.name(p["src"]), lang.name(p["to"]))
                          if p["to"] else "訳さない（論文と依頼が同じ言語。原文・図・コメントだけ）"))
     print("  - ページの表示（ボタン・案内）：%s" % lang.name(p["ui"]))
-    print("  - 読む人の詳しさ：%s（%s。事前のコメントの穴を、この人の目で探す）" % (p["level"], lang.LEVEL_MEANING[p["level"]]))
-    print("  - 事前のコメント：HTML ができたら、読む人がつまずきそうな所（根の問いを必ず含む）に AI が先にコメントを入れ、渡したあとで答える")
-    print("  - 渡し方：%s" % ("ライブ（番地と HTML のパス。開いたページに答えがそのまま出る）" if p["delivery"] == "live"
-                          else "ファイル（--no-live で作った書ける形の HTML のパス。ダウンロードの中の専用フォルダが窓口。答えは開いたページにも、作り直した HTML にも入る）"))
+    print("  - 読む人の詳しさ：%s（%s。AI の問いを、この人の目で作る）" % (p["level"], lang.LEVEL_MEANING[p["level"]]))
+    print("  - AI の問い：HTML ができたら、読む人がつまずきそうな所（多くのつまずきが通る大もとの「土台の問い」を必ず含む）に AI が先に問いを入れ、渡したあとで答える")
+    print("  - ページの開き方：%s" % ("ライブ（アドレス（URL）と HTML のパスを伝える。開いたページに答えがそのまま出る）" if p["delivery"] == "live"
+                          else "ファイル（ファイルで開いても書ける HTML のパスを伝える。コメントはダウンロードの中の専用フォルダを通る。答えは開いたページにも、作り直した HTML にも入る）"))
     print("  - HTML：<出力フォルダ>/%s" % lang.html_name(short, p))
 
 

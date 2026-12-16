@@ -225,21 +225,21 @@ main{position:relative}
     <h2>できること</h2>
     <p>論文の PDF を AI エージェント（Codex や Claude Code など）に渡して、「全文訳して、読める HTML にして」と頼みます。原文（PDF から取り出した全文）と訳（全文）・図・式が入った HTML ができ、
       ページを開いたまま書いたコメントに、AI がそのページで答えます。</p>
-    <figure><img src="docs/flow.gif" alt="頼む一言から、AI が設定を一度だけ伝え、AI の問い（根の問いが先）が入った完成のページで原文と訳を切り替え、「完成品ができました」と伝えてから問いに1件ずつ答え、読む人が文を選んで・図を囲んでコメントすると、動かせる図つきの答えが開いたページに出るまで（動く絵）"><figcaption>使う流れ。画面は、同梱の見本（重力波の初観測の論文：Abbott et al., Phys. Rev. Lett. 116, 061102 (2016)、CC BY 3.0）を、ライブで開いて撮ったものです。読む人のコメントへの答えは、回答の担当がその場で書きました。</figcaption></figure>
+    <figure><img src="docs/flow.gif" alt="頼む一言から、AI が設定を一度だけ伝え、AI の問い（土台の問いが先）が入った完成のページで原文と訳を切り替え、「完成品ができました」と伝えてから問いに1件ずつ答え、読む人が文を選んで・図を囲んでコメントすると、動かせる図つきの答えが開いたページに出るまで（動く絵）"><figcaption>使う流れ。画面は、同梱の見本（重力波の初観測の論文：Abbott et al., Phys. Rev. Lett. 116, 061102 (2016)、CC BY 3.0）を、ライブで開いて撮ったものです。読む人のコメントへの答えは、回答の担当がその場で書きました。</figcaption></figure>
     <div class="feats">
       <div><b>原文は打ち直さない</b><p>PDF の文字の層をスクリプトで取り出し、AI は読む順・段落の切れ目・崩れた分数などの直しだけを書きます。打ち直すと誤字と抜けが入るためです。</p></div>
       <div><b>訳は段落ごとに1対1</b><p>要約・省略・段落の統合をしません。切り替えても、同じ段落が同じ場所に出ます。訳のあとに、スクリプトが原文と突き合わせます。</p></div>
       <div><b>コメントに、図つきで答える</b><p>文を選ぶ・式を押す・図を囲むと、その場にコメントを書けます。答えはコメントと1組で横の一覧に入り、要る所には模式図や、つまみで動かせる図が付きます。</p></div>
       <div><b>ライブで、そのページに</b><p>ページを開いたまま、書いたコメントが AI に届き、答えがそのページに出ます。書き出しも再読み込みも要りません。</p></div>
-      <div><b>つまずきそうな所に、先に問い</b><p>読む人の詳しさの目で、別の AI の担当が「自分で補わないといけない前提」と、その根を探し、「AI の問い」としてページに入れておきます（数は本文（図の説明・式・参考文献を除く）の長さで上限が決まり、15行ごとに1件・多くても20件）。渡したあと、1件ずつ答えが付きます（あなたのコメントが先）。</p></div>
+      <div><b>つまずきそうな所に、先に問い</b><p>読む人の詳しさの目で、別の AI が「自分で補わないといけない前提」（つまずく所）と、多くのつまずきが通る大もとの問い（土台の問い）を探し、「AI の問い」としてページに入れておきます（数は本文（図の説明・式・参考文献を除く）の長さで上限が決まり、15行ごとに1件・多くても20件）。渡したあと、1件ずつ答えが付きます（あなたのコメントが先）。</p></div>
     </div>
     <details class="fold gallery">
       <summary><svg class="i"><use href="#i-chev"/></svg>見本の画面を見る（4枚）</summary>
       <div class="in">
         <figure><figcaption class="cap-top">原文（一覧は閉じた所）。左上のボタン（T キー）で日本語訳に切り替えます。</figcaption><img src="docs/screenshot-original.png" alt="原文の表示" loading="lazy"></figure>
         <figure><figcaption class="cap-top">日本語訳。段落の右の ⇄ で、その段落だけ原文と並べて見られます。</figcaption><img src="docs/screenshot-translation.png" alt="日本語訳の表示" loading="lazy"></figure>
-        <figure><figcaption class="cap-top">AI の根の問い（#3「本物だ」と言える確かさ）と、略図つきの答え（横の一覧）。出典は答えの下の閉じた折りたたみ。</figcaption><img src="docs/screenshot-answer-figure.png" alt="AI の根の問いと、略図つきの答え" loading="lazy"></figure>
-        <figure><figcaption class="cap-top">組んだ数式と、▶ とつまみで動かせる図の付いた答え（根の問い #2）。</figcaption><img src="docs/screenshot-interactive.png" alt="動かせる図と、組んだ式の答え" loading="lazy"></figure>
+        <figure><figcaption class="cap-top">AI の土台の問い（#3「本物だ」と言える確かさ）と、略図つきの答え（横の一覧）。出典は答えの下の閉じた折りたたみ。</figcaption><img src="docs/screenshot-answer-figure.png" alt="AI の土台の問いと、略図つきの答え" loading="lazy"></figure>
+        <figure><figcaption class="cap-top">組んだ数式と、▶ とつまみで動かせる図の付いた答え（土台の問い #2）。</figcaption><img src="docs/screenshot-interactive.png" alt="動かせる図と、組んだ式の答え" loading="lazy"></figure>
       </div>
     </details>
   </div>
@@ -254,7 +254,7 @@ main{position:relative}
       <div class="b">読む・コメント</div><span class="a">→</span>
       <div class="b last">図つきの答え</div>
     </div>
-    <p>あなたがするのは、頼むことと、読んでコメントを書くことだけです。AI ははじめに、読む人の詳しさ（初学者・多少・かなり）だけをボタンで1問聞きます（頼む文に書いてあれば聞きません）。答えると「この設定で進めます」と、論文の言語・訳すか・詳しさ・渡し方を一度だけ伝え、返事を待たずに進みます（違っていたら、そのとき言えば直ります）。論文と頼む言葉の言語が同じ（日本語の論文や教科書の頁を日本語で頼んだときなど）なら、訳を作らず、本文・図・式・コメントだけの HTML にします。</p>
+    <p>あなたがするのは、頼むことと、読んでコメントを書くことだけです。AI ははじめに、読む人の詳しさ（初学者・多少・かなり）を1問だけ聞きます（頼む文に書いてあれば聞きません）。問いはチャットにボタンで出ます（ボタンの出ない道具では、番号で答えます）。答えると「この設定で進めます」と、論文の言語・訳すか・詳しさ・ページの開き方を一度だけ伝え、返事を待たずに進みます（違っていたら、そのとき言えば直ります）。論文と頼む言葉の言語が同じ（日本語の論文や教科書の頁を日本語で頼んだときなど）なら、訳を作らず、本文・図・式・コメントだけの HTML にします。</p>
   </div>
 
   <div class="card">
@@ -263,7 +263,7 @@ main{position:relative}
       <thead><tr><th>もの</th><th>中身</th></tr></thead>
       <tbody>
         <tr><td><code>〇〇_原文と日本語訳.html</code></td><td>原文・日本語訳・図・コメントの HTML 1ファイル（〇〇は論文の短い名前）。ネットにつながっていなくても開けます。訳さないときは <code>〇〇_本文.html</code>。表示が英語のときは <code>〇〇_original_and_English.html</code>・<code>〇〇_text.html</code> など。</td></tr>
-        <tr><td>ライブの番地</td><td><code>http://localhost:87xx/</code>（論文ごとに決まった番号）。この番地で開いたページに、コメントの答えがそのまま出ます。</td></tr>
+        <tr><td>ライブのアドレス（URL）</td><td>AI が伝えるアドレスです。このアドレスをブラウザで開いたページに、コメントの答えがそのまま出ます。</td></tr>
         <tr><td><code>_paper_work/</code></td><td>中間のファイル（取り出した本文・訳・コメント・答えと図）。コメントへの答えや訳の直しで使うので、消さないでください。</td></tr>
       </tbody>
     </table>
@@ -280,21 +280,21 @@ main{position:relative}
     <p>Give a paper PDF to an AI agent (such as Codex or Claude Code) and ask it to "make a readable HTML of this paper". You get one HTML page with the original text (the whole text, extracted from the PDF), the figures and the equations, and a full translation when the paper is in another language than your request.
       With the page open, comments you write there are answered on that same page.</p>
     <p>The page follows the language of your request: an English paper requested in English gets no translation, a Japanese paper requested in English is translated into English. The page is labeled in English or Japanese (a request in another language gives English labels and a translation into that language). The instructions for the agent are written in Japanese.</p>
-    <figure><img src="docs/flow-en.gif" alt="From the request (an English paper asked in English, so no translation): the AI states its settings once, the finished page already holds the AI's own questions (root questions first), the AI says the page is ready and answers them one by one, the reader selects a sentence and boxes part of a figure to comment, and the answers appear on the open page with an interactive diagram (animated)"><figcaption>How it goes. The screens are the bundled example paper (the first observation of gravitational waves: Abbott et al., Phys. Rev. Lett. 116, 061102 (2016), CC BY 3.0), made from an English request and opened live. The answers to the reader's comments were written on the spot by the answering agent.</figcaption></figure>
+    <figure><img src="docs/flow-en.gif" alt="From the request (an English paper asked in English, so no translation): the AI states its settings once, the finished page already holds the AI's own questions (foundation questions first), the AI says the page is ready and answers them one by one, the reader selects a sentence and boxes part of a figure to comment, and the answers appear on the open page with an interactive diagram (animated)"><figcaption>How it goes. The screens are the bundled example paper (the first observation of gravitational waves: Abbott et al., Phys. Rev. Lett. 116, 061102 (2016), CC BY 3.0), made from an English request and opened live. The answers to the reader's comments were written on the spot by the answering agent.</figcaption></figure>
     <div class="feats">
       <div><b>Text, never retyped</b><p>A script extracts the text layer of the PDF; the AI only writes fixes such as reading order, paragraph breaks and broken fractions. Retyping would bring in typos and gaps.</p></div>
       <div><b>One translation per paragraph</b><p>No summarizing, skipping or merging of paragraphs. When you switch, each paragraph stays in the same place. After translating, a script checks the translation against the original.</p></div>
       <div><b>Answers with diagrams</b><p>Select text, click an equation or box part of a figure to comment right there. Each answer sits with its comment in the side list, with a schematic or an interactive diagram with sliders where it helps.</p></div>
       <div><b>Live, on the same page</b><p>With the page open, your comment reaches the AI and the answer appears on that page. No export, no reload.</p></div>
-      <div><b>Questions asked in advance</b><p>With the reader's level in mind, separate AI agents find what a reader must fill in on their own, and its roots, and put them on the page as "AI questions" (the number is capped by the length of the text without captions, equations and references: one per 15 lines, at most 20). After the page is handed over, they are answered one by one (your comments go first).</p></div>
+      <div><b>Questions asked in advance</b><p>With the reader's level in mind, separate AI agents find what a reader must fill in on their own, and the few underlying questions many of those stumbling points pass through (foundation questions), and put them on the page as "AI questions" (the number is capped by the length of the text without captions, equations and references: one per 15 lines, at most 20). After the page is handed over, they are answered one by one (your comments go first).</p></div>
     </div>
     <details class="fold gallery">
       <summary><svg class="i"><use href="#i-chev"/></svg>See the example pages (4)</summary>
       <div class="in">
         <figure><figcaption class="cap-top">The original (comment list closed). Switch to the Japanese translation with the button at the top left (T key).</figcaption><img src="docs/screenshot-original.png" alt="The original text" loading="lazy"></figure>
         <figure><figcaption class="cap-top">The Japanese translation. ⇄ to the right of a paragraph shows that paragraph next to the original.</figcaption><img src="docs/screenshot-translation.png" alt="The Japanese translation" loading="lazy"></figure>
-        <figure><figcaption class="cap-top">One of the AI's root questions (#3, how sure "real" is) and its answer with a schematic (in the side list). Sources sit in a closed fold under the answer.</figcaption><img src="docs/screenshot-answer-figure.png" alt="An AI root question and its answer with a schematic" loading="lazy"></figure>
-        <figure><figcaption class="cap-top">An answer with typeset math and a diagram you can play (▶) and drag (root question #2).</figcaption><img src="docs/screenshot-interactive.png" alt="An answer with typeset math and an interactive diagram" loading="lazy"></figure>
+        <figure><figcaption class="cap-top">One of the AI's foundation questions (#3, how sure "real" is) and its answer with a schematic (in the side list). Sources sit in a closed fold under the answer.</figcaption><img src="docs/screenshot-answer-figure.png" alt="An AI foundation question and its answer with a schematic" loading="lazy"></figure>
+        <figure><figcaption class="cap-top">An answer with typeset math and a diagram you can play (▶) and drag (foundation question #2).</figcaption><img src="docs/screenshot-interactive.png" alt="An answer with typeset math and an interactive diagram" loading="lazy"></figure>
       </div>
     </details>
   </div>
@@ -309,7 +309,7 @@ main{position:relative}
       <div class="b">Read and comment</div><span class="a">→</span>
       <div class="b last">Answers with diagrams</div>
     </div>
-    <p>All you do is ask, read and write comments. At the start the AI asks one question with buttons: the reader's level (beginner, some or expert; not asked when your request already says it). After your answer it states once what it will do (the paper's language, whether and into what it translates, the reader's level and how the page is delivered) and goes on without waiting; if something is off, just say so.</p>
+    <p>All you do is ask, read and write comments. At the start the AI asks you one question: the reader's level (beginner, some or expert; not asked when your request already says it). It shows up in the chat as buttons; in a tool without buttons, answer with the number. After your answer it states once what it will do (the paper's language, whether and into what it translates, the reader's level and how the page is opened: live or as a file) and goes on without waiting; if something is off, just say so.</p>
   </div>
 
   <div class="card">
@@ -318,7 +318,7 @@ main{position:relative}
       <thead><tr><th>Item</th><th>What it is</th></tr></thead>
       <tbody>
         <tr><td><code>〇〇_original_and_English.html</code></td><td>One HTML file with the original, the translation, the figures and the comments (〇〇 is a short name for the paper). It opens without a network connection. Without a translation, <code>〇〇_text.html</code>; with Japanese labels, <code>〇〇_原文と日本語訳.html</code> or <code>〇〇_本文.html</code>.</td></tr>
-        <tr><td>Live address</td><td><code>http://localhost:87xx/</code> (a fixed number per paper). Answers to comments appear on the page opened at this address.</td></tr>
+        <tr><td>Live address (URL)</td><td>The address the AI gives you. Answers to comments appear on the page opened at this address in your browser.</td></tr>
         <tr><td><code>_paper_work/</code></td><td>Intermediate files (extracted text, translation, comments, answers and figures). They are used for answering comments and fixing the translation, so do not delete them.</td></tr>
       </tbody>
     </table>
@@ -332,7 +332,7 @@ main{position:relative}
 <div class="ja">
   <p class="eyebrow">使い方</p>
   <h1>はじめ方</h1>
-  <p class="lead">一式を解凍し、Python の部品を一度だけ入れて、論文の PDF を置いて頼みます。</p>
+  <p class="lead">スキルを入れ、Python の部品を一度だけ入れて、論文の PDF を置いて頼みます。</p>
 
   <div class="card">
     <h2>必要なもの</h2>
@@ -350,28 +350,33 @@ main{position:relative}
   <div class="card">
     <h2>手順</h2>
     <ol class="steps">
-      <li><b>一式をダウンロードして解凍する</b>スキル入りの作業フォルダ一式 <code>paper-live-diagram.zip</code> を、<a href="https://github.com/naito-kanato/paper-live-diagram/releases/latest/download/paper-live-diagram.zip">最新版のダウンロード</a>（GitHub の Releases）から落として解凍します。</li>
-      <li><b>Python の部品を一度だけ入れる</b>Python 3.10 以上を入れ、このフォルダで次を走らせます。AI に「部品を入れて」と頼んでもかまいません。
+      <li><b>スキルを入れる</b>Node.js があれば、論文を読むフォルダで次の1行を走らせます。聞かれたら、使うエージェントと入れる場所を選びます（新しい版にするときも同じ1行）。
         <table class="kv">
           <tbody>
-            <tr><td>Windows</td><td><code>python -m pip install -r .agents\skills\paper-live-diagram\requirements.txt</code></td></tr>
-            <tr><td>Mac・Linux</td><td><code>python3 -m pip install -r .agents/skills/paper-live-diagram/requirements.txt</code></td></tr>
+            <tr><td>Node.js</td><td><code>npx skills add naito-kanato/paper-live-diagram</code></td></tr>
           </tbody>
-        </table></li>
+        </table>
+        Node.js が無いときは、スキル入りの作業フォルダ一式 <code>paper-live-diagram.zip</code> を、<a href="https://github.com/naito-kanato/paper-live-diagram/releases/latest/download/paper-live-diagram.zip">最新版のダウンロード</a>（GitHub の Releases）から落として解凍し、そのフォルダを使います。</li>
+      <li><b>Python の部品を一度だけ入れる</b>Python 3.10 以上を入れ、そのフォルダで仮想環境を作って部品を入れます（Windows のコマンドプロンプト）。AI に「部品を入れて」と頼んでもかまいません。
+        <p><code>python -m venv .venv</code><br>
+          <code>.venv\Scripts\python -m pip install -r .agents\skills\paper-live-diagram\requirements.txt</code></p>
+        2行目の場所は、スキルを置いた場所に合わせて変えます（例は zip の一式と Codex の場所）。Mac・Linux では <code>python3 -m venv .venv</code> と
+        <code>.venv/bin/python -m pip install -r .agents/skills/paper-live-diagram/requirements.txt</code>。
+        <small>（慣れた人向け：仮想環境を有効にする操作は要りません。スキルが <code>.venv</code> の Python を自分で使います）</small></li>
       <li><b>PDF を置いて、AI エージェントで頼む</b>論文の PDF をこのフォルダに置き、AI エージェントでこのフォルダを開いて頼みます。
         <div class="say"><span>paper.pdf を全文訳して、読める HTML にして</span></div>
         <table class="kv">
           <tbody>
-            <tr><td>Codex</td><td>このフォルダを「信頼する」にします（<code>.codex/rules/</code> の決まりが読まれ、ライブのサーバーなどだけがサンドボックスの外で動きます）。</td></tr>
+            <tr><td>Codex</td><td>このフォルダを「信頼する」にします（<code>.codex/rules/</code> の決まりが読まれ、ライブのサーバーなどだけがサンドボックスの外で動きます）。npx で入れたときは、先にスキルの中の <code>assets/codex/paper-live-diagram.rules</code> を、このフォルダの <code>.codex/rules/</code> に写します。</td></tr>
             <tr><td>Claude Code</td><td><code>.claude/skills/</code> を読みます。</td></tr>
             <tr><td>Antigravity・Gemini CLI・VS Code の Copilot</td><td><code>.agents/skills/</code> を読みます。</td></tr>
             <tr><td>GitHub Copilot の CLI</td><td><code>.agents/skills/paper-live-diagram</code> を <code>.github/skills/paper-live-diagram</code> に写します（答えの図のスクリプトは、そこも探します）。</td></tr>
           </tbody>
         </table></li>
-      <li><b>番地をブラウザで開く</b>HTML ができると、AI がライブの番地（<code>http://localhost:87xx/</code>）と HTML のファイルのパスを伝えます。番地を Chrome か Edge で開くと、一覧の件数の横に「● ライブ」と出ます。続きは「<a href="#" data-goto="comments">コメントとライブ</a>」へ。</li>
+      <li><b>アドレスをブラウザで開く</b>HTML ができると、AI がライブのアドレス（URL）と HTML のファイルのパスを伝えます。アドレスを Chrome か Edge で開くと、一覧の件数の横に「● ライブ」と出ます。続きは「<a href="#" data-goto="comments">コメントとライブ</a>」へ。</li>
     </ol>
     <table class="kv">
-      <thead><tr><th>一式の中身</th><th>何のためか</th></tr></thead>
+      <thead><tr><th>zip の一式の中身</th><th>何のためか</th></tr></thead>
       <tbody>
         <tr><td><code>.agents/skills/paper-live-diagram/</code></td><td>スキル（Codex・Antigravity・Gemini CLI・VS Code の Copilot が読む）</td></tr>
         <tr><td><code>.claude/skills/paper-live-diagram/</code></td><td>同じスキル（Claude Code が読む）</td></tr>
@@ -382,15 +387,9 @@ main{position:relative}
     <p><code>.agents</code> は名前が「.」で始まるので、エクスプローラーで見えないときは「表示 → 隠しファイル」をオンにします。
       手順書は、どのエージェントでも読めるように中立の言葉で書いてあります（<code>.agents/skills/paper-live-diagram/references/agents.md</code>）。</p>
     <details class="fold">
-      <summary><svg class="i"><use href="#i-chev"/></svg>自分のフォルダにスキルだけ入れるとき</summary>
+      <summary><svg class="i"><use href="#i-chev"/></svg>Node.js が無いとき、自分のフォルダに入れる</summary>
       <div class="in">
-        <p>Node.js があれば、そのフォルダで次の1行を走らせます。聞かれたら、使うエージェントと入れる場所を選びます。新しい版にするときも同じ1行です。</p>
-        <table class="kv">
-          <tbody>
-            <tr><td>Node.js</td><td><code>npx skills add naito-kanato/paper-live-diagram</code></td></tr>
-          </tbody>
-        </table>
-        <p>Node.js が無いときは、この一式の <code>.agents/skills/paper-live-diagram/</code> のフォルダを、使うエージェントがスキルを読む場所に、<code>paper-live-diagram</code> という名前のまま写します（フォルダ名を変えると読み込まないツールがあります）。</p>
+        <p>zip の一式の <code>.agents/skills/paper-live-diagram/</code> のフォルダを、使うエージェントがスキルを読む場所に、<code>paper-live-diagram</code> という名前のまま写します（フォルダ名を変えると読み込まないツールがあります）。</p>
         <table class="kv">
           <thead><tr><th>エージェント</th><th>置く場所（作業フォルダの中）</th></tr></thead>
           <tbody>
@@ -403,12 +402,18 @@ main{position:relative}
         <p>個人の場所（<code>~/.claude/skills/</code> など）とそれ以外の場所に置くときは、リポジトリの README と <code>references/agents.md</code> を見てください。</p>
       </div>
     </details>
+    <details class="fold">
+      <summary><svg class="i"><use href="#i-chev"/></svg>仮想環境を使わないとき</summary>
+      <div class="in">
+        <p>仮想環境を使わずに、ふだんの Python に <code>pip install -r requirements.txt</code> で入れても動きます（<code>.venv</code> が無ければ、スキルはふだんの Python を使います）。</p>
+      </div>
+    </details>
   </div>
 </div>
 <div class="en">
   <p class="eyebrow">User guide</p>
   <h1>Getting started</h1>
-  <p class="lead">Unzip the bundle, install the Python packages once, put a paper PDF in the folder and ask.</p>
+  <p class="lead">Install the skill, install the Python packages once, put a paper PDF in the folder and ask.</p>
 
   <div class="card">
     <h2>What you need</h2>
@@ -426,28 +431,33 @@ main{position:relative}
   <div class="card">
     <h2>Steps</h2>
     <ol class="steps">
-      <li><b>Download and unzip the bundle</b>Get <code>paper-live-diagram.zip</code>, a work folder with the skill installed, from <a href="https://github.com/naito-kanato/paper-live-diagram/releases/latest/download/paper-live-diagram.zip">the latest release</a> (GitHub Releases), and unzip it.</li>
-      <li><b>Install the Python packages once</b>Install Python 3.10 or later and run this in the folder. You can also ask the AI to install them.
+      <li><b>Install the skill</b>With Node.js, run this line in the folder where you read papers. When asked, choose your agents and where to install (run the same line again to update).
         <table class="kv">
           <tbody>
-            <tr><td>Windows</td><td><code>python -m pip install -r .agents\skills\paper-live-diagram\requirements.txt</code></td></tr>
-            <tr><td>Mac, Linux</td><td><code>python3 -m pip install -r .agents/skills/paper-live-diagram/requirements.txt</code></td></tr>
+            <tr><td>Node.js</td><td><code>npx skills add naito-kanato/paper-live-diagram</code></td></tr>
           </tbody>
-        </table></li>
+        </table>
+        Without Node.js, get <code>paper-live-diagram.zip</code>, a work folder with the skill installed, from <a href="https://github.com/naito-kanato/paper-live-diagram/releases/latest/download/paper-live-diagram.zip">the latest release</a> (GitHub Releases), unzip it and use that folder.</li>
+      <li><b>Install the Python packages once</b>Install Python 3.10 or later, then make a virtual environment in that folder and install the packages into it (Windows Command Prompt). You can also ask the AI to install them.
+        <p><code>python -m venv .venv</code><br>
+          <code>.venv\Scripts\python -m pip install -r .agents\skills\paper-live-diagram\requirements.txt</code></p>
+        Change the path in the second line to where you put the skill (the example is the zip and Codex location). On Mac / Linux, use <code>python3 -m venv .venv</code> and
+        <code>.venv/bin/python -m pip install -r .agents/skills/paper-live-diagram/requirements.txt</code>.
+        <small>(For experienced users: you do not need to activate the virtual environment. The skill uses the Python in <code>.venv</code> by itself.)</small></li>
       <li><b>Put the PDF in the folder and ask your agent</b>Put the paper PDF in this folder, open the folder in your AI agent and ask:
         <div class="say"><span>Translate paper.pdf into Japanese and make a readable HTML</span></div>
         <table class="kv">
           <tbody>
-            <tr><td>Codex</td><td>Mark this folder as trusted (the rules in <code>.codex/rules/</code> are read, and only the live server and the like run outside the sandbox).</td></tr>
+            <tr><td>Codex</td><td>Mark this folder as trusted (the rules in <code>.codex/rules/</code> are read, and only the live server and the like run outside the sandbox). If you installed with npx, first copy <code>assets/codex/paper-live-diagram.rules</code> in the skill to <code>.codex/rules/</code> in this folder.</td></tr>
             <tr><td>Claude Code</td><td>Reads <code>.claude/skills/</code>.</td></tr>
             <tr><td>Antigravity, Gemini CLI, Copilot in VS Code</td><td>Read <code>.agents/skills/</code>.</td></tr>
             <tr><td>GitHub Copilot CLI</td><td>Copy <code>.agents/skills/paper-live-diagram</code> to <code>.github/skills/paper-live-diagram</code> (the answer-figure script looks there too).</td></tr>
           </tbody>
         </table></li>
-      <li><b>Open the address in your browser</b>When the HTML is ready, the AI gives you the live address (<code>http://localhost:87xx/</code>) and the path of the HTML file. Open the address in Chrome or Edge; "● ライブ" (live) appears next to the comment count. Continue with "<a href="#" data-goto="comments">Comments and live</a>".</li>
+      <li><b>Open the address in your browser</b>When the HTML is ready, the AI gives you the live address (URL) and the path of the HTML file. Open the address in Chrome or Edge; "● ライブ" (live) appears next to the comment count. Continue with "<a href="#" data-goto="comments">Comments and live</a>".</li>
     </ol>
     <table class="kv">
-      <thead><tr><th>In the bundle</th><th>What it is for</th></tr></thead>
+      <thead><tr><th>In the zip</th><th>What it is for</th></tr></thead>
       <tbody>
         <tr><td><code>.agents/skills/paper-live-diagram/</code></td><td>The skill (read by Codex, Antigravity, Gemini CLI and Copilot in VS Code)</td></tr>
         <tr><td><code>.claude/skills/paper-live-diagram/</code></td><td>The same skill (read by Claude Code)</td></tr>
@@ -458,15 +468,9 @@ main{position:relative}
     <p>Names starting with "." are hidden on some systems; in Windows Explorer, turn on "View → Hidden items".
       The instructions are written in neutral words so that any agent can follow them (<code>.agents/skills/paper-live-diagram/references/agents.md</code>).</p>
     <details class="fold">
-      <summary><svg class="i"><use href="#i-chev"/></svg>Installing only the skill in your own folder</summary>
+      <summary><svg class="i"><use href="#i-chev"/></svg>Without Node.js, into a folder of your own</summary>
       <div class="in">
-        <p>With Node.js, run this line in that folder. When asked, choose your agents and where to install. Run the same line again to update.</p>
-        <table class="kv">
-          <tbody>
-            <tr><td>Node.js</td><td><code>npx skills add naito-kanato/paper-live-diagram</code></td></tr>
-          </tbody>
-        </table>
-        <p>Without Node.js, copy the folder <code>.agents/skills/paper-live-diagram/</code> of this kit to where your agent looks for skills, keeping the name <code>paper-live-diagram</code> (some tools skip a skill whose folder name differs).</p>
+        <p>Copy the folder <code>.agents/skills/paper-live-diagram/</code> of the zip to where your agent looks for skills, keeping the name <code>paper-live-diagram</code> (some tools skip a skill whose folder name differs).</p>
         <table class="kv">
           <thead><tr><th>Agent</th><th>Place (inside the work folder)</th></tr></thead>
           <tbody>
@@ -479,6 +483,12 @@ main{position:relative}
         <p>For personal places (such as <code>~/.claude/skills/</code>) and other places, see the repository README and <code>references/agents.md</code>.</p>
       </div>
     </details>
+    <details class="fold">
+      <summary><svg class="i"><use href="#i-chev"/></svg>Without a virtual environment</summary>
+      <div class="in">
+        <p>It also works if you skip the virtual environment and install into your usual Python with <code>pip install -r requirements.txt</code> (if there is no <code>.venv</code>, the skill uses your usual Python).</p>
+      </div>
+    </details>
   </div>
 </div>
 </section>
@@ -488,7 +498,7 @@ main{position:relative}
 <div class="ja">
   <p class="eyebrow">使い方</p>
   <h1>コメントとライブ</h1>
-  <p class="lead">ライブの番地で開いたページでコメントを書くと、そのまま AI に届き、答えがそのページに出ます。</p>
+  <p class="lead">ライブのアドレスで開いたページでコメントを書くと、そのまま AI に届き、答えがそのページに出ます。</p>
 
   <div class="card">
     <h2>ページの操作</h2>
@@ -501,22 +511,23 @@ main{position:relative}
         <tr><td>一覧の「＋ コメントを足す」</td><td>答えへの追加の質問（番号は <code>#3-1</code> のように付く）</td></tr>
         <tr><td>一覧の ← →・<kbd>[</kbd> <kbd>]</kbd></td><td>前に選んでいたコメントへ戻る・進む</td></tr>
         <tr><td>一覧の上の「A−」「A＋」・左の縁のドラッグ</td><td>一覧の文字の大きさと幅</td></tr>
+        <tr><td>右上の「一覧 N」「一覧を閉じる」・<kbd>L</kbd></td><td>一覧を開く・閉じる（同じ所の1つのボタン）</td></tr>
       </tbody>
     </table>
     <p>本文の印と一覧の印は、答えがそろえば緑、まだ答えのないコメントは「未回答」、前に見たときから増えた答えには青い「未読」の印が付きます。
       ライブでは、AI が答えを書いているあいだは「回答中」、ほかの答えを書いているあいだに届いた分は「順番待ち」と出ます。
-      絞り込み（すべて・今回の回答・未読の答え・未回答）もあります。</p>
+      絞り込み（すべて・最新の答え・未読の答え・未回答）もあります。「最新の答え」は、AI がいちばん最近まとめて足した答えです。</p>
     <p>答えが付いたコメントは、直すことも消すこともできません（質問の文が変わると、答えと合わなくなるため）。続きは「＋ コメントを足す」で書きます。</p>
-    <figure><img src="docs/screenshot-answer-figure.png" alt="AI の根の問いと、略図つきの答え" loading="lazy"><figcaption>AI の問い（#3）と、その答え（横の一覧）。答えには、模式図や、つまみで動かせる図が付きます。</figcaption></figure>
+    <figure><img src="docs/screenshot-answer-figure.png" alt="AI の土台の問いと、略図つきの答え" loading="lazy"><figcaption>AI の問い（#3）と、その答え（横の一覧）。答えには、模式図や、つまみで動かせる図が付きます。</figcaption></figure>
   </div>
 
   <div class="card">
     <h2>ライブ（既定）</h2>
     <ol class="steps">
-      <li><b>番地を開く</b>AI が HTML を作ってライブのサーバーを始め、「完成品ができました」と番地（<code>http://localhost:87xx/</code>）と HTML のファイルのパスを伝えます。そのあと、先に入れた「AI の問い」に1件ずつ答えていきます（あなたのコメントが来れば、そちらが先）。あとから頼んでも始まります。
+      <li><b>アドレスを開く</b>AI が HTML を作ってライブを始め、「完成品ができました」とアドレス（URL）と HTML のファイルのパスを伝えます。そのあと、先に入れた「AI の問い」に1件ずつ答えていきます（あなたのコメントが来れば、そちらが先）。あとから頼んでも始まります。
         <div class="say"><span>ライブで答えて</span></div></li>
-      <li><b>コメントを書く</b>書いたコメントは、そのまま作業フォルダの <code>comments/live.json</code>（正本）に保存され、AI に届きます。「書き出し」は押さなくてかまいません。</li>
-      <li><b>答えを読む</b>答えはページに自動で出ます。再読み込みも要りません。コマンドの終わりに知らせが来ないエージェントでは、AI が待っていないことがあるので、そのときは「ライブで」と言ってください。</li>
+      <li><b>コメントを書く</b>書いたコメントは、そのまま作業フォルダの <code>comments/live.json</code> に保存され、AI に届きます。「書き出し」は押さなくてかまいません。</li>
+      <li><b>答えを読む</b>答えはページに自動で出ます。再読み込みも要りません。AI がコメントを待っていないときは、一覧の上に「AI はいまコメントを待っていません」と出ます。チャットに「コメントに答えて」と送ってください（「その一言をコピー」で写せます）。</li>
       <li><b>終える</b>ライブで足した答えと図は、少し間を置いて HTML にも入ります。区切りで AI が HTML を作り直すと、ページに「新しい版を読みこむ」のボタンが出ます。終えるときは AI がサーバーを止めます。止めたあとに書いたコメントはブラウザに残り、次に始めたときに保存されます。</li>
     </ol>
     <p>サーバーはこの PC の中（127.0.0.1）からしかつながらず、ほかのサイトのページからの書き込みは断ります。</p>
@@ -524,8 +535,8 @@ main{position:relative}
 
   <div class="card">
     <h2>ファイルで開いたとき・ライブにできないとき</h2>
-    <p>HTML のファイルをふつうに開いたページは読むだけです。コメントと答えは見えますが、書こうとすると「コメントを書くには、AI に『ライブで開いて』と頼んでください」と出ます。そのページのライブが動いていれば、自動でライブの番地へ移ります。</p>
-    <p>サーバーが立たないとき・「ライブじゃなくて」と頼んだときは、AI が HTML を「ファイルで開いても書ける形」にします。ファイルを開いてコメントを書き、チャットに「コメントの回答を再開して」と送ります。</p>
+    <p>HTML のファイルをふつうに開いたページは読むだけです。コメントと答えは見えますが、書こうとすると「コメントを書くには、AI に『ライブで開いて』と頼んでください」と出ます。そのページのライブが動いていれば、自動でライブのアドレスへ移ります。</p>
+    <p>サーバーが立たないとき・「ライブじゃなくて」と頼んだときは、AI が HTML を「ファイルで開いても書ける形」にします。ファイルを開いてコメントを書き、チャットに「コメントに答えて」と送ります。</p>
     <table class="kv">
       <thead><tr><th>ブラウザ</th><th>すること</th></tr></thead>
       <tbody>
@@ -540,12 +551,12 @@ main{position:relative}
     <table class="kv">
       <thead><tr><th>置き場</th><th>役目</th></tr></thead>
       <tbody>
-        <tr><td>正本</td><td>作業フォルダ <code>_paper_work/</code> の <code>comments/live.json</code>・<code>answers.json</code>。ライブのページは、ここへ保存します。</td></tr>
-        <tr><td>写し</td><td>HTML の中。読むためのもので、コメントと答えは正本が変わるたびに入ります（ライブのあいだは少し間を置いて）。出力フォルダを OneDrive などで同期していれば、別の PC・別の場所で開いても読めます。</td></tr>
-        <tr><td>窓口</td><td>ダウンロードの中の <code>paper-live-diagram-comments</code>。ライブにできないときだけ使います。この PC の中だけで、同期されません。</td></tr>
+        <tr><td>元</td><td>作業フォルダ <code>_paper_work/</code> の <code>comments/live.json</code>・<code>answers.json</code>。ライブのページは、ここへ保存します。</td></tr>
+        <tr><td>HTML の中の写し</td><td>HTML のファイル。読むためのもので、コメントと答えは元が変わるたびに入ります（ライブのあいだは少し間を置いて）。出力フォルダを OneDrive などで同期していれば、別の PC・別の場所で開いても読めます。</td></tr>
+        <tr><td>受け渡し用のフォルダ</td><td>ダウンロードの中の <code>paper-live-diagram-comments</code>。ライブにできないときだけ使います。この PC の中だけで、同期されません。</td></tr>
       </tbody>
     </table>
-    <p>正本が壊れたときは、正本の前の版（OneDrive の版の履歴など）から戻します。写しや窓口からは作り直しません（写しは書き直しの遅れや、別の PC の古いファイルのことがあり、新しい分を失うことがあるため）。</p>
+    <p>元が壊れたときは、元の前の版（OneDrive の版の履歴など）から戻します。HTML の中の写しや受け渡し用のフォルダからは作り直しません（写しは書き直しの遅れや、別の PC の古いファイルのことがあり、新しい分を失うことがあるため）。</p>
   </div>
 
   <div class="card">
@@ -554,7 +565,7 @@ main{position:relative}
       <div>paper.pdf を全文訳して、読める HTML にして</div>
       <div>この教科書の節を読める HTML に（日本語の本文を日本語で頼めば訳なし）</div>
       <div>初学者向けに、この論文を読める HTML にして（先に入れる問いが変わる）</div>
-      <div>コメントの回答を再開して（「コメントした」でも可）</div>
+      <div>コメントに答えて（「コメントした」「コメントの回答を再開して」でも可）</div>
       <div>訳のここがおかしい</div>
       <div>ライブで答えて</div>
     </div>
@@ -563,7 +574,7 @@ main{position:relative}
 <div class="en">
   <p class="eyebrow">User guide</p>
   <h1>Comments and live</h1>
-  <p class="lead">On the page opened at the live address, a comment you write reaches the AI as it is, and the answer appears on that page.</p>
+  <p class="lead">On the page opened at the live address (URL), a comment you write reaches the AI as it is, and the answer appears on that page.</p>
 
   <div class="card">
     <h2>Using the page</h2>
@@ -576,22 +587,23 @@ main{position:relative}
         <tr><td>"＋ コメントを足す" in the list</td><td>A follow-up question on an answer (numbered like <code>#3-1</code>)</td></tr>
         <tr><td>← → in the list, <kbd>[</kbd> <kbd>]</kbd></td><td>Go back and forth between comments you selected</td></tr>
         <tr><td>"A−" "A＋" above the list, drag its left edge</td><td>Text size and width of the list</td></tr>
+        <tr><td>"一覧 N" (list) / "一覧を閉じる" (close list) at the top right, <kbd>L</kbd></td><td>Open or close the list (one button in the same place)</td></tr>
       </tbody>
     </table>
     <p>Marks in the text and in the list turn green when answered; comments without an answer show "未回答" (unanswered), and answers added since you last looked get a blue "未読" (unread) mark.
       In live mode, "回答中" (answering) shows while the AI writes an answer, and "順番待ち" (waiting) for comments that arrive while it answers another one.
-      You can also filter the list (all, this round's answers, unread, unanswered).</p>
+      You can also filter the list (all, latest answers, unread, unanswered). "Latest answers" are the ones the AI added in its most recent round.</p>
     <p>A comment that has an answer can no longer be edited or deleted (if the question changed, it would no longer match the answer). Write a follow-up with "＋ コメントを足す" instead.</p>
-    <figure><img src="docs/screenshot-answer-figure.png" alt="An AI root question and its answer with a schematic" loading="lazy"><figcaption>One of the AI's questions (#3) and its answer in the side list. Answers come with schematics or interactive diagrams with sliders.</figcaption></figure>
+    <figure><img src="docs/screenshot-answer-figure.png" alt="An AI foundation question and its answer with a schematic" loading="lazy"><figcaption>One of the AI's questions (#3) and its answer in the side list. Answers come with schematics or interactive diagrams with sliders.</figcaption></figure>
   </div>
 
   <div class="card">
     <h2>Live (default)</h2>
     <ol class="steps">
-      <li><b>Open the address</b>The AI builds the HTML, starts the live server and tells you the page is ready, with the address (<code>http://localhost:87xx/</code>) and the path of the HTML file. It then answers the "AI questions" one by one (your comments go first). You can also start it later by asking:
+      <li><b>Open the address</b>The AI builds the HTML, starts live mode and tells you the page is ready, with the address (URL) and the path of the HTML file. It then answers the "AI questions" one by one (your comments go first). You can also start it later by asking:
         <div class="say"><span>ライブで答えて (answer live)</span></div></li>
-      <li><b>Write comments</b>Each comment is saved to <code>comments/live.json</code> in the work folder (the main copy) as you write it, and reaches the AI. You do not need to press "書き出し" (export).</li>
-      <li><b>Read the answers</b>Answers appear on the page by themselves, with no reload. In agents that are not notified when a command ends, the AI may not be waiting; then say "ライブで" (live).</li>
+      <li><b>Write comments</b>Each comment is saved to <code>comments/live.json</code> in the work folder as you write it, and reaches the AI. You do not need to press "書き出し" (export).</li>
+      <li><b>Read the answers</b>Answers appear on the page by themselves, with no reload. When the AI is not watching for comments, the top of the list says so ("AI はいまコメントを待っていません"). Send "コメントに答えて" (answer my comments) in the chat; "その一言をコピー" (copy that line) copies it.</li>
       <li><b>Finish</b>The answers and figures added live also go into the HTML a short while later. When the AI rebuilds the HTML at a break, a "新しい版を読みこむ" (load the new version) button appears on the page. At the end the AI stops the server. Comments written after that stay in the browser and are saved the next time live mode starts.</li>
     </ol>
     <p>The server accepts connections only from this PC (127.0.0.1) and refuses writes from pages on other sites.</p>
@@ -600,7 +612,7 @@ main{position:relative}
   <div class="card">
     <h2>Opened as a file, or when live is not possible</h2>
     <p>A page opened from the HTML file is read only. Comments and answers are shown, but when you try to write, it says "To write comments, ask the AI to 'open it live'". If the live session of that page is running, it moves to the live address by itself.</p>
-    <p>When the server cannot start, or when you ask for "not live", the AI makes the HTML "writable when opened as a file". Open the file, write your comments, and send "コメントの回答を再開して" (resume answering comments) in the chat.</p>
+    <p>When the server cannot start, or when you ask for "not live", the AI makes the HTML "writable when opened as a file". Open the file, write your comments, and send "コメントに答えて" (answer my comments) in the chat.</p>
     <table class="kv">
       <thead><tr><th>Browser</th><th>What to do</th></tr></thead>
       <tbody>
@@ -615,12 +627,12 @@ main{position:relative}
     <table class="kv">
       <thead><tr><th>Place</th><th>Role</th></tr></thead>
       <tbody>
-        <tr><td>Main copy</td><td><code>comments/live.json</code> and <code>answers.json</code> in the work folder <code>_paper_work/</code>. The live page saves here.</td></tr>
-        <tr><td>Copy</td><td>Inside the HTML. It is for reading: comments and answers go in whenever the main copy changes (a short while later during live mode). If the output folder is synced with OneDrive or similar, you can read it on another PC or in another place.</td></tr>
-        <tr><td>Exchange folder</td><td><code>paper-live-diagram-comments</code> inside Downloads. Used only when live is not possible. It stays on this PC and is not synced.</td></tr>
+        <tr><td>Work folder</td><td><code>comments/live.json</code> and <code>answers.json</code> in the work folder <code>_paper_work/</code>. The live page saves here.</td></tr>
+        <tr><td>Copy in the HTML</td><td>The HTML file. It is for reading: comments and answers go in whenever the files in the work folder change (a short while later during live mode). If the output folder is synced with OneDrive or similar, you can read it on another PC or in another place.</td></tr>
+        <tr><td>Hand-off folder</td><td><code>paper-live-diagram-comments</code> inside Downloads. Used only when live is not possible. It stays on this PC and is not synced.</td></tr>
       </tbody>
     </table>
-    <p>If the main copy is broken, restore it from an earlier version of the main copy (such as the OneDrive version history). It is not rebuilt from the copy or the exchange folder (the copy may lag behind, or be an old file on another PC, so newer comments could be lost).</p>
+    <p>If the files in the work folder are broken, restore them from an earlier version (such as the OneDrive version history). They are not rebuilt from the copy in the HTML or the hand-off folder (the copy may lag behind, or be an old file on another PC, so newer comments could be lost).</p>
   </div>
 
   <div class="card">
@@ -629,7 +641,7 @@ main{position:relative}
       <div>Make a readable HTML of paper.pdf (an English paper: no translation)</div>
       <div>Translate this Japanese paper into English and make a readable HTML</div>
       <div>I'm new to this field; help me read paper.pdf (the questions put in first change)</div>
-      <div>Resume answering comments ("I commented" works too)</div>
+      <div>Answer my comments ("I commented" and "Resume answering comments" work too)</div>
       <div>The translation here is wrong</div>
       <div>Answer live</div>
     </div>
@@ -646,10 +658,10 @@ main{position:relative}
 
   <div class="card faq">
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>書いたコメントが見えない</summary>
-      <div class="in"><p>ライブのページで書いたコメントは作業フォルダ（正本）に保存され、HTML のファイルにも写しが入ります（少し間を置いて）。ライブの番地か、HTML のファイルを開き直してください。</p>
-        <p>前の版のページで書いて、ブラウザにだけ残っているコメントは、そのブラウザでファイルを開くと、上に件数と「書き出し」が出ます。書き出して「コメントの回答を再開して」と言えば、AI が拾います。</p></div></details>
+      <div class="in"><p>ライブのページで書いたコメントは作業フォルダに保存され、HTML のファイルにも写しが入ります（少し間を置いて）。ライブのアドレスか、HTML のファイルを開き直してください。</p>
+        <p>前の版のページで書いて、ブラウザにだけ残っているコメントは、そのブラウザでファイルを開くと、上に件数と「書き出し」が出ます。書き出して「コメントに答えて」と言えば、AI が拾います。</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>コメントを書いたのに、答えが来ない</summary>
-      <div class="in"><p>コマンドの終わりに知らせが来ないエージェントでは、AI が待っていないことがあります。「ライブで」と言ってください。</p>
+      <div class="in"><p>AI がコメントを待っていないときは、一覧の上に「AI はいまコメントを待っていません」と出ます。チャットに「コメントに答えて」と送ってください（「その一言をコピー」で写せます）。</p>
         <p>ページに「ライブが止まっています」と出ているときは、サーバーが止まっています（エージェントのセッションを閉じると止まることがあります）。「ライブで答えて」と頼めば、もう一度始まります。止まっているあいだに書いたコメントはブラウザに残り、始めたときに保存されます。</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>ライブにならない（「ポート … が使えません」など）</summary>
       <div class="in"><p>サンドボックスの中で動くエージェントでは、ポートを開けない・localhost につながらないことがあります。Codex なら、作業フォルダを「信頼する」にすると、<code>.codex/rules/</code> の決まりでライブのサーバーなどだけがサンドボックスの外で動きます。</p>
@@ -665,7 +677,7 @@ main{position:relative}
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>日本語の論文や教科書の頁は？</summary>
       <div class="in"><p>日本語で頼めば、訳を作らず、本文・図・式・コメントだけの HTML（<code>〇〇_本文.html</code>）にします。英語で頼めば英訳を作ります。コメントと答えは同じように使えます。</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>「AI の問い」は消してよい？</summary>
-      <div class="in"><p>ふつうのコメントと同じように消せます。消した問いには、答えが付きません。答えの下の「出典」は、はじめは閉じています（押すと開く）。</p></div></details>
+      <div class="in"><p>答えが付く前なら、ふつうのコメントと同じように、一覧で選んで「消す」で消せます（消した問いには、答えが付きません）。答えが付いたあとは、ふつうのコメントと同じく消せません。答えの下の「出典」は、はじめは閉じています（押すと開く）。</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>できた HTML を人に渡したり、公開したりしてよい？</summary>
       <div class="in"><p>HTML には論文の全文と図が入ります。共有や公開の前に、論文のライセンスを確かめてください。HTML の末尾には、論文のライセンスに "Creative Commons" などの記載があればそれが、なければ「自分の学習のための写し。配布・公開はしない」と出ます。</p></div></details>
   </div>
@@ -677,10 +689,10 @@ main{position:relative}
 
   <div class="card faq">
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>The comments I wrote are gone</summary>
-      <div class="in"><p>Comments written on the live page are saved in the work folder (the main copy), and a copy goes into the HTML file too (after a short wait). Reopen the live address or the HTML file.</p>
-        <p>Comments written on an older version of the page that are only in your browser: open the file in that browser, and the count and "書き出し" (export) appear at the top. Export them and say "コメントの回答を再開して" (resume answering comments); the AI picks them up.</p></div></details>
+      <div class="in"><p>Comments written on the live page are saved in the work folder, and a copy goes into the HTML file too (after a short wait). Reopen the live address or the HTML file.</p>
+        <p>Comments written on an older version of the page that are only in your browser: open the file in that browser, and the count and "書き出し" (export) appear at the top. Export them and say "コメントに答えて" (answer my comments); the AI picks them up.</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>I wrote a comment, but no answer comes</summary>
-      <div class="in"><p>In agents that are not notified when a command ends, the AI may not be waiting. Say "ライブで" (live).</p>
+      <div class="in"><p>When the AI is not watching for comments, the top of the list says "AI はいまコメントを待っていません" (the AI is not watching for comments right now). Send "コメントに答えて" (answer my comments) in the chat; "その一言をコピー" (copy that line) copies it.</p>
         <p>If the page says "ライブが止まっています" (live is stopped), the server has stopped (it may stop when the agent's session is closed). Ask "ライブで答えて" (answer live) to start it again. Comments written while it was stopped stay in the browser and are saved when it starts.</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>Live mode does not start ("port … cannot be used" and the like)</summary>
       <div class="in"><p>Agents that run in a sandbox may be unable to open a port or reach localhost. In Codex, mark the work folder as trusted; the rules in <code>.codex/rules/</code> then let only the live server and the like run outside the sandbox.</p>
@@ -696,7 +708,7 @@ main{position:relative}
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>What if the paper is in the same language as my request?</summary>
       <div class="in"><p>No translation is made; you get an HTML page with the text, figures, equations and comments only (<code>〇〇_text.html</code>, or <code>〇〇_本文.html</code> with Japanese labels). Comments and answers work the same way.</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>May I delete the "AI questions"?</summary>
-      <div class="in"><p>Yes, like any comment. A deleted question is not answered. The "Sources" under an answer start closed (click to open).</p></div></details>
+      <div class="in"><p>Before it is answered, yes: select it in the list and press "消す" (delete), like any comment (a deleted question is not answered). Once it has an answer, it can no longer be deleted, like any comment. The "Sources" under an answer start closed (click to open).</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>May I share or publish the HTML?</summary>
       <div class="in"><p>The HTML contains the full text and figures of the paper. Check the paper's license before sharing or publishing it. At the end of the HTML, the license is shown if the paper states one such as "Creative Commons"; otherwise it says that it is a copy for your own study, not to be distributed or published.</p></div></details>
   </div>

@@ -68,6 +68,11 @@
 | `assets/briefs/根の担当.md` | 穴の一覧だけを読んで根（多くの穴が通る1つの像）をまとめる担当への依頼文の雛形 |
 | `assets/briefs/回答の担当.md` | 渡したあと、コメント（読む人のコメントと事前のコメント）に答えてページに入れる担当への依頼文の雛形 |
 
+## コマンドの書き方
+
+- 作業ディレクトリ（エージェントを開いたフォルダ）に `.venv` があれば、いつもその Python をパスで書く（仮想環境が有効かどうかは確かめない）：Windows は `.venv/Scripts/python S/scripts/<名前>.py …`、Mac・Linux は `.venv/bin/python …`。答えの図のスクリプト（`W/ans_figs.py`）も同じ。`.venv` が無ければ `python` のまま
+- `No module named 'fitz'` などと出たら、`.venv` の Python でなく `python` のまま動かした可能性が高い。`.venv` が無く部品が足りなければ、ユーザーに聞いてから、作業ディレクトリに `.venv` を作って入れる（`python -m venv .venv` → `.venv/Scripts/python -m pip install -r S/requirements.txt`。Mac・Linux は `python3 -m venv .venv` と `.venv/bin/python`）
+
 ## 必要なもの
 
 Python 3.10 以上と、PyMuPDF・Pillow・matplotlib・numpy（`pip install -r requirements.txt`）。動かせる図を確かめるには Edge か Chrome。スキャンの PDF を OCR で読むときだけ、Tesseract か Windows に入っている OCR（Windows PowerShell 5.1 と、読む言語の OCR の言語パック）。

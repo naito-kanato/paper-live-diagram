@@ -250,7 +250,7 @@ def test_precomments_put_in_like_user_comments(copy_full):
     page = copy_full["html"].read_text(encoding="utf-8")
     seed = json.loads(re.search(r"^const SEED=(.*);", page, re.M).group(1).replace("<\\/", "</"))
     assert [c["id"] for c in seed] == ["ai-R1", "ai-H1", "ai-H2"]             # ファイルで開いても出る
-    assert "aiTag(c)" in page and "AI の問い・根" in page
+    assert "aiTag(c)" in page and "AI の問い（土台）" in page
 
 
 @pytest.mark.parametrize("change,msg", [

@@ -812,8 +812,39 @@ def test_ai_questions_have_no_edit_button(copy_full):
 
 @pytest.mark.parametrize("size", ["375,800", "1280,800"])
 def test_list_opens_and_closes_with_one_button_in_the_same_place(copy_built, size):
-    """一覧を開くボタンと閉じるボタンは、同じ所の1つ（押すたびに開く⇄閉じる。開いているあいだは「閉じる」）。
+    """一覧を開くボタンと閉じるボタンは、同じ所の1つ（押すたびに開く⇄閉じる。開いているあいだは「一覧を閉じる」。
+    ボタンは一覧から離れた右上にあるので、「閉じる」だけでは何を閉じるか分からなかった）。
     開いても閉じてもボタンは指・カーソルの下から動かず、一覧より上に出ている（スマホの幅・パソコンの幅の両方）"""
     html = copy_built["html"]
     log = run_page(html, LIST_STEPS, size)
-    assert log == {"closed0": True, "opened": True, "same_place": True, "label": "閉じる", "on_top": True, "closed": True}
+    assert log == {"closed0": True, "opened": True, "same_place": True, "label": "一覧を閉じる", "on_top": True, "closed": True}
+
+
+def test_live_page_says_when_the_ai_is_not_waiting(server):
+    """答えていないコメントがあるのに AI が待っていない（待ち受けも答えの書きかけも無い）ときは、一覧の上に、チャットに送る一言
+    「コメントに答えて」と「その一言をコピー」を出す（sensei-slides の原稿のページと同じ文・同じ動き）。AI が付けば消える"""
+    pw = pytest.importorskip("playwright.sync_api")
+    sys.path.insert(0, str(SCRIPTS))
+    import livelib
+    port, work = server["port"], server["work"]
+    post(port, export([{"id": "c1", "n": 1, "block": first_p(work), "kind": "block", "comment": "要点は？"}]))
+    url = "http://127.0.0.1:%d" % port
+    with pw.sync_playwright() as p:
+        b = p.chromium.launch()
+        try:
+            ctx = b.new_context(viewport={"width": 1280, "height": 800})
+            ctx.grant_permissions(["clipboard-read", "clipboard-write"], origin=url)
+            pg = ctx.new_page()
+            pg.goto(url + "/")
+            pg.wait_for_selector("#live-copy", timeout=20000)
+            text = pg.inner_text("#live-st")
+            assert "AI はいまコメントを待っていません" in text and "「コメントに答えて」" in text, text
+            pg.click("#live-copy")
+            pg.wait_for_function("document.getElementById('toast').textContent.startsWith('コピーしました')", timeout=5000)
+            assert pg.evaluate("navigator.clipboard.readText()") == "コメントに答えて"
+            livelib.write_working(work, ["#1"])          # AI が答えを書き始めた
+            pg.wait_for_selector("#live-st", state="hidden", timeout=30000)
+        finally:
+            b.close()
+    table = json.loads((ASSETS / "ui_en.json").read_text(encoding="utf-8"))
+    assert table["const RESUME='コメントに答えて';"] == "const RESUME='Answer my comments';"
