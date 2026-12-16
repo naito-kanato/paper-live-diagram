@@ -26,9 +26,8 @@ def strip_comments(t):
     return re.sub(r"<!--.*?-->", "", t, flags=re.S)
 
 
-def settings(work, request, level=None):
-    args = ["--start", "--request", request, "--no-live", "--downloads", work]
-    return run("next_step.py", work, *(args + (["--level", level] if level else [])))
+def settings(work, request, level="多少"):
+    return run("next_step.py", work, "--start", "--request", request, "--level", level, "--no-live", "--downloads", work)
 
 
 def paper(tmp_path, kind="en"):
@@ -78,6 +77,24 @@ def test_start_writes_settings_and_says_them(tmp_path):
     assert "英語 → 日本語 に全文を訳す" in r.out and "x_原文と日本語訳.html" in r.out and "多少" in r.out
     assert "glossary.md" in r.out          # 次の1手も一緒に出る
     assert run("next_step.py", work, "--start", "--request", "??", check=False).returncode != 0
+    assert run("next_step.py", work, "--start", "--request", "ja", "--level", "??", check=False).returncode != 0
+
+
+@pytest.mark.parametrize("request_lang,words", [("ja", ["初学者：", "多少：", "かなり："]), ("English", ["Beginner:", "Some:", "Expert:"])])
+def test_start_without_level_asks_one_question(tmp_path, request_lang, words):
+    """詳しさ（--level）が無い --start は、最初の【質問】（読む人の詳しさだけ。ボタンで1問・3択、依頼の言語で）と道具の読み替えを出し、
+    settings.json は書かない（答えを受けてから --level を付けてもう一度）。paper.json が無くても出る（取り出しと並べられる）。
+    ボタンの段の名前は --level で読める"""
+    work = tmp_path / "_paper_work"
+    r = run("next_step.py", work, "--start", "--request", request_lang)
+    assert "最初の【質問】" in r.out and "1問・3択" in r.out and all(w in r.out for w in words)
+    assert "Claude Code：【質問】＝AskUserQuestion" in r.out and "Codex：【質問】＝" in r.out
+    assert "--level <答えの段>" in r.out and "この設定で進めます" in r.out and not (work / "settings.json").exists()
+    for w in words:
+        assert lang.norm_level(w.rstrip("：:")) in lang.LEVELS
+    work = paper(tmp_path)
+    run("next_step.py", work, "--start", "--request", "ja")
+    assert not (work / "settings.json").exists()
 
 
 def test_next_step_asks_for_settings_first(tmp_path):

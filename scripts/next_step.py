@@ -5,9 +5,12 @@
 使い方:
     python next_step.py 作業フォルダ            済んだ手順と、次の1手（読む節つき）
     python next_step.py 作業フォルダ --short    次の1手だけ
-    python next_step.py 作業フォルダ --start --request <依頼の言語> [--level 初学者|多少|かなり] [--file]
-        取り出したあと最初に1回：設定を settings.json に書き、「この設定で進めます」の一覧と次の1手を出す
-        （依頼の言語は依頼文の言語。詳しさは依頼から推す。分からなければ書かない＝多少。--file は「ライブじゃなくて」と言われたとき）
+    python next_step.py 作業フォルダ --start --request <依頼の言語>
+        最初に1回：道具の読み替えと、最初の【質問】（読む人の詳しさ。ボタンで1問・3択）を出す（settings.json は書かない。
+        paper.json を読まないので、取り出しと並べてよい）。依頼文に詳しさがはっきり書いてあれば、聞かずに次の形へ
+    python next_step.py 作業フォルダ --start --request <依頼の言語> --level 初学者|多少|かなり [--file]
+        答えを受けたら（取り出したあと）：設定を settings.json に書き、「この設定で進めます」の一覧と次の1手を出す
+        （依頼の言語は依頼文の言語。--file は「ライブじゃなくて」と言われたとき）
 
 始めるとき・迷ったとき・途中で止まったあと・別のエージェントに引き継いだときに走らせる。
 判断はしない（ファイルの有無・日時・answers.json とコメントの突き合わせ・ライブのサーバーの応答だけを見る）。
@@ -147,8 +150,8 @@ def plan(st):
     p = st["plan"]
     if not p["settings"]:
         rows.append(("□", "1. 設定（settings.json がまだ）"))
-        return rows, ("設定を書いて、ユーザーに「この設定で進めます」と伝える（聞いて待たない）："
-                      "python %s/scripts/next_step.py %s --start --request <依頼の言語> --level <詳しさ>" % (S, w),
+        return rows, ("python %s/scripts/next_step.py %s --start --request <依頼の言語> で最初の【質問】（読む人の詳しさ）を出して聞き、"
+                      "答えで --level <詳しさ> を付けてもう一度（設定を書き、「この設定で進めます」と伝えて、待たずに進む）" % (S, w),
                       "guide.py steps 設定")
     rows.append(("✔", "1. 設定：%s" % lang_row(p)))
     if not st["edits"]:
@@ -233,15 +236,58 @@ def plan(st):
                                                               if live else "HTML のパスを伝える"), "guide.py steps 6")
 
 
+def tool_lines():
+    """references/agents.md「道具」の表を、道具ごとの1行にする（メインが表を丸ごと読まずに、自分の道具の行だけ見る。sensei-slides と同じ形）"""
+    import guide
+    t = guide.section("agents", "道具") or ""
+    rows = [[c.strip() for c in ln.strip().strip("|").split("|")] for ln in t.splitlines() if ln.startswith("|")]
+    if len(rows) < 3:
+        return []
+    head, body = rows[0], [r for r in rows[2:] if len(r) == len(rows[0])]
+    return ["- %s：" % tool + "／".join("%s＝%s" % (r[0], r[j]) for r in body) for j, tool in enumerate(head[2:], start=2)]
+
+
+def ask(work, request, file_mode):
+    """詳しさ（--level）が無いときの --start：最初の【質問】（読む人の詳しさ。ボタンで1問・3択）を出す。settings.json は書かない
+    （答えを受けてから --level を付けてもう一度）。paper.json は読まないので、取り出しと並べて走らせてよい。
+    前は聞かずに依頼から推して「この設定で進めます」と進めていた（本人「ボタンなら手間そんなかかんないからそれでいこう」2026-12-16）"""
+    code = lang.norm(request)
+    if not code:
+        sys.exit("依頼の言語が読めません：%s（ja・en・日本語・English など）" % request)
+    print("## 始める（この出力のとおりに。道具の対応表を別に読まなくてよい）")
+    print()
+    print("道具の読み替え（【】の言葉を、使っている道具の行で読む。表に無い道具・細部は guide.py agents）：")
+    for ln in tool_lines():
+        print(ln)
+    print()
+    print("最初の【質問】（ボタンで1回・1問・3択。依頼の言語で。ほかの設定は聞かない。依頼文に読む人の詳しさがはっきり書いてあれば、"
+          "聞かずに --level を付けて次の行へ）：")
+    if code == "ja":
+        print("  問い：この論文を読む人（あなた）は、この分野にどのくらい詳しいですか？（詳しさに合わせて、つまずきそうな所に AI が先に問いを入れます）")
+        for lv in lang.LEVELS:
+            print("  - %s：%s" % (lv, lang.LEVEL_MEANING[lv]))
+    else:
+        print("  （英語で出す。英語でもなければ、依頼の言語に訳して出す）")
+        print("  Question: How familiar is the reader (you) with this field? (The AI adds its own questions where such a reader may get stuck.)")
+        for lv in lang.LEVELS:
+            print("  - %s: %s" % lang.LEVEL_EN[lv])
+    print("  「その他」で書かれたら、いちばん近い段にする")
+    print()
+    print("次：答えを受けたら python %s/scripts/next_step.py %s --start --request %s --level <答えの段>%s で設定を書き、"
+          "出た「この設定で進めます」の一覧を依頼の言語で一度だけ伝えて、待たずに進む（取り出しがまだなら先に extract.py）"
+          % (S, work, code, " --file" if file_mode else ""))
+
+
 def start(work, request, level, file_mode):
-    """設定を settings.json に書き、「この設定で進めます」の一覧を出す（聞いて待たない。変えたいと言われたら、もう一度 --start）"""
+    """設定を settings.json に書き、「この設定で進めます」の一覧を出す（最初の【質問】の答えのあと。ここからは聞いて待たない。
+    変えたいと言われたら、もう一度 --start）"""
     work = Path(work)
     if not (work / "paper.json").exists():
         sys.exit("先に取り出す：python %s/scripts/extract.py 論文.pdf %s（論文の言語は、取り出した本文から決める）" % (S, work))
     code = lang.norm(request)
     if not code:
         sys.exit("依頼の言語が読めません：%s（ja・en・日本語・English など）" % request)
-    lv = lang.norm_level(level) if level else lang.LEVEL_DEFAULT
+    lv = lang.norm_level(level)
     if not lv:
         sys.exit("詳しさが読めません：%s（%s）" % (level, "・".join(lang.LEVELS)))
     st = {"request": code, "level": lv, "delivery": "file" if file_mode else "live"}
@@ -268,9 +314,10 @@ def main(argv=None):
     ap.add_argument("--short", action="store_true", help="次の1手だけ")
     ap.add_argument("--downloads", help="書き出しを探すダウンロードフォルダ（既定はホームの Downloads）")
     ap.add_argument("--no-live", action="store_true", help="ライブのサーバーに問い合わせない")
-    ap.add_argument("--start", action="store_true", help="設定を書いて「この設定で進めます」の一覧を出す（取り出したあと最初に1回）")
+    ap.add_argument("--start", action="store_true",
+                    help="最初に1回：--level が無ければ最初の【質問】を出す。あれば設定を書いて「この設定で進めます」の一覧を出す")
     ap.add_argument("--request", help="--start：依頼の言語（依頼文の言語。ja・en・日本語・English など）")
-    ap.add_argument("--level", help="--start：読む人の詳しさ（初学者・多少・かなり。書かなければ多少）")
+    ap.add_argument("--level", help="--start：読む人の詳しさ（初学者・多少・かなり。最初の【質問】の答え）")
     ap.add_argument("--file", action="store_true", help="--start：ライブにせず、ファイルで渡す")
     a = ap.parse_args(argv)
     if livelib.note_skill(a.work):     # 答えの図のスクリプト（W/ans_figs.py）が、作業フォルダの置き場所によらずスキルを見つけるため
@@ -280,6 +327,9 @@ def main(argv=None):
     if a.start:
         if not a.request:
             sys.exit("--start には --request <依頼の言語> を付ける（依頼文の言語）")
+        if not a.level:
+            ask(a.work, a.request, a.file)
+            return 0
         start(a.work, a.request, a.level, a.file)
     st = status(a.work, a.downloads, live=not a.no_live)
     rows, (todo, read) = plan(st)

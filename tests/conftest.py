@@ -175,7 +175,7 @@ def built(tmp_path_factory):
                                               "license": "CC BY 4.0", "nav_title": "振り子の減衰"},
                                      "drop": ["b001", "b002"]})
     run("extract.py", pdf, work, "--no-pages")
-    run("next_step.py", work, "--start", "--request", "ja", "--no-live", "--downloads", base)
+    run("next_step.py", work, "--start", "--request", "ja", "--level", "多少", "--no-live", "--downloads", base)
     write_json(work / "ja.json", fake_ja(work))
     run("check.py", work)
     html = out / ("%s_原文と日本語訳.html" % SHORT)

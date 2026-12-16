@@ -203,7 +203,7 @@ def test_readthrough_trace_for_untranslated_ocr(tmp_path):
     fake_ocr(work, pdf, shuffle=False)
     ocr_args = ("--ocr", "jpn", "--ocr-engine", "windows", "--no-pages")
     run("extract.py", pdf, work, *ocr_args)
-    run("next_step.py", work, "--start", "--request", "ja", "--no-live", "--downloads", tmp_path)
+    run("next_step.py", work, "--start", "--request", "ja", "--level", "多少", "--no-live", "--downloads", tmp_path)
     write_json(work / "edits.json", {"meta": {"short": "Scan2026_test", "title": "振り子"}})
     run("extract.py", pdf, work, *ocr_args)
     args = ("--no-live", "--downloads", tmp_path)
@@ -231,7 +231,7 @@ def test_readthrough_trace_for_untranslated_ocr(tmp_path):
     # 訳すとき（英語の依頼）：通し読みはしない（訳の担当の印から直す）ので、跡が無くても ⚠ を出さない
     write_json(work / "edits.json", {"meta": {"short": "Scan2026_test", "title": "振り子"}})
     run("extract.py", pdf, work, *ocr_args)
-    run("next_step.py", work, "--start", "--request", "en", *args)
+    run("next_step.py", work, "--start", "--request", "en", "--level", "多少", *args)
     assert "通し読み" not in run("check_done.py", work, *args, check=False).out
 
 

@@ -47,6 +47,10 @@ LEVEL_ALIASES = {"beginner": "初学者", "novice": "初学者", "some": "多少
                  "expert": "かなり", "advanced": "かなり"}
 LEVEL_MEANING = {"初学者": "分野もほとんど知らない", "多少": "分野の入門の授業までは知っているが、この論文の小分野は知らない",
                  "かなり": "この分野が専門"}
+# 最初の【質問】のボタン（英語の依頼のとき）：段の名前（LEVEL_ALIASES で読める語）と像
+LEVEL_EN = {"初学者": ("Beginner", "knows little of the field"),
+            "多少": ("Some", "has taken intro courses in the field, but not this subfield"),
+            "かなり": ("Expert", "works in this field")}
 
 KANA = re.compile(r"[぀-ヿ]")
 KANJI = re.compile(r"[一-鿿]")
