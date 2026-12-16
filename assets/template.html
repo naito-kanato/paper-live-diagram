@@ -1454,7 +1454,7 @@ const SEED=%%SEED%%;   /* ページに入れたコメント（ライブの live.
     await w.write(JSON.stringify(exportData(),null,1));await w.close()}
   /* フォルダを選ぶウィンドウを開く前の案内（kind：first＝はじめて選ぶ・wrong＝選び間違えた・again＝許可が切れた）。「OK」（again は
      「許可する」）を押した操作をきっかけにウィンドウを開く。「やめる」ならコメントはこのブラウザに残る。文は、押す物の名前と順だけを短く
-     （本人「文章ももうちょいわかりやすくして」2026-12-16。sensei-slides と同じ文）。ブラウザのボタンの言葉は版で変わるので「または」で添える */
+     （sensei-slides と同じ文）。ブラウザのボタンの言葉は版で変わるので「または」で添える */
   function fsAsk(kind){return new Promise(res=>{let g=$('#fs-guide');
     if(!g){g=document.createElement('div');g.id='fs-guide';g.className='fs-guide';g.setAttribute('role','dialog');g.setAttribute('aria-modal','true');document.body.appendChild(g)}
     const head=kind==='wrong'?'選んだフォルダは「'+DL_SUB+'」ではありませんでした。ダウンロードのフォルダそのものも選べません。もう一度選んでください。'
