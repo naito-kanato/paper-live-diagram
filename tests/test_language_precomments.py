@@ -22,8 +22,8 @@ MARKUP = ["{'要点':'pt','例':'ex','注':'nt','式':'fx'}", "(要点|例|注|�
 
 
 def strip_comments(t):
-    t = re.sub(r"/\*.*?\*/", "", t, flags=re.S)
-    return re.sub(r"<!--.*?-->", "", t, flags=re.S)
+    """CSS・JS の注釈（/* */）だけを外す。HTML の注釈（<!-- -->）は外さない：骨組みの日本語の注釈は、英語のページの中にそのまま出る"""
+    return re.sub(r"/\*.*?\*/", "", t, flags=re.S)
 
 
 def settings(work, request, level="多少"):

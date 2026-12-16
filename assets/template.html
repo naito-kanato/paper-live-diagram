@@ -335,14 +335,19 @@ body.cm-on article ::selection{background:var(--mark-on)}
 #cm-open .c{display:none}
 body.list-open #cm-open .o{display:none}
 body.list-open #cm-open .c{display:inline}
-/* 上の欄に、件数・閉じる・書き出しなどのボタンをまとめる（下に欄を作らず、コメントを縦に広く見せる） */
+/* 一覧の上の欄に、件数・閉じる・書き出しなどのボタンをまとめる（下に欄を作らず、コメントを縦に広く見せる）。2行に詰める（一覧は幅が狭いので、高さをコメントに使う）。
+   1行目：件数・ライブの印・戻る進む（閉じるのは、右上の開くボタンと同じ所の「閉じる」）。2行目：書き出し・全部たたむ・全部開く・文字の大きさ・「⋯」。
+   答えの開け閉めは「全部たたむ」「全部開く」の2つ。コピーと読み込みは「⋯」の中。ライブ中は書き出しを出さない（自動で保存される。保存できないときだけ出す）。
+   ファイルで開いたページ（読むだけ）は、書き出しも「⋯」も出さない。
+   （骨組みの HTML には日本語の注釈を書かない：英語のページにそのまま出る。注釈は CSS・JS の中に） */
 #list .hd{padding:7px 12px;border-bottom:1px solid var(--border)}
 #list .hd .r1{display:flex;align-items:center;gap:8px}
 #list .hd b{flex:1;font-size:.9375rem}
 #list .hd .btns{flex-wrap:wrap;margin:6px 0 0;gap:6px}
 #cm-extra[hidden]{display:none}
 /* ライブの印：件数の横に小さく出す（くわしい文は、マウスを載せると出る。止まった・保存できないときだけ、下に文を出す） */
-#live-dot{margin-left:10px;font-size:.72rem;font-weight:700;color:var(--ans-line);white-space:nowrap}
+/* inline-block：狭い幅では印だけが次の行へ折り返す（英語の「Comments 0」は数との間に空白が無く、前は数ごと次の行へ出た） */
+#live-dot{display:inline-block;margin-left:10px;font-size:.72rem;font-weight:700;color:var(--ans-line);white-space:nowrap}
 #live-dot[hidden]{display:none}
 #live-dot.bad{color:var(--accent)}
 #list .hd .btns .btn{padding:2px 10px}
@@ -483,13 +488,8 @@ footer.end p{margin:0 0 6px}
 <aside id="list" aria-label="コメントの一覧">
   <div id="list-grip" title="ドラッグで一覧の幅を変える（ダブルクリックで元の幅に戻す）"></div>
   <div class="hd">
-    <!-- 上の欄は2行に詰める（一覧は幅が狭いので、高さをコメントに使う）。
-         1行目：件数・ライブの印・戻る進む（閉じるのは、右上の開くボタンと同じ所の「閉じる」）。2行目：書き出し・全部たたむ・全部開く・文字の大きさ・「⋯」。
-         コピーと読み込みは「⋯」の中。ライブ中は書き出しを出さない（自動で保存される。保存できないときだけ出す）。
-         ファイルで開いたページ（読むだけ）は、書き出しも「⋯」も出さない -->
     <div class="r1"><b>コメント <span id="cm-count2">0</span> 件<span id="live-dot" hidden></span></b>
       <button class="btn nav" id="cm-back" type="button" title="ひとつ前に選んでいたコメントへ戻る（[ キー）" disabled>←</button><button class="btn nav" id="cm-fwd" type="button" title="戻る前に選んでいたコメントへ進む（] キー）" disabled>→</button></div>
-    <!-- 答えの開け閉めは、「全部たたむ」「全部開く」の2つ -->
     <div class="btns">
       <button class="btn pri" id="cm-export" type="button" title="JSON ファイルに書き出す（AI に渡す用）。書き終えたら押して、AI に「コメントの回答を再開して」と伝える">書き出し</button>
       <button class="btn" id="cm-fold" type="button" title="AI の答えを、全部たたむ">全部たたむ</button>
@@ -1136,13 +1136,14 @@ const SEED=%%SEED%%;   /* ページに入れたコメント（ライブの live.
     const BUSY=PICK;
     const tags=(nw,a,was,k)=>(nw?'<span class="tag new">未読の答え</span>':was?'<span class="tag new seen" title="読んだ答え（このページを開いているあいだは、印を残す）">未読の答え</span>':'')+(!a?(WK(k)?'<span class="tag work" title="AI がこのコメントを読んで、答えを書いています">回答中</span>':BUSY?'<span class="tag wait" title="届いています。AI は、いま別のコメントに答えています">順番待ち</span>':'<span class="tag todo">未回答</span>'):'');
     const LOAD=(a,k)=>!a&&WK(k)?'<div class="ansload" role="status"><span class="sp"></span>AI が答えを書いています<div class="sk"></div><div class="sk"></div><div class="sk"></div></div>':'';
-    /* 答えが付いたコメントは、直す・消すを出さない（質問の文があとから変わると、答えと合わなくなる）。続きは「＋ コメントを足す」で書く */
-    const ACT=(e,d)=>'<div class="act"><button class="btn" data-a="'+e+'" type="button">直す</button><button class="btn del" data-a="'+d+'" type="button">消す</button></div>';
+    /* 答えが付いたコメントは、直す・消すを出さない（質問の文があとから変わると、答えと合わなくなる）。続きは「＋ コメントを足す」で書く。
+       AI の問い（by:"ai"）は読む人の文ではないので「直す」を出さない（要らない問いは消せる） */
+    const ACT=(e,d)=>'<div class="act">'+(e?'<button class="btn" data-a="'+e+'" type="button">直す</button>':'')+'<button class="btn del" data-a="'+d+'" type="button">消す</button></div>';
     const L=shown(),fnote=filt==='all'?'':'<p class="fnote">絞り込み中：'+fdef()[1]+'（'+L.length+' / '+C.length+' 件）<button class="btn" data-a="clearf" type="button">解除</button></p>'
       +(L.length?'':'<p class="empty">この絞り込みに当てはまるコメントは、いまはありません。</p>');
     box.innerHTML=fnote+L.map(c=>'<div class="it'+(c.id===selId?' sel':'')+'" data-id="'+esc(c.id)+'"><div class="w">'+aiTag(c)+'#'+esc(c.n)+'　'+esc(where(c))+(c.lost?'（場所が見つかりません）':'')+tags(NW[c.id],ansOf(c),WASNEW.has(c.id),'#'+c.n)+'</div>'
       +(c.kind==='text'?'<div class="q">'+esc(c.quote)+'</div>':'')+(c.kind==='region'&&c.rect?'<div class="rgn" data-rgn="'+esc(c.id)+'" title="選んだ図の範囲"></div>':'')+'<div class="c">'+esc(c.comment)+'</div>'
-      +(ansOf(c)?'':ACT('edit','del'))+LOAD(ansOf(c),'#'+c.n)
+      +(ansOf(c)?'':ACT(c.by==='ai'?'':'edit','del'))+LOAD(ansOf(c),'#'+c.n)
       +(ansOf(c)?ansBox(c.id,ansOf(c),NW[c.id]):'')
       +(c.replies||[]).map(r=>'<div class="rp" data-rid="'+esc(r.id)+'"><div class="w">#'+esc(c.n+'-'+r.n)+'　追加のコメント'+(r.of?'（'+ofHtml(r.of)+'の一部へ）':'')+tags(false,ansOfR(c,r),false,'#'+c.n+'-'+r.n)+'</div>'
         +(r.quote?'<div class="q">'+esc(r.quote)+'</div>':'')+(r.rect&&(r.snap||FIGS[r.fig])?'<div class="rgn" data-rrgn="'+esc(c.id+'|'+r.id)+'" title="選んだ図の範囲"></div>':'')+'<div class="c">'+esc(r.comment)+'</div>'
@@ -1192,7 +1193,7 @@ const SEED=%%SEED%%;   /* ページに入れたコメント（ライブの live.
       if(RO&&['edit','redit','reply','save','del','rdel'].includes(a)){roTell();return}
       if(a==='atog'){const b=act.closest('.ansbox'),want=b.classList.contains('shut');   /* 答えを開く・たたむ。本文へは飛ばない */
         if(selId!==c.id||selR!==(r?r.id:null))select(c.id,false,r?r.id:null);else seenNow(c);setAns(b,want)}
-      else if(a==='edit'){if(!ansOf(c))openBox(it,'main',it.querySelector(':scope > .c'),c.comment)}
+      else if(a==='edit'){if(!ansOf(c)&&c.by!=='ai')openBox(it,'main',it.querySelector(':scope > .c'),c.comment)}
       else if(a==='redit'&&r){if(!ansOfR(c,r))openBox(it,'redit',rp.querySelector('.c'),r.comment,r.id)}
       else if(a==='reply'){select(c.id,false,selId===c.id?selR:null);openBox(it,'reply',null,'')}
       else if(a==='save')saveBox(it,c);

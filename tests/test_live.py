@@ -691,6 +691,7 @@ def test_window_sync_merges_only_this_work_and_writes_answers(copy_built, tmp_pa
 
 
 BROWSER_CHECK = """<script>(async()=>{const sleep=t=>new Promise(r=>setTimeout(r,t)),log={},P='#pop';
+  const until=async(f,ms=8000)=>{const t0=Date.now();while(!f()&&Date.now()-t0<ms)await sleep(25);return f()};
   const isOpen=()=>document.querySelector('#pop').style.display==='block';
   const sel=k=>{if(!document.body.classList.contains('cm-on'))document.getElementById('cm-mode').click();
     const b=[...document.querySelectorAll('article .blk')].filter(x=>x.textContent.length>40)[k];const w=document.createTreeWalker(b,NodeFilter.SHOW_TEXT);
@@ -704,12 +705,33 @@ BROWSER_CHECK = """<script>(async()=>{const sleep=t=>new Promise(r=>setTimeout(r
 
 
 def run_page(html, body, size="1280,800"):
+    """ページを本物のブラウザで開き、試しの JS（body）が書く <pre id="T"> の中身を返す。
+    Playwright があれば実時間で開いて印を待つ（画面なしの virtual time では IndexedDB やファイルの書きこみが予算の中で進まず、
+    印が出ないことがあった）。無ければ、画面なしの Edge・Chrome で開く"""
+    html.write_text(html.read_text(encoding="utf-8").replace("</body>", BROWSER_CHECK % body + "</body>"), encoding="utf-8")
+    w, h = (int(x) for x in size.split(","))
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        sync_playwright = None
+    if sync_playwright is not None:
+        try:
+            with sync_playwright() as p:
+                b = p.chromium.launch()
+                try:
+                    pg = b.new_page(viewport={"width": w, "height": h})
+                    pg.goto(html.as_uri())
+                    pg.wait_for_selector("#T", state="attached", timeout=30000)
+                    return json.loads(pg.inner_text("#T"))
+                finally:
+                    b.close()
+        except Exception:   # noqa: BLE001（Chromium が入っていない・待ちが切れた：下の画面なしのブラウザで試す）
+            pass
     sys.path.insert(0, str(SCRIPTS))
     import jsfig_check as jc
     exes = jc.find_browsers()
     if not exes:
         pytest.skip("Edge も Chrome も無い")
-    html.write_text(html.read_text(encoding="utf-8").replace("</body>", BROWSER_CHECK % body + "</body>"), encoding="utf-8")
     import tempfile
     with tempfile.TemporaryDirectory() as td:
         r = subprocess.run([exes[0], "--headless=new", "--disable-gpu", "--window-size=" + size, "--no-first-run", "--user-data-dir=" + td,
@@ -722,7 +744,8 @@ def run_page(html, body, size="1280,800"):
 
 def test_first_save_shows_the_guide_then_opens_the_picker_in_downloads(copy_built):
     """本物のブラウザ（画面なし）：案内は開いたときには出ず、最初にコメントを保存したときに出る。「OK」を押すと、ダウンロードの
-    フォルダでウィンドウを開く（startIn: 'downloads'。ウィンドウは差し替え）。2回目の保存では出ない（黙って上書き）"""
+    フォルダでウィンドウを開く（startIn: 'downloads'。ウィンドウは差し替え）。2回目の保存では出ない（黙って上書き）。
+    待ちは時間でなく「そうなった印」で（案内が出た・ファイルが書けた。前は決まった時間で待ち、6回に1〜2回は書きこみの前に見ていた）"""
     sys.path.insert(0, str(SCRIPTS))
     import livelib
     html = copy_built["html"]
@@ -735,10 +758,11 @@ def test_first_save_shows_the_guide_then_opens_the_picker_in_downloads(copy_buil
   const shown=()=>!!document.querySelector('#fs-guide:not([hidden])');
   await sleep(300);log.on_open=shown();
   sel(0);await sleep(300);document.querySelector('#pop textarea').value='1件目';document.querySelector('#pop [data-a=save]').click();
-  await sleep(300);log.after_first_save=shown();log.picks_before_ok=picks.length;
-  document.querySelector('#fs-guide .ok').click();await sleep(1500);log.picks=picks;log.files=Object.keys(files);
+  log.after_first_save=await until(shown);log.picks_before_ok=picks.length;
+  document.querySelector('#fs-guide .ok').click();await until(()=>Object.keys(files).length>0);log.picks=picks;log.files=Object.keys(files);
+  const first=files[Object.keys(files)[0]];
   sel(1);await sleep(300);document.querySelector('#pop textarea').value='2件目';document.querySelector('#pop [data-a=save]').click();
-  await sleep(1500);log.after_second_save=shown();log.picks_after_second=picks.length;
+  await until(()=>files[Object.keys(files)[0]]!==first);log.after_second_save=shown();log.picks_after_second=picks.length;
   log.written=JSON.parse(files[Object.keys(files)[0]]||'{}').comments.map(c=>c.comment).filter(t=>/件目$/.test(t));""")
     assert log["on_open"] is False and log["after_first_save"] is True and log["picks_before_ok"] == 0
     assert log["picks"] == ["downloads"] and log["files"] == [livelib.dl_base(html) + ".comments.json"]
@@ -770,6 +794,20 @@ LIST_STEPS = """const lb=document.getElementById('cm-open'),lsOpen=()=>document.
   const p0=at();log.closed0=!lsOpen();(hit(p0)||lb).click();await sleep(400);
   log.opened=lsOpen();log.same_place=JSON.stringify(at())===JSON.stringify(p0);log.label=lb.innerText.trim();
   const h=hit(p0);log.on_top=!!h;if(h)h.click();await sleep(400);log.closed=!lsOpen();"""
+
+
+def test_ai_questions_have_no_edit_button(copy_full):
+    """AI の問い（事前のコメント）は読む人の文ではないので、選んでも「直す」を出さない（「消す」は出す）。読む人のコメントには両方"""
+    sys.path.insert(0, str(SCRIPTS))
+    import livelib
+    html = copy_full["html"]
+    livelib.set_page_mode(html, livelib.FILE_MODE)
+    log = run_page(html, """await sleep(300);if(!document.body.classList.contains('list-open'))document.getElementById('cm-open').click();await sleep(300);
+  const acts=()=>[...document.querySelectorAll('#list .it')].map(e=>(e.querySelector('.tag.ai')?'ai:':'me:')+[...e.querySelectorAll(':scope > .act button')].map(b=>b.textContent).join('/'));
+  log.ai=acts();sel(0);await sleep(300);document.querySelector('#pop textarea').value='読む人';document.querySelector('#pop [data-a=save]').click();
+  await until(()=>acts().some(x=>x.startsWith('me:')));log.both=acts();""")
+    assert log["ai"] and all(x == "ai:消す" for x in log["ai"]), log
+    assert "me:直す/消す" in log["both"], log
 
 
 @pytest.mark.parametrize("size", ["375,800", "1280,800"])
