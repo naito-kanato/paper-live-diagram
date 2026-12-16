@@ -371,6 +371,7 @@ def test_port_and_storage_key_per_language(copy_built, tmp_path):
     ja = copy_built["work"]
     en = tmp_path / "en" / "_paper_work"
     shutil.copytree(ja, en)
+    (en / "live_id").unlink()           # 英語で頼み直した作業フォルダ（写した物でない）は、自分の印を作る
     st = json.loads((en / "settings.json").read_text(encoding="utf-8"))
     write_json(en / "settings.json", dict(st, request="en"))
     assert livelib.page_key(ja) == SHORT and livelib.page_key(en) == SHORT + ".en"
@@ -383,6 +384,30 @@ def test_port_and_storage_key_per_language(copy_built, tmp_path):
     assert livelib.todo_keys([{"id": "a", "n": 1, "replies": [{"id": "r", "n": 1}]}], {"#1": "x"}) == ["#1-1"]
 
 
+def test_work_id_is_a_stored_random_mark_not_the_place(tmp_path):
+    """作業フォルダの印は、作業フォルダの live_id から読む乱数で、場所の文字列から計算しない（HTML は公開されうる。場所には
+    ユーザー名や所属が入る）。はじめて要るときに1回だけ作り、あとは同じ値。丸ごと写せば同じ印。make=False は作らない"""
+    import hashlib
+    sys.path.insert(0, str(SCRIPTS))
+    import livelib
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir()
+    assert livelib.work_id(a, make=False) is None and not (a / "live_id").exists()
+    v = livelib.work_id(a)
+    assert re.fullmatch(r"[0-9a-f]{16}", v) and (a / "live_id").read_text(encoding="ascii").strip() == v
+    assert livelib.work_id(a) == v
+    place = str(a.resolve())
+    for s in (place, place.lower(), a.resolve().as_posix(), a.resolve().as_posix().lower()):
+        h = hashlib.md5(s.encode("utf-8")).hexdigest()
+        assert v[:10] != h[:10] and v != h[:16]
+    shutil.copytree(a, b)
+    assert livelib.work_id(b) == v                  # 写した作業フォルダは、同じ印（一緒に写した HTML がそのまま使える）
+    (a / "live_id").write_text("0123456789abcdef\n", encoding="ascii")
+    assert livelib.work_id(a) == "0123456789abcdef"  # 場所は同じでも、ファイルの値が印
+    (a / "live_id").unlink()
+    assert livelib.work_id(a) not in (v, "0123456789abcdef")
+
+
 def test_server_picks_this_work_folders_html(copy_built):
     """出力フォルダに、同じ論文の別の作業フォルダ（英語で頼んだ物）の HTML が並んでいても、それを出さない（前は論文の ID だけで
     探し、新しいほうを出した）。作業フォルダと一緒に写した HTML（印は写す前の場所のまま）は出す"""
@@ -393,6 +418,7 @@ def test_server_picks_this_work_folders_html(copy_built):
     assert live_server.find_html(ja, SHORT) == copy_built["html"]       # 写した HTML（印は写す前の場所）
     en = ja.parent / "_paper_work_en"
     shutil.copytree(ja, en)
+    (en / "live_id").unlink()
     st = json.loads((en / "settings.json").read_text(encoding="utf-8"))
     write_json(en / "settings.json", dict(st, request="en"))
     en_html = ja.parent / ("%s_text.html" % SHORT)

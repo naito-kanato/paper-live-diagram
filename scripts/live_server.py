@@ -116,8 +116,8 @@ class Live:
         return self._hw[1]
 
     def mine(self, q):
-        """求めが、この作業フォルダのページからか（?work= の印で照らす）。印は、いまの場所から作ったものか、出している HTML に
-        入っているもの（作ったあとで作業フォルダを動かした）。印の無い求め（前の版で作った HTML のページ）は、出している HTML にも
+        """求めが、この作業フォルダのページからか（?work= の印で照らす）。印は、作業フォルダの live_id か、出している HTML に
+        入っているもの（--html で渡した HTML など）。印の無い求め（前の版で作った HTML のページ）は、出している HTML にも
         印が無いときだけ受ける"""
         w = (q.get("work") or [None])[0]
         hw = self.html_wid()
@@ -403,14 +403,14 @@ class Server6(Server):
 def find_html(work, doc, other=False):
     """作業フォルダの1つ上（出力フォルダ）から、この論文の HTML を探す（いちばん新しいもの）。
     この作業フォルダの印（DOC.work）の入った HTML を先に。無ければ、印の無い HTML（前の版で作った物）か、
-    隣の作業フォルダの物でない印の HTML（作業フォルダと HTML を一緒に写した物。印は写す前の場所のまま）。
+    隣の作業フォルダの物でない印の HTML（印のファイルを消したあとで作った作業フォルダの、前の HTML など）。
     隣の作業フォルダの印の HTML（同じ論文を別の言語で頼んだ物）は選ばない。other=True なら、その選ばなかった HTML を返す（知らせる用）"""
     work = Path(work).resolve()
     mark = ("const DOC=" + json.dumps({"id": doc}, ensure_ascii=False)[:-1]).encode("utf-8")
     wid = livelib.work_id(work)
     near = set()                    # 隣の作業フォルダ（paper.json のあるフォルダ）の印
     try:
-        near = {livelib.work_id(d) for d in work.parent.iterdir() if d.is_dir() and d != work and (d / "paper.json").exists()}
+        near = {livelib.work_id(d, make=False) for d in work.parent.iterdir() if d.is_dir() and d != work and (d / "paper.json").exists()} - {None}
     except OSError:
         pass
     own, rest, others = [], [], []

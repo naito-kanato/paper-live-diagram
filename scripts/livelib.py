@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import threading
 import time
 import zlib
@@ -42,11 +43,38 @@ def page_key(work):
     return doc if req == lang.DEFAULT_REQUEST else "%s.%s" % (doc, req)
 
 
-def work_id(work):
-    """作業フォルダの印（場所から作る）。build_html.py がページに入れ（DOC.work）、ページがライブのサーバーに送り、サーバーが
-    自分の作業フォルダの印と照らす。違うページ（同じ番地で前に動いていた、別の作業フォルダのライブのタブ）からの保存・読み出しは断る。
-    論文の ID・言語が同じ写し（試しの作業フォルダ）とも分かれる。ライブのページのブラウザの保存の鍵にも入れる"""
-    return hashlib.md5(str(Path(work).resolve()).lower().encode("utf-8")).hexdigest()[:10]
+ID_NAME = "live_id"
+ID_RE = re.compile(r"[0-9a-f]{16}")
+
+
+def work_id(work, make=True):
+    """作業フォルダの印：作業フォルダの live_id に置いた乱数（はじめて要るときに1回だけ作る。make=False なら、無ければ None）。
+    場所からは作らない（HTML は公開されうる。場所にはユーザー名や所属が入り、場所から作った値は、場所の候補を当てれば確かめられる）。
+    build_html.py がページに入れ（DOC.work）、ページがライブのサーバーに送り、サーバーが自分の作業フォルダの印と照らす。
+    違うページ（同じ番地で前に動いていた、別の作業フォルダのライブのタブ）からの保存・読み出しは断る。ライブのページのブラウザの
+    保存の鍵にも入れる。作業フォルダを丸ごと写すと、印も一緒に写る（写した HTML もそのまま使える）"""
+    p = Path(work) / ID_NAME
+    for _ in range(2):
+        try:
+            v = p.read_text(encoding="ascii").strip()
+            if ID_RE.fullmatch(v):
+                return v
+        except (OSError, UnicodeDecodeError):
+            pass
+        if not make or not Path(work).is_dir():
+            return None
+        try:
+            with open(p, "x", encoding="ascii", newline="\n") as f:    # 2つが同時に作っても、先に作ったほうの印になる
+                f.write(secrets.token_hex(8) + "\n")
+        except FileExistsError:
+            continue
+        except OSError:
+            return None
+    try:
+        v = p.read_text(encoding="ascii").strip()
+    except (OSError, UnicodeDecodeError):
+        return None
+    return v if ID_RE.fullmatch(v) else None
 
 
 def default_port(work):
