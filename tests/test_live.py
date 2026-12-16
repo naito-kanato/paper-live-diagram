@@ -588,6 +588,7 @@ def test_file_page_is_read_only_and_moves_to_live():
     assert "location.replace(url+location.hash)" in t and "コメントを書くには、AI に「ライブで開いて」と頼んでください" in t
     assert "body.ro #cm-export,body.ro #cm-more,body.ro #cm-extra" in t and "body.live:not(.save-bad) #cm-export" in t
     assert "xt.prepend(ex)" not in t
+    assert "(RO?esc('まだコメントはありません。'+RO_MSG)" in t      # コメントの無い一覧も、書き方でなく「ライブで開いて」の案内
     table = json.loads((ASSETS / "ui_en.json").read_text(encoding="utf-8"))
     assert table["このページは読むだけです。コメントを書くには、AI に「ライブで開いて」と頼んでください。"].startswith("This page is read only")
 

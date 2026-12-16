@@ -1120,7 +1120,8 @@ const SEED=%%SEED%%;   /* ページに入れたコメント（ライブの live.
   const aiTag=c=>c.by==='ai'?'<span class="tag ai" title="AI が、読む人がつまずきそうな所に先に入れた問い">'+(c.root?'AI の問い・根':'AI の問い')+'</span>':'';
   const ofHtml=of=>esc(of).replace(/^#(\d+)(?:-(\d+))?/,(m,a,b)=>'<a class="rf" data-ref="'+a+(b?'-'+b:'')+'" title="このコメントへ行く（一覧の ← で戻る）">'+m+'</a>');
   function renderList(){const box=$('#list-items'),st=box.scrollTop;
-    if(!C.length){box.innerHTML='<p class="empty">まだコメントがありません。「コメント」ボタン（C キー）でコメントモードにして、本文の文を選んでください。段落の右の「＋」で段落全体にも付けられます。</p>';return}
+    /* 読むだけのページ（RO）は、コメントモードにできないので、書き方ではなく「ライブで開いて」の案内を出す */
+    if(!C.length){box.innerHTML='<p class="empty">'+(RO?esc('まだコメントはありません。'+RO_MSG):'まだコメントがありません。「コメント」ボタン（C キー）でコメントモードにして、本文の文を選んでください。段落の右の「＋」で段落全体にも付けられます。')+'</p>';return}
     /* 「未読の答え」の印は、ひと続きの頭に1つ（追加のコメントには付けない）。「未回答」は、答えのないコメントごと */
     const NW={};C.forEach(c=>{NW[c.id]=newOf(c)});
     /* 回答中＝AI が拾ったコメント。AI がライブに付いていて（LIVE.attend）、ほかに書きかけの答えがないときは、届いたばかりのコメントも回答中と出す
