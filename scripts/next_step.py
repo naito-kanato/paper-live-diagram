@@ -61,7 +61,7 @@ def download_export(doc: str, downloads: Path, after: float):
     if not downloads.is_dir():
         return None
     for p in sorted(downloads.glob("*.json"), key=_mtime, reverse=True):
-        if ("コメント" in p.name or "comment" in p.name.lower()) and p.stat().st_mtime > after:
+        if ("コメント" in p.name or "comment" in p.name.lower()) and not livelib.DL_RE.match(p.name) and p.stat().st_mtime > after:   # ファイルで書ける形の保存は live_wait.py が写す
             if livelib.valid_export(livelib.read_json(p), doc):
                 return p
     return None
@@ -206,7 +206,7 @@ def plan(st):
         rows.append(("⚠", "ダウンロードに新しい書き出し：%s" % st["download"].name))
         return rows, ("python %s/scripts/comments_read.py %s で拾って答える" % (S, w), "guide.py answers")
     deliver = ("渡す：python %s/scripts/check_done.py %s → %s →「完成品ができました」と伝える（番地と HTML のパス）。"
-               "伝えてから、回答の担当に【並行して頼む】（guide.py 回答の担当。答えの文と図をメインの会話に入れない）" % (S, w, "ライブのサーバーを始める" if live else "HTML のパスと使い方"))
+               "伝えてから、回答の担当に【並行して頼む】（guide.py 回答の担当。答えの文と図をメインの会話に入れない）" % (S, w, "ライブのサーバーを始める" if live else "live_server.py %s --no-live でファイルで書ける形にして、HTML のパスと使い方" % w))
     if live and not st["live"] and not st["todo_user"]:      # 読む人のコメントがあれば、もう渡してある
         if st["todo_ai"]:
             rows.append(("□", "事前のコメント %d 件：渡したあとで答える" % len(st["todo_ai"])))
@@ -258,7 +258,7 @@ def start(work, request, level, file_mode):
     print("  - 読む人の詳しさ：%s（%s。事前のコメントの穴を、この人の目で探す）" % (p["level"], lang.LEVEL_MEANING[p["level"]]))
     print("  - 事前のコメント：HTML ができたら、読む人がつまずきそうな所（根の問いを必ず含む）に AI が先にコメントを入れ、渡したあとで答える")
     print("  - 渡し方：%s" % ("ライブ（番地と HTML のパス。開いたページに答えがそのまま出る）" if p["delivery"] == "live"
-                          else "ファイル（HTML のパス。答えは作り直した HTML に入る）"))
+                          else "ファイル（--no-live で作った書ける形の HTML のパス。ダウンロードの中の専用フォルダが窓口。答えは開いたページにも、作り直した HTML にも入る）"))
     print("  - HTML：<出力フォルダ>/%s" % lang.html_name(short, p))
 
 

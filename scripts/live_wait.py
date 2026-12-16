@@ -74,6 +74,13 @@ def main():
         print("ライブの印を消しました（このあとのコメントは「未回答」と出る）")
         return
     doc = livelib.doc_id(work)
+    # ファイルで書ける形（ライブが立たないとき）：サーバーは無い。窓口（ダウンロードの専用フォルダ）のコメントを正本へ重ねて待つ
+    import live_server
+    html = live_server.find_html(work, doc)
+    fmode = bool(html) and livelib.page_mode(html) == livelib.FILE_MODE
+    if fmode:
+        a.no_server = True
+        livelib.dl_folder()     # HTML が選ぶ専用のフォルダ（--no-live で作ったはず。消されていても作り直す）
     port = a.port or livelib.default_port(work)
     lp = livelib.live_path(work)
     ap_ = work / "answers.json"
@@ -84,7 +91,21 @@ def main():
 
     t0 = time.monotonic()
     seen, todo, checked, bad_since = None, [], time.monotonic(), None
+    pulled, told = 0.0, set()
+    win = bool(html) and (fmode or not alive(port, doc, work))
     while True:
+        # サーバーが動いていないとき（ファイルで書ける形・--no-server）は、ここで窓口と正本を合わせる（動いていれば、サーバーがする）
+        if win and time.monotonic() - pulled > 2:
+            pulled = time.monotonic()
+            try:
+                for m in live_server.sync_window(work, doc, html):
+                    if m not in told:
+                        print(m)
+                        sys.stdout.flush()
+                    if m == livelib.WINDOW_MISSING:
+                        told.add(m)
+            except livelib.Unreadable:      # 正本が読めない：下が言って止まる
+                pass
         key = (stat_key(lp), stat_key(ap_))
         if key != seen:
             try:

@@ -11,7 +11,7 @@
 
 --detach の記録は 作業フォルダ/live_server.log（サーバーの出力）と live_server.json（プロセスの番号・ポート）。
 
-読み手は、始まりに出る番地（http://localhost:ポート/）をブラウザで開く。ファイルをじかに開いたページ（file://）は、今までどおり。
+読み手は、始まりに出る番地（http://localhost:ポート/）をブラウザで開く。ファイルで開いたページ（file://）は読むだけ（--no-live で作った形だけ、ダウンロードの中の専用フォルダを窓口にして書ける）。
 
 すること（この PC の中だけ。外からはつながらない）:
     /                     HTML（build_html.py で作ったもの。開くたびに、いまのファイルを出す）
@@ -24,11 +24,17 @@
     comments は 421）。同じ番地で前に動いていた、別の作業フォルダのライブのタブが、コメントを混ぜないように
     /live/ans/名前        答えの図（ans/名前.png・ans/名前.js）
     /live/jsfig.js        動かせる図の部品（assets/jsfig.js）
+    /live/ping.png        ファイルで開いたページ（読むだけ）の問い合わせ：?work= の印がこのサーバーの作業フォルダの印なら小さな画像、
+                          違えば 404。ページは画像を1枚読むだけで、このページのライブが動いているかを知り、動いていればライブの番地へ移る。
+                          答えるのは「このページのサーバーか」だけ（コメント・作業フォルダの場所は返さない。印は乱数なので、ほかのサイトは当てられない）
 
 答えは answers.json の1つだけ（ライブ用の別の置き場は作らない）。answers_add.py で足すと、ページに出る。
 区切りで build_html.py を走らせると、ライブで足した分も HTML に入る。
+コメント（まだ答えていない分も）は、保存が HTML_QUIET 秒とだえたら、HTML のコメントの欄（SEED）に入れる（止めるときも）。
+ファイルで開いた読むだけのページが、コメントを全部出せるように（答えは build_html.py の作り直しで入る）。
 """
 import argparse
+import base64
 import hashlib
 import json
 import os
@@ -58,6 +64,14 @@ MIME = {".png": "image/png", ".gif": "image/gif", ".jpg": "image/jpeg", ".jpeg":
         ".js": "text/javascript; charset=utf-8"}
 WAIT_MAX = 20.0      # 状態が変わるのを待つ長さ（秒）
 TICK = 0.25          # ファイルを見に行く間隔（秒）
+# HTML にコメントを入れるのは、コメントの保存がこれだけとだえてから（秒）。書くたびに入れない：HTML は図を埋めこんだ数 MB の
+# ファイルで、OneDrive などの同期は書き換えのたびに丸ごと送り直す。読みながら続けて書くあいだは待ち、ひと区切り（1分の静けさ）で
+# 1回にまとめる。続けて書き続けても HTML_MAX 秒で1回は入れ、止めるときにも入れる（入れ残さない）
+HTML_QUIET = 60.0
+HTML_MAX = 600.0
+SEED_HEAD = "const SEED="
+PING_PNG = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c63606060"
+                         "60000000050001a5f645400000000049454e44ae426082")   # 1×1 の透明な画像
 # 受けるコメントの大きさの上限。コメントの文は小さいが、動かせる図を囲んだ追加のコメントは、その図の絵
 # （幅 960px の WebP。1枚 数十〜100 KB 程度）を持つので、数 MB では足りないことがある。数百枚分を上限にする
 POST_MAX = 32 * 1024 * 1024
@@ -98,9 +112,13 @@ class Live:
         self._snap = (None, None)
         self.wait_t = 0.0       # 待ち受け（live_wait.py）が最後に知らせてきた時刻
         self.bad = set()        # あるのに読めないファイルの名前（サーバーの出力と、ページの「ライブ」の行に出す）
+        self.win_sig = None     # 窓口（ダウンロードの専用フォルダ）へ最後に写した状態の指紋
         self.outside = set()    # answers.json の図のうち、ans/ の外を指すもの（出さない。サーバーの出力に1回だけ）
         self.wid = livelib.work_id(self.work)
         self._hw = (None, None)  # 出している HTML の時刻と大きさ → その HTML に入っている作業フォルダの印
+        self.page_t = (0.0, 0.0)  # HTML にまだ入れていないコメントの保存（最初の時刻, 最後の時刻）。(0, 0) なら無し
+        self.page_lock = threading.Lock()
+        self._own = (None, 0)    # このサーバーがコメントを入れたあとの HTML の時刻と大きさ → ページに伝える HTML の時刻（入れる前の）
 
     def html_wid(self):
         """出している HTML に入っている作業フォルダの印（DOC.work。前の版で作った HTML には無いので None）"""
@@ -220,9 +238,8 @@ class Live:
                 files[f] = info
             # 前の作り直しのあとで足した・直した答え（ページの「今回の回答」に出す）
             fresh = [k for k, v in (answers or {}).items() if (log.get(k) or {}).get("fp") != livelib.ans_fp(v)]
-            hk = stat_key(self.html)
             snap = {"live": 1, "doc": self.doc, "v": sig, "cv": self.cv(), "answers": answers, "files": files,
-                    "fresh": fresh, "html": hk[0] // 1000000 if hk else 0,
+                    "fresh": fresh, "html": self.html_t(),
                     "attend": self.attend(), "unreadable": sorted(self.bad),
                     "working": livelib.read_working(self.work)}      # AI がいま答えを書いているコメント（ページに「回答中」と出す）
             self._snap = (sig, snap)
@@ -256,7 +273,143 @@ class Live:
             if base is not None and base != self.cv():
                 raise Stale(self.cv())
             livelib.write_atomic(self.live_path, json.dumps(d, ensure_ascii=False, indent=1))
+            now = time.time()
+            self.page_t = (self.page_t[0] or now, now)
             return self.cv()
+
+    def html_t(self):
+        """ページに伝える HTML の時刻（作り直しの知らせ用）。このサーバーがコメントを入れただけの書き換えは、作り直しと数えない"""
+        hk = stat_key(self.html)
+        if not hk:
+            return 0
+        return self._own[1] if hk == self._own[0] else hk[0] // 1000000
+
+    def write_page(self):
+        """保存してあるコメント（live.json）を、HTML のコメントの欄（const SEED=…;）に入れる（seed_put）。ファイルで開いても全部見えるように。
+        live.json が無い・読めない・HTML に欄が無ければ書かない（読めなければ False：あとでやり直す）"""
+        with self.page_lock:
+            try:
+                d = self.comments()
+            except livelib.Unreadable:
+                return False
+            if d is None:
+                return True
+            shown = self.html_t()
+            r = seed_put(self.html, d)
+            if r:
+                self._own = (stat_key(self.html), shown)
+            return r is not None
+
+    def window_tick(self):
+        """窓口（ダウンロードの専用フォルダ。ライブが立たなかった日に HTML が書いた所）と正本（作業フォルダ）を合わせる。
+        始めと、page_writer が数秒おきに呼ぶ。窓口のコメント（<頭>.comments.json）を正本へ重ね（2つのタブと同じ決まり。鍵の中で、
+        ページの保存と混ぜない）、正本・答えが変わったら、窓口のフォルダがあれば <頭>.answers.json を書き直す（無ければ何もしない）"""
+        wid = livelib.work_id(self.work)
+        try:
+            with self.lock:
+                got = livelib.window_comments(wid, lambda d: livelib.valid_export(d, self.doc) and d.get("work") == wid)
+                if got and livelib.merge_store(self.work, got[2], lambda d: livelib.valid_export(d, self.doc), ans_top(self.work)):
+                    now = time.time()
+                    self.page_t = (self.page_t[0] or now, now)      # HTML の写しも、少し間を置いて書き直す
+                    print("窓口の %s を、正本に重ねた" % got[1].name, flush=True)
+            sig = self.sig()
+            if sig != self.win_sig and livelib.push_window(livelib.dl_base(self.html), window_payload(self.work, self.doc, self.html)):
+                self.win_sig = sig
+        except (livelib.Unreadable, OSError):       # 読めない・書けない：次の回にもう一度
+            pass
+
+    def flush_page(self, force=False):
+        """コメントの保存がとだえて HTML_QUIET 秒（か、最初から HTML_MAX 秒）たったら、HTML に入れる。force なら今すぐ（止めるとき）"""
+        t0, t1 = self.page_t
+        now = time.time()
+        if not t1 or not (force or now - t1 >= HTML_QUIET or now - t0 >= HTML_MAX):
+            return
+        self.page_t = (0.0, 0.0)
+        if not self.write_page():
+            self.page_t = (t0, now)       # 読めなかった：あとでもう一度
+
+
+def seed_put(html, d):
+    """コメント d（live.json の中身）を、HTML のコメントの欄（const SEED=…;）に入れる。同じなら書かない。書き換えは原子的。
+    書いたら True・同じ・欄が無ければ False・HTML が読めなければ None"""
+    try:
+        t = Path(html).read_text(encoding="utf-8")
+    except OSError:
+        return None
+    i = t.find("\n" + SEED_HEAD)
+    if i < 0:
+        return False
+    i += 1 + len(SEED_HEAD)
+    try:
+        _, j = json.JSONDecoder().raw_decode(t, i)
+    except ValueError:
+        return False
+    seed = [{k: v for k, v in c.items() if k not in ("page", "lost")} for c in d.get("comments") or [] if isinstance(c, dict) and c.get("id")]
+    new = json.dumps(seed, ensure_ascii=False).replace("</", "<\\/")
+    if t[i:j] == new:
+        return False
+    livelib.write_atomic(html, t[:i] + new + t[j:])
+    return True
+
+
+def ans_top(work):
+    """答えの欄の番号の上限（ページの ANS_MAXN と同じ：answers.json のキー "#3" の番号のいちばん大きいもの）。重ねるときの番号の下限"""
+    a = livelib.read_json(Path(work) / "answers.json", {})
+    return max([int(m.group(1)) for k in (a if isinstance(a, dict) else {}) for m in [re.match(r"^#(\d+)", k)] if m] or [0])
+
+
+def window_payload(work, doc, html):
+    """窓口の answers ファイルの中身：答え（answers.json）・この HTML を作ったあとに描いた答えの図（data URL・動かせる図はスクリプトの文）・
+    正本のコメントの写しと消した印・作業フォルダの印。ページは、ライブの /live/state と同じように答えを出す"""
+    work = Path(work)
+    answers = livelib.load_json(work / "answers.json", {})
+    answers = answers if isinstance(answers, dict) else {}
+    lv = livelib.load_json(livelib.live_path(work), {})
+    lv = lv if livelib.valid_export(lv, doc) else {}
+    try:
+        built = json.loads(livelib.DOC_RE.search(Path(html).read_text(encoding="utf-8")).group(1).replace("<\\/", "</")).get("built") or 0
+    except (OSError, AttributeError, ValueError):
+        built = 0
+    figs, js = {}, False
+    for v in answers.values():
+        for f in ((v.get("fig"), v.get("js")) if isinstance(v, dict) else ()):
+            p = livelib.ans_file(work, f) if f else None
+            k = stat_key(p) if p else None
+            if not k or f in figs or k[0] // 1000000000 < built:
+                continue
+            t = k[0] // 1000000
+            if f.endswith(".js"):
+                figs[f] = {"t": t, "js": p.read_text(encoding="utf-8")}
+                js = True
+                continue
+            mime = {".png": "image/png", ".svg": "image/svg+xml", ".gif": "image/gif", ".jpg": "image/jpeg", ".jpeg": "image/jpeg"}.get(p.suffix.lower(), "application/octet-stream")
+            figs[f] = {"t": t, "data": "data:%s;base64,%s" % (mime, base64.b64encode(p.read_bytes()).decode("ascii"))}
+            wh = png_size(p)
+            if wh:
+                figs[f]["w"], figs[f]["h"] = wh
+    out = {"format": "paper-window", "doc": doc, "work": livelib.work_id(work), "answers": answers, "figs": figs,
+           "comments": lv.get("comments") or [], "deleted": lv.get("deleted") or []}
+    if js:
+        out["jsfig"] = LIB.read_text(encoding="utf-8")
+    return out
+
+
+def sync_window(work, doc, html, pull=True):
+    """窓口（ダウンロードの専用フォルダ）と正本（作業フォルダ）を合わせる。サーバーが動いていないとき（live_wait.py・answers_add.py・
+    comments_read.py）に呼ぶ（動いているときは、サーバーが同じことを自分の鍵の中でする）。
+    pull：窓口のコメントを正本へ重ね、変わったら HTML のコメントの欄も書き直す（HTML の写しを最新に。OneDrive でほかの所から開いても見える）。
+    そのあと、窓口のフォルダがあれば <頭>.answers.json を書き直す。知らせの文の list を返す（無いフォルダを言うのは、ファイルで書ける形のときだけ）"""
+    msgs = []
+    wid = livelib.work_id(work)
+    if pull:
+        got = livelib.window_comments(wid, lambda d: livelib.valid_export(d, doc) and d.get("work") == wid)
+        if got and livelib.merge_store(work, got[2], lambda d: livelib.valid_export(d, doc), ans_top(work)):
+            msgs.append("窓口の %s を、正本（%s）に重ねた" % (got[1].name, livelib.live_path(work)))
+            if html:
+                seed_put(html, livelib.load_json(livelib.live_path(work), {}))
+    if html and livelib.push_window(livelib.dl_base(html), window_payload(work, doc, html)) is None and livelib.page_mode(html) == livelib.FILE_MODE:
+        msgs.append(livelib.WINDOW_MISSING)
+    return msgs
 
 
 class Stale(Exception):
@@ -331,6 +484,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, {"cv": live.cv(), "data": live.comments()})
             except livelib.Unreadable:
                 return self.reply(503, {"error": "%s が読めません" % livelib.LIVE_NAME})
+        if path == "/live/ping.png":    # ファイルで開いたページの問い合わせ：このページのサーバーか、だけを答える
+            w = (q.get("work") or [""])[0]
+            if livelib.ID_RE.fullmatch(w) and w in (live.wid, live.html_wid()):
+                return self.reply(200, PING_PNG, "image/png")
+            return self.reply(404, b"", "text/plain; charset=utf-8")
         if path == "/live/jsfig.js":
             return self.reply(200, LIB.read_bytes(), MIME[".js"])
         if path.startswith("/live/ans/"):
@@ -512,6 +670,43 @@ def detach(a, work, doc, port):
     return 0
 
 
+def no_live(a, work, doc):
+    """ライブが立たないとき：HTML を「ファイルで開いても書ける形」にする。サーバーは立てない。
+    窓口＝ダウンロードの中の専用のフォルダ（livelib.dl_folder。ここで作る）。HTML はそこへコメントを決まった名前で保存し（Chrome・Edge は
+    最初の保存でフォルダを選ばせて、以後は自動で上書き。Firefox・Safari は「書き出し」）、スクリプトが書く答えのファイルを数秒おきに読む。
+    正本は作業フォルダの comments/live.json。live_wait.py が、中身の印がこの作業フォルダのものだけを正本へ重ねる"""
+    html = Path(a.html) if a.html else find_html(work, doc)
+    if not html or not html.exists():
+        sys.exit("この論文（%s）の、この作業フォルダの HTML が見つかりません。先に build_html.py で作るか、--html で場所を指定する。" % doc)
+    if '"mode": ' not in html.read_text(encoding="utf-8", errors="replace"):
+        sys.exit("%s は、ファイルで書ける形に対応する前の build_html.py で作った HTML。build_html.py で作り直してから、もう一度" % html.name)
+    wid = livelib.work_id(work)
+    changed = livelib.set_page_mode(html, livelib.FILE_MODE)
+    print(("HTML を、ファイルで開いても書ける形にした" if changed else "HTML は、もうファイルで書ける形") + ": %s" % html)
+    base = livelib.dl_base(html)
+    print("  窓口（いま作った専用のフォルダ。この PC の中だけ）: %s" % livelib.dl_folder())
+    print("    HTML が書く: %s.comments.json（最初にコメントを保存したとき、HTML が案内を出してこのフォルダを選ばせる。"
+          "Firefox・Safari は「書き出し」でダウンロードの直下へ）" % base)
+    print("    スクリプトが書く: %s.answers.json（答えと正本のコメントの写し。HTML が数秒おきに読む）" % base)
+    for m in sync_window(work, doc, html):
+        print("  " + m)
+    print('  待つ: python "%s" "%s"（窓口のコメントを正本へ重ねて、今回答えるコメントを出す。答えは answers_add.py で入れると、開いた HTML に出る）'
+          % (Path(__file__).with_name("live_wait.py"), Path(a.work).as_posix()))
+    return 0
+
+
+def flush_on_stop(a, work, doc):
+    """止めたあと、保存してあるコメントを HTML に入れる（サーバーは止めるときにも入れるが、Windows では止め方がプロセスを
+    じかに終わらせるので、サーバーの後始末が走らない。ここで同じ関数を使って入れる）"""
+    html = Path(a.html) if a.html else find_html(work, doc)
+    if not html or not html.exists():
+        return
+    try:
+        Live(work, doc, html).write_page()
+    except Exception as e:      # 入れられなくても、止めるのは済んでいる。次にライブを始めたとき・build_html.py で入る
+        print("！HTML にコメントを入れられなかった: %s（次にライブを始めたときに入る）" % e)
+
+
 def stop(a, work, doc):
     """動いているライブを止める。番地に聞いて、この作業フォルダのサーバーだと確かめてから止める"""
     ports = [a.port] if a.port else []
@@ -537,6 +732,7 @@ def stop(a, work, doc):
         except OSError:
             pass
         print("ライブを止めました（http://localhost:%d/・プロセス %d）" % (port, pid))
+        flush_on_stop(a, work, doc)
         return 0
     print("この作業フォルダのライブは動いていません")
     return 0
@@ -549,6 +745,8 @@ def main():
     ap.add_argument("--port", type=int, help="ポート（既定は、論文ごとに決まった番号）")
     ap.add_argument("--detach", action="store_true", help="自分を切り離して起動し、番地を出してすぐ戻る")
     ap.add_argument("--stop", action="store_true", help="動いているライブを止める")
+    ap.add_argument("--no-live", action="store_true",
+                    help="ライブが立たないとき：サーバーは立てず、HTML を「ファイルで開いても書ける形」にする（ライブを始めると元に戻る）")
     a = ap.parse_args()
     work = Path(a.work)
     if not (work / "paper.json").exists():
@@ -556,6 +754,8 @@ def main():
     doc = livelib.doc_id(work)
     if a.stop:
         sys.exit(stop(a, work, doc))
+    if a.no_live:
+        sys.exit(no_live(a, work, doc))
     port = a.port or livelib.default_port(work)
     if a.detach:
         sys.exit(detach(a, work, doc, port))
@@ -571,6 +771,9 @@ def main():
         other = None if a.html else find_html(work, doc, other=True)
         sys.exit("この論文（%s）の、この作業フォルダの HTML が見つかりません。先に build_html.py で作るか、--html で場所を指定する。%s"
                  % (doc, "（隣の作業フォルダ（同じ論文の別の言語など）の HTML ならある：%s。そちらは使わない）" % other.name if other else ""))
+
+    if livelib.page_mode(html) == livelib.FILE_MODE and livelib.set_page_mode(html, ""):
+        print("HTML を、ふつうの形（ライブで書き、ファイルで開くと読むだけ）に戻した: %s" % html.name)
 
     # はじめてのとき：いちばん新しい書き出しを、ライブのコメントの出発点にする
     lp = livelib.live_path(work)
@@ -601,6 +804,17 @@ def main():
         s.origins = {"http://" + n for n in names}
     for s in servers[1:]:
         threading.Thread(target=s.serve_forever, daemon=True).start()
+    halt = threading.Event()
+    now = time.time()
+    live.page_t = (now - HTML_MAX, now - HTML_QUIET)     # 始めに1回、live.json と HTML を合わせる（同じなら書かない）
+
+    live.window_tick()      # 始めに1回、窓口のコメントを正本へ重ねる
+
+    def page_writer():
+        while not halt.wait(2.0):
+            live.window_tick()
+            live.flush_page()
+    threading.Thread(target=page_writer, daemon=True).start()
 
     try:
         cs = (live.comments() or {}).get("comments") or []
@@ -631,6 +845,8 @@ def main():
     except KeyboardInterrupt:
         print("止めました")
     finally:
+        halt.set()
+        live.flush_page(force=True)      # 入れ残さない
         for s in servers[1:]:       # 別のスレッドで動いている IPv6 の側は、止めてから閉じる
             s.shutdown()
         for s in servers:

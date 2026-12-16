@@ -122,7 +122,7 @@ def results(work, downloads=None, live=True):
     if st["live"]:
         res.append(("✔", "ライブ", "動いている %s" % st["live"]))
     else:
-        res.append(("⚠", "ライブ", "動いていない（渡すときに始める：guide.py steps 6。立たなければ書き出しの流れ）"))
+        res.append(("⚠", "ライブ", "動いていない（渡すときに始める：guide.py steps 6。立たなければ live_server.py --no-live でファイルで書ける形）"))
     return st, res
 
 

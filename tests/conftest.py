@@ -19,6 +19,12 @@ ASSETS = ROOT / "assets"
 SHORT = "Example2024_pendulum"
 
 
+@pytest.fixture(autouse=True)
+def no_real_downloads(tmp_path_factory, monkeypatch):
+    """ライブが立たないときの窓口（ダウンロードの専用フォルダ）を、一時フォルダに向ける。手元のダウンロードに作らない・読まない"""
+    monkeypatch.setenv("LIVE_DOWNLOADS", str(tmp_path_factory.mktemp("downloads")))
+
+
 def run(script, *args, check=True, timeout=180, env=None, cwd=None):
     """scripts/ のスクリプト（または、そのパス）を走らせ、出力を UTF-8 の文字列で返す"""
     path = Path(script) if Path(script).is_absolute() else SCRIPTS / script

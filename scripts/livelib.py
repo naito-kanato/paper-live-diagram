@@ -15,6 +15,7 @@ import json
 import os
 import re
 import secrets
+import sys
 import threading
 import time
 import zlib
@@ -77,10 +78,249 @@ def work_id(work, make=True):
     return v if ID_RE.fullmatch(v) else None
 
 
-def default_port(work):
-    """作業フォルダごとに決まったポート（8700〜8899。ページの鍵から）。毎回同じ番地になるので、ブラウザが覚えた表示の設定がそのまま使える。
-    200 の番号なので、別の論文と重なることはある（重なれば、あとから始めたほうが --port で別の番号にするよう言う）"""
-    return 8700 + zlib.crc32(page_key(work).encode("utf-8")) % 200
+PORT0, PORTS = 8700, 200
+SKILL = "paper-live-diagram"
+DL_SUB = SKILL + "-comments"
+DL_RE = re.compile(r"^" + re.escape(DL_SUB) + r"_.+_([0-9a-f]{8})\.(comments|answers)(?: ?\(\d+\))?\.json$")   # 「(1)」は、ブラウザが同じ名前を避けて付ける
+DL_BAD = re.compile(r'[\\/:*?"<>|\s]+')       # ページが保存する専用のフォルダ（ダウンロードの中。ダウンロード全体の許可を出させないため）
+
+
+def downloads_dir():
+    """OS の既定のダウンロードのフォルダ（Windows は既知フォルダの API。取れなければ ~/Downloads）。
+    環境変数 LIVE_DOWNLOADS があればそこ（テストが、使い手のダウンロードに触らないため）"""
+    if os.environ.get("LIVE_DOWNLOADS"):
+        return Path(os.environ["LIVE_DOWNLOADS"])
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            import uuid
+            from ctypes import wintypes
+
+            class GUID(ctypes.Structure):
+                _fields_ = [("d1", wintypes.DWORD), ("d2", wintypes.WORD), ("d3", wintypes.WORD), ("d4", ctypes.c_ubyte * 8)]
+            g = uuid.UUID("374DE290-123F-4565-9164-39C4925E467B")       # FOLDERID_Downloads
+            guid = GUID(g.fields[0], g.fields[1], g.fields[2], (ctypes.c_ubyte * 8)(*g.bytes[8:]))
+            out = ctypes.c_wchar_p()
+            if ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(guid), 0, None, ctypes.byref(out)) == 0:
+                try:
+                    return Path(out.value)
+                finally:
+                    ctypes.windll.ole32.CoTaskMemFree(out)
+        except Exception:   # noqa: BLE001
+            pass
+    return Path.home() / "Downloads"
+
+
+def dl_folder(make=True):
+    """窓口：ライブが立たないときにページとやりとりする専用のフォルダ <ダウンロード>/<スキル名>-comments（AI が先に作っておく）。
+    ダウンロード全体ではなくここを選ばせる：ファイルで開いたページは、ブラウザの中で保存の置き場（IndexedDB・許可）を分け合う
+    （Chromium・Chrome・Edge で確かめた）ので、全体の許可を残すと、あとで開いた別のローカルの HTML がダウンロードの中を読み書きできうる。
+    この PC の中だけ（OneDrive などでは同期されない）。正本は置き場で、ここは窓口"""
+    d = downloads_dir() / DL_SUB
+    if make:
+        d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def make_dl_base(doc, wid):
+    """窓口のファイルの決まった名前の頭：<DL_SUB>_<論文の名前（短く・ファイル名に使える字に）>_<作業フォルダの印の頭8桁>。
+    HTML が書くのは <頭>.comments.json、スクリプトが書くのは <頭>.answers.json。build_html.py が HTML に入れる（DOC.dl）"""
+    return "%s_%s_%s" % (DL_SUB, DL_BAD.sub("_", doc or "")[:24] or "paper", (wid or "0")[:8])
+
+
+def dl_base(html):
+    """HTML に入っている決まった名前の頭（DOC.dl）。無ければ DOC の id と work から作る"""
+    try:
+        d = json.loads(DOC_RE.search(Path(html).read_text(encoding="utf-8")).group(1).replace("<\\/", "</"))
+    except (OSError, AttributeError, ValueError):
+        d = {}
+    return d.get("dl") or make_dl_base(d.get("id"), d.get("work"))
+
+
+def _wrote(x):
+    return x.get("updated") or x.get("created") or ""
+
+
+def _merge_rs(a, b, dele):
+    out = [dict(r) for r in (a or []) if isinstance(r, dict) and r.get("id") not in dele]
+    for r in b or []:
+        if not isinstance(r, dict) or r.get("id") in dele:
+            continue
+        j = next((i for i, x in enumerate(out) if x.get("id") == r.get("id")), -1)
+        if j >= 0:
+            if _wrote(r) > _wrote(out[j]):
+                k = dict(r)
+                if "n" in out[j]:
+                    k["n"] = out[j]["n"]
+                else:
+                    k.pop("n", None)
+                out[j] = k
+            continue
+        k = dict(r)
+        if any(x.get("n") == k.get("n") for x in out):
+            k["n"] = max([x.get("n") or 0 for x in out], default=0) + 1
+        out.append(k)
+    return out
+
+
+def merge_comments(a, b, dele, top0=0):
+    """コメントを重ねる。ページの mergeC・mergeRs（2つのタブの決まり）と同じ：id の和・同じ id はあとで直した方
+    （updated・created）・消した印 dele の id は戻さない。a の番号を残し、b にだけあって番号がぶつかる分は、続きの番号にする。
+    top0：番号の下限（論文のページでは、答えの欄の番号）。テストが、ページの関数と同じ答えになることを確かめる"""
+    out, by = [], {}
+    for c in a or []:
+        if not isinstance(c, dict) or c.get("id") in dele:
+            continue
+        k = {x: v for x, v in c.items() if x != "lost"}
+        if isinstance(k.get("replies"), list):
+            k["replies"] = _merge_rs(k["replies"], [], dele)
+        out.append(k)
+        by[k.get("id")] = k
+    top = max([c.get("n") or 0 for c in out] + [top0])
+    for c in b or []:
+        if not isinstance(c, dict) or c.get("id") in dele:
+            continue
+        k = {x: v for x, v in c.items() if x != "lost"}
+        o = by.get(c.get("id"))
+        if o is None:
+            if any(x.get("n") == k.get("n") for x in out):
+                top += 1
+                k["n"] = top
+            else:
+                top = max(top, k.get("n") or 0)
+            if isinstance(k.get("replies"), list):
+                k["replies"] = _merge_rs(k["replies"], [], dele)
+            out.append(k)
+            by[k.get("id")] = k
+            continue
+        rs = _merge_rs(o.get("replies"), k.get("replies"), dele) \
+            if isinstance(o.get("replies"), list) or isinstance(k.get("replies"), list) else None
+        if _wrote(k) > _wrote(o):
+            n, had = o.get("n"), "n" in o
+            o.clear()
+            o.update(k)
+            if had:
+                o["n"] = n
+        if rs is not None:
+            o["replies"] = rs
+        else:
+            o.pop("replies", None)
+    return out
+
+
+def window_comments(wid, ok, dl=None):
+    """窓口のコメント：ページが書いたコメントのファイル（専用のフォルダ。Firefox・Safari の「書き出し」はダウンロードの直下に落ちるので、
+    直下はこの名前の形のファイルだけ開く）のうち、中身の印が wid で ok(中身) のもの、いちばん新しい (時刻, パス, 中身)。無ければ None。
+    ほかのファイルには触らない"""
+    if not wid or not ID_RE.fullmatch(wid):
+        return None
+    dl = Path(dl) if dl else downloads_dir()
+    best = None
+    for d in (dl / DL_SUB, dl):
+        try:
+            names = [p for p in d.iterdir() if (m := DL_RE.match(p.name)) and m.group(1) == wid[:8] and m.group(2) == "comments"]
+        except OSError:
+            continue
+        for p in names:
+            try:
+                t = p.stat().st_mtime
+                data = json.loads(p.read_text(encoding="utf-8"))
+            except (OSError, ValueError):       # 書きかけ・別の物：飛ばす（次に見るときに読む）
+                continue
+            if ok(data) and (best is None or t > best[0]):
+                best = (t, p, data)
+    return best
+
+
+def merge_store(work, data, ok, top0=0):
+    """窓口のコメント data を正本（live.json）に重ねる（merge_comments：2つのタブと同じ決まり。消した印は両方の和）。
+    変われば書いて True。live.json があるのに読めなければ Unreadable（書かない）"""
+    lp = live_path(work)
+    cur = load_json(lp, None)
+    cur = cur if ok(cur) else None
+    old = (cur or {}).get("comments") or []
+    dele0 = {x for x in (cur or {}).get("deleted") or [] if isinstance(x, str)}
+    dele = dele0 | {x for x in data.get("deleted") or [] if isinstance(x, str)}
+    merged = merge_comments(old, data.get("comments"), dele, top0)
+    if cur is not None and merged == old and dele == dele0:
+        return False
+    out = dict(cur) if cur is not None else {k: v for k, v in data.items() if k not in ("comments", "deleted")}
+    out["comments"] = merged
+    if dele:
+        out["deleted"] = sorted(dele)
+    else:
+        out.pop("deleted", None)
+    write_atomic(lp, json.dumps(out, ensure_ascii=False, indent=1))
+    return True
+
+
+def push_window(base, payload, dl=None):
+    """正本 → 窓口：答えと正本のコメントの写しを、窓口の <base>.answers.json に書く（スクリプトだけが書くファイル。ページが書くのは
+    <base>.comments.json：書く者ごとに分け、消し合わない）。同じなら書かない。書いた・同じなら True、窓口のフォルダが無ければ None"""
+    d = (Path(dl) if dl else downloads_dir()) / DL_SUB
+    if not d.is_dir():
+        return None
+    p = d / f"{base}.answers.json"
+    text = json.dumps(payload, ensure_ascii=False)
+    try:
+        if p.read_text(encoding="utf-8") == text:
+            return True
+    except OSError:
+        pass
+    write_atomic(p, text)
+    return True
+
+
+WINDOW_MISSING = (f"！窓口のフォルダ（ダウンロードの {DL_SUB}）が無いので、答えをページへ写せませんでした。"
+                  "正本（置き場）と HTML には入っています（ページを開き直すと見える）。"
+                  "live_server.py --no-live をもう一度走らせると、フォルダを作り直します")
+
+
+FILE_MODE = "file"
+DOC_RE = re.compile(r"^const DOC=(\{.*?\});[ \t]*$", re.M)
+
+
+def page_mode(html):
+    """HTML の形：FILE_MODE（ファイルで書ける形。ライブが立たないとき）か ""（ふつう：ライブで書き、ファイルで開くと読むだけ）"""
+    try:
+        m = DOC_RE.search(Path(html).read_text(encoding="utf-8", errors="replace"))
+        return (json.loads(m.group(1).replace("<\\/", "</")).get("mode") or "") if m else ""
+    except (OSError, ValueError):
+        return ""
+
+
+def set_page_mode(html, mode):
+    """HTML の形を切り替える（DOC の mode だけを書き換える。原子的）。変えたら True。DOC の無い HTML・同じなら False"""
+    t = Path(html).read_text(encoding="utf-8")
+    m = DOC_RE.search(t)
+    if not m:
+        return False
+    d = json.loads(m.group(1).replace("<\\/", "</"))
+    if (d.get("mode") or "") == mode:
+        return False
+    d["mode"] = mode
+    write_atomic(html, t[:m.start(1)] + json.dumps(d, ensure_ascii=False).replace("</", "<\\/") + t[m.end(1):])
+    return True
+
+
+def html_work_id(html):
+    """HTML に入っている作業フォルダの印（DOC.work。印の無い前の版の HTML・読めなければ None）"""
+    try:
+        m = re.search(rb'const DOC=\{[^\n]*?"work": "([0-9a-f]+)"', Path(html).read_bytes())
+    except OSError:
+        return None
+    return m.group(1).decode() if m else None
+
+
+def default_port(work, html=None):
+    """作業フォルダごとに決まったポート（8700〜8899）：作業フォルダの印（HTML に入っている印、無ければ live_id）の頭8桁から。
+    ファイルで開いたページも同じ計算（template.html の livePort）で、このページのサーバーの番地を知り、動いていればライブへ移る。
+    毎回同じ番地なので、ブラウザが覚えた表示の設定がそのまま使える。200 の番号なので、別の論文と重なることはある
+    （重なれば、あとから始めたほうが --port で別の番号にするよう言う）。印が作れなければ、ページの鍵から"""
+    wid = (html_work_id(html) if html is not None else None) or work_id(work)
+    if wid and ID_RE.fullmatch(wid):
+        return PORT0 + int(wid[:8], 16) % PORTS
+    return PORT0 + zlib.crc32(page_key(work).encode("utf-8")) % PORTS
 
 
 def live_path(work):

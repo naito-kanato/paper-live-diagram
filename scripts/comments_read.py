@@ -44,7 +44,7 @@ def main():
     ap = argparse.ArgumentParser(description="書き出したコメントを読む")
     ap.add_argument("work")
     ap.add_argument("--file")
-    ap.add_argument("--downloads", default=str(Path.home() / "Downloads"))
+    ap.add_argument("--downloads", default=str(livelib.downloads_dir()))
     ap.add_argument("--all", action="store_true", help="答え済みのものも全部出す（既定は、まだ答えていないものだけ）")
     ap.add_argument("--figs", action="store_true", help="これまでの答えに付けた図の一覧だけを出す")
     a = ap.parse_args()
@@ -60,6 +60,15 @@ def main():
     doc_id = livelib.doc_id(work)
     keep = work / "comments"
     keep.mkdir(exist_ok=True)
+    import live_server      # 窓口（ライブが立たないときの、ダウンロードの専用フォルダ）のコメントを、先に正本へ重ねる（サーバーが動いていなければ）
+    import live_wait
+    html = live_server.find_html(work, doc_id)
+    if html and not live_wait.alive(livelib.default_port(work), doc_id, work):
+        try:
+            for m in live_server.sync_window(work, doc_id, html):
+                print(m)
+        except livelib.Unreadable:
+            pass
 
     def valid(p):
         try:
@@ -75,7 +84,8 @@ def main():
         if not valid(src):
             sys.exit("このファイルは、この論文（%s）のコメントではありません: %s" % (doc_id, src))
     else:
-        cands = [p for p in Path(a.downloads).glob("*.json") if "コメント" in p.name or "comment" in p.name.lower()]
+        # ファイルで書ける形の HTML の保存（決まった名前）は移さない：live_wait.py が作業フォルダへ写す（元はダウンロードに残す）
+        cands = [p for p in Path(a.downloads).glob("*.json") if ("コメント" in p.name or "comment" in p.name.lower()) and not livelib.DL_RE.match(p.name)]
         cands = [p for p in sorted(cands, key=lambda p: p.stat().st_mtime, reverse=True) if valid(p)]
         if cands:
             src = cands[0]

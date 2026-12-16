@@ -221,6 +221,15 @@ def main():
     except OSError:
         live = False
     print("取りこみ: %s（全部で %d 件）" % (ans_path, len(answers)))
+    import live_server      # サーバーが動いていなければ、ここで窓口（ダウンロードの専用フォルダ）へ答えを写す（動いていれば、サーバーが写す）
+    import live_wait
+    doc = livelib.doc_id(work)
+    if not live_wait.alive(livelib.default_port(work), doc, work):
+        try:
+            for m in live_server.sync_window(work, doc, live_server.find_html(work, doc), pull=False):
+                print(m)
+        except (livelib.Unreadable, OSError):
+            pass
     # 取りこんだ answers_add.json は消す（中身は answers.json に入った。残すと、次の答えを書くときに前の答えが混ざる・
     # 取りこみ済みかが分からない）。--file で渡したファイル（ユーザーの物かもしれない）は消さない
     if not a.fig and not a.file:

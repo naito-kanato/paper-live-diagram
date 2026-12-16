@@ -8,9 +8,10 @@
 - 原文と訳を段落ごとに対にして埋め込み、左上のボタンで切り替える（訳すか・何語か・ページの表示の言語は lang.py。
   論文と依頼が同じ言語なら、本文だけ）
 - ページの表示が英語のときは、テンプレートとこのスクリプトの表示の文を assets/ui_en.json の対訳に置きかえる
-- 事前のコメント（comments/<ID>_ai_precomments.json）があれば、HTML に入れておく（ブラウザに保存がまだないときに出る）
+- コメントを HTML に入れておく：ライブで書いたコメント（comments/live.json）があればそれを、無ければ事前のコメント
+  （comments/<ID>_ai_precomments.json）。ファイルで開いたページ（読むだけ）は、これを出す（ライブのページは作業フォルダから読む）
 - 図は HTML に埋め込む（オフラインで開ける）。本文の「Fig. 2a」「図2a」を押すと図が開く
-- コメントはブラウザに保存され、「書き出し」で <ID>_コメント.json になる（comments_read.py で読む）
+- コメントを書くのはライブのページ（live_server.py）。書いたコメントは作業フォルダの comments/live.json に保存される
 - answers.json（{コメントのID: 答え}）があれば、コメントの下に「AI の答え」として出す
 - ライブ（live_server.py で開いたまま答えを足す流れ）で足した答えと図も、answers.json と ans/ にあるので、そのまま全部入る
 - --comments 書き出し.json：そのコメントを HTML に入れておく（見本用。開いたブラウザにこの論文のコメントがまだないときだけ出る）
@@ -19,6 +20,7 @@ import argparse
 import base64
 import html
 import json
+import os
 import re
 import sys
 import time
@@ -157,6 +159,9 @@ def main():
                     help="参考文献を PDF と同じ場所に置く（既定は、本文と方法の間などに割りこませず、ページの最後に1つにまとめる）")
     ap.add_argument("--comments", metavar="JSON",
                     help="書き出したコメントを HTML に入れておく（見本などで、開いてすぐコメントと答えが見えるように。ブラウザに保存がないときだけ使う）")
+    ap.add_argument("--mode", choices=["live", "file"],
+                    help="HTML の形：live＝ライブで書き、ファイルで開くと読むだけ（既定）。file＝ファイルで開いても書ける"
+                         "（ライブが立たないとき。ふつうは live_server.py --no-live が切り替える）。省略時は前の HTML の形のまま")
     a = ap.parse_args()
     work = Path(a.work)
     data = json.loads((work / "paper.json").read_text(encoding="utf-8"))
@@ -423,6 +428,13 @@ def main():
 
     seed = []
     seed_path = Path(a.comments) if a.comments else livelib.ai_export_path(work, doc_id)
+    if not a.comments:      # ライブで書いたコメント（まだ答えていない分も）を先に。読めなければ言って、事前のコメントだけを入れる
+        try:
+            lv = livelib.load_json(livelib.live_path(work))
+            if livelib.valid_export(lv, doc_id):
+                seed_path = livelib.live_path(work)
+        except livelib.Unreadable as e:
+            print("  ！ライブのコメントが読めない：%s。HTML には事前のコメントだけを入れた（直したら作り直す）" % e)
     if a.comments or seed_path.exists():
         d = json.loads(seed_path.read_text(encoding="utf-8"))
         if d.get("doc") and d["doc"] != doc_id:
@@ -430,6 +442,12 @@ def main():
         else:
             seed = [{k: v for k, v in c.items() if k != "page"} for c in d.get("comments") or [] if c.get("id")]
     tpl = apply_ui((Path(__file__).resolve().parent.parent / "assets" / "template.html").read_text(encoding="utf-8"), table)
+    outp0 = Path(a.out)
+    mode = {"live": "", "file": livelib.FILE_MODE}[a.mode] if a.mode else livelib.page_mode(outp0)
+    try:
+        store_rel = Path(os.path.relpath(work.resolve(), outp0.resolve().parent)).as_posix()
+    except ValueError:      # 別のドライブ
+        store_rel = work.name
     lab = lang.labels(lp)
     page_title = (plain(tja) + " — " if tja else "") + plain(title)
     js = lambda o: json.dumps(o, ensure_ascii=False).replace("</", "<\\/")
@@ -445,8 +463,10 @@ def main():
         "%%LAB_TR%%": html.escape(lab[1]),
         # built：ライブで、これより新しい図だけを読みに行く。key：ブラウザのコメントの保存の鍵（言語ごと）。work：作業フォルダの印
         # （ライブのサーバーが、自分のページかを照らす。livelib.page_key・work_id）
+        # store：作業フォルダの場所（HTML からの相対。ファイルで書ける形が、選ぶフォルダとして示す）。mode：HTML の形（livelib.page_mode）
         "%%DOC%%": js({"id": doc_id, "title": plain(title), "mono": mono, "lab": list(lab), "built": int(time.time()),
-                       "key": livelib.page_key(work), "work": livelib.work_id(work)}),
+                       "key": livelib.page_key(work), "work": livelib.work_id(work), "store": store_rel, "mode": mode,
+                       "dl": livelib.make_dl_base(doc_id, livelib.work_id(work))}),
         "%%ANSWERS%%": js(answers),
         "%%FIGS%%": js(ans_figs),
         "%%ANST%%": js(ans_t),
