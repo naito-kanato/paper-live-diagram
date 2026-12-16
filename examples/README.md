@@ -23,7 +23,7 @@ B. P. Abbott et al., "Observation of Gravitational Waves from a Binary Black Hol
 ### 開き方
 
 `gw150914/Abbott2016_GW150914_原文と日本語訳.html` を、ダウンロードしてブラウザで開きます（1ファイルで完結。2.5 MB）。
-事前のコメントと答えは HTML に入れてあり、はじめて開いたときに一覧に出ます。開いたあとで足したり消したりしたコメントは、そのブラウザに保存され、以後はそちらが出ます。
+事前のコメントと答えは HTML に入れてあり、開くと一覧に出ます。ファイルで開いたページは読むだけです。コメントを書いてみるときは、`python scripts/live_server.py examples/gw150914/_paper_work --detach` が出す番地で開きます（書いたコメントは `_paper_work/comments/live.json` に保存されます）。
 
 ### 作り直し方
 

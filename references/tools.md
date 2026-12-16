@@ -30,7 +30,7 @@
 
 | ファイル | 役目 |
 |---|---|
-| `scripts/comments_read.py` | 書き出したコメントのうち、まだ答えていない分を原文・訳と並べて出す（読む人のコメントが先、事前のコメントは1件ずつ）。`--figs` でこれまでの答えの図の一覧 |
+| `scripts/comments_read.py` | 届いたコメント（正本の `comments/live.json`・窓口・書き出し）のうち、まだ答えていない分を原文・訳と並べて出す（読む人のコメントが先、事前のコメントは1件ずつ）。`--figs` でこれまでの答えの図の一覧 |
 | `scripts/answers_add.py` | 今回の答え（`answers_add.json`）を確かめて `answers.json` に取りこむ。`--fig キー 名前` で、あとから図を足す |
 | `scripts/figstyle.py` | 答えに付ける模式図の色・線・文字の決まりと、図を描いて一覧にする `run`（matplotlib） |
 | `scripts/jsfig_check.py` | 動かせる図（`ans/名前.js`）を画面なしの Edge・Chrome で描いて確かめ、止まった図と確認用の一覧を作る |
@@ -41,7 +41,7 @@
 
 | ファイル | 役目 |
 |---|---|
-| `scripts/live_server.py` | ライブ用の小さなサーバー（この PC の中だけ）。HTML を出し、コメントを `comments/live.json` に保存し、答えと図の変わり目をページに知らせる。`--detach` で切り離して起動、`--stop` で止める |
+| `scripts/live_server.py` | ライブ用の小さなサーバー（この PC の中だけ）。HTML を出し、コメントを `comments/live.json` に保存し、答えと図の変わり目をページに知らせる。`--detach` で切り離して起動、`--stop` で止める、`--no-live` で HTML をファイルで書ける形にする（ライブにできないとき。`guide.py live ライブにできないとき`） |
 | `scripts/live_wait.py` | まだ答えのないコメントが来るまで待ち、来たら中身を出して終わる（【知らせを待つ】か、`--timeout` を付けて前景でくり返す）。`--off` で「AI が付いている」印を消す |
 | `scripts/livelib.py` | ライブで使う小さな部品（ポートの決め方・安全な書きこみ・未回答の数え方） |
 | `assets/codex/paper-live-diagram.rules` | Codex で、サンドボックスの外で要るコマンド（ライブのサーバー・待ち受け・画面なしのブラウザ）だけを確認なしで動かす決まり |

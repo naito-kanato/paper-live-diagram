@@ -485,7 +485,7 @@ main{position:relative}
       <tbody>
         <tr><td>左上のボタン・<kbd>T</kbd></td><td>原文と日本語訳を切り替える</td></tr>
         <tr><td>段落の右の ⇄</td><td>その段落だけ、原文と訳を並べて見る</td></tr>
-        <tr><td>「コメント」ボタン・<kbd>C</kbd></td><td>コメントモード。文を選ぶ・式を押す・図をドラッグで囲むと、コメントを書ける（モードでないときは選んでも何も起きない）</td></tr>
+        <tr><td>「コメント」ボタン・<kbd>C</kbd></td><td>コメントモード。文を選ぶ・式を押す・図をドラッグで囲むと、コメントを書ける（モードでないときは選んでも何も起きない）。小窓の外を押すと閉じ、書きかけはブラウザに残る（同じ所をもう一度選ぶと戻る）</td></tr>
         <tr><td>一覧の「＋ コメントを足す」</td><td>答えへの追加の質問（番号は <code>#3-1</code> のように付く）</td></tr>
         <tr><td>一覧の ← →・<kbd>[</kbd> <kbd>]</kbd></td><td>前に選んでいたコメントへ戻る・進む</td></tr>
         <tr><td>一覧の上の「A−」「A＋」・左の縁のドラッグ</td><td>一覧の文字の大きさと幅</td></tr>
@@ -503,7 +503,7 @@ main{position:relative}
     <ol class="steps">
       <li><b>番地を開く</b>AI が HTML を作ってライブのサーバーを始め、「完成品ができました」と番地（<code>http://localhost:87xx/</code>）と HTML のファイルのパスを伝えます。そのあと、先に入れた「AI の問い」に1件ずつ答えていきます（あなたのコメントが来れば、そちらが先）。あとから頼んでも始まります。
         <div class="say"><span>ライブで答えて</span></div></li>
-      <li><b>コメントを書く</b>書いたコメントは、そのまま作業フォルダの <code>comments/live.json</code> に保存され、AI に届きます。「書き出し」は押さなくてかまいません。</li>
+      <li><b>コメントを書く</b>書いたコメントは、そのまま作業フォルダの <code>comments/live.json</code>（正本）に保存され、AI に届きます。「書き出し」は押さなくてかまいません。</li>
       <li><b>答えを読む</b>答えはページに自動で出ます。再読み込みも要りません。コマンドの終わりに知らせが来ないエージェントでは、AI が待っていないことがあるので、そのときは「ライブで」と言ってください。</li>
       <li><b>終える</b>区切りで AI が HTML を作り直すと、ライブで足した答えと図も全部入ります（ページに「新しい版を読みこむ」のボタンが出ます）。終えるときは AI がサーバーを止めます。止めたあとに書いたコメントはブラウザに残り、次に始めたときに保存されます。</li>
     </ol>
@@ -511,15 +511,29 @@ main{position:relative}
   </div>
 
   <div class="card">
-    <h2>ライブでないとき（書き出しの流れ）</h2>
-    <p>HTML のファイルをじかに開いたとき・サーバーが立たないとき・「ライブじゃなくて」と頼んだときは、この流れになります。</p>
-    <ol class="steps">
-      <li><b>書き出す</b>ページでコメントを書き、一覧の「書き出し」を押します（ダウンロードフォルダに <code>〇〇_コメント.json</code> ができます）。</li>
-      <li><b>AI に言う</b>コメントをチャットに貼る必要はありません。AI は書き出しを作業フォルダに移し、まだ答えていない分だけに答えて、HTML を作り直します。
-        <div class="say"><span>コメントの回答を再開して</span></div></li>
-      <li><b>読み込み直す</b>ページを読み込み直して、左の「今回の回答」を押すと、今回の分だけが出ます。</li>
-    </ol>
-    <p>コメントはブラウザに保存されます。HTML の名前と論文の短い名前が同じなら、作り直してもコメントはそのまま付きます。</p>
+    <h2>ファイルで開いたとき・ライブにできないとき</h2>
+    <p>HTML のファイルをふつうに開いたページは読むだけです。コメントと答えは見えますが、書こうとすると「コメントを書くには、AI に『ライブで開いて』と頼んでください」と出ます。そのページのライブが動いていれば、自動でライブの番地へ移ります。</p>
+    <p>サーバーが立たないとき・「ライブじゃなくて」と頼んだときは、AI が HTML を「ファイルで開いても書ける形」にします。ファイルを開いてコメントを書き、チャットに「コメントの回答を再開して」と送ります。</p>
+    <table class="kv">
+      <thead><tr><th>ブラウザ</th><th>すること</th></tr></thead>
+      <tbody>
+        <tr><td>Chrome・Edge</td><td>最初にコメントを保存したとき、「次に開く窓で『paper-live-diagram-comments』を選んで『フォルダーの選択』を押してください」と出ます。OK を押すと、ダウンロードのフォルダで窓が開きます（このフォルダは AI が作っておきます。見当たらないとき（別の PC など）は、窓の「新しいフォルダー」で同じ名前に作って選びます）。ほかのフォルダは選べません。以後は自動で保存され、答えも開いたままのページに出ます。許可が切れたら、そうページに出るので「許可する」を押します。</td></tr>
+        <tr><td>Firefox・Safari</td><td>書き終えたら「書き出し」を押します（ダウンロードフォルダに保存されます）。答えは、AI が作り直した HTML を開き直すと出ます。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>コメントの置き場</h2>
+    <table class="kv">
+      <thead><tr><th>置き場</th><th>役目</th></tr></thead>
+      <tbody>
+        <tr><td>正本</td><td>作業フォルダ <code>_paper_work/</code> の <code>comments/live.json</code>・<code>answers.json</code>。ライブのページは、ここへ保存します。</td></tr>
+        <tr><td>写し</td><td>HTML の中。読むためのもので、コメントは正本が変わるたび少し間を置いて、答えは AI が作り直したときに入ります。出力フォルダを OneDrive などで同期していれば、別の PC・別の場所で開いても読めます。</td></tr>
+        <tr><td>窓口</td><td>ダウンロードの中の <code>paper-live-diagram-comments</code>。ライブにできないときだけ使います。この PC の中だけで、同期されません。</td></tr>
+      </tbody>
+    </table>
+    <p>正本が壊れたときは、正本の前の版（OneDrive の版の履歴など）から戻します。写しや窓口からは作り直しません（写しは書き直しの遅れや、別の PC の古いファイルのことがあり、新しい分を失うことがあるため）。</p>
   </div>
 
   <div class="card">
@@ -546,7 +560,7 @@ main{position:relative}
       <tbody>
         <tr><td>Top-left button, <kbd>T</kbd></td><td>Switch between the original and the Japanese translation</td></tr>
         <tr><td>⇄ to the right of a paragraph</td><td>Show that paragraph in the original and the translation side by side</td></tr>
-        <tr><td>"コメント" (Comment) button, <kbd>C</kbd></td><td>Comment mode. Select text, click an equation or drag over a figure to write a comment (outside the mode, selecting does nothing)</td></tr>
+        <tr><td>"コメント" (Comment) button, <kbd>C</kbd></td><td>Comment mode. Select text, click an equation or drag over a figure to write a comment (outside the mode, selecting does nothing). Click outside the input box to close it; an unfinished comment is kept in the browser and comes back when you select the same place again</td></tr>
         <tr><td>"＋ コメントを足す" in the list</td><td>A follow-up question on an answer (numbered like <code>#3-1</code>)</td></tr>
         <tr><td>← → in the list, <kbd>[</kbd> <kbd>]</kbd></td><td>Go back and forth between comments you selected</td></tr>
         <tr><td>"A−" "A＋" above the list, drag its left edge</td><td>Text size and width of the list</td></tr>
@@ -564,7 +578,7 @@ main{position:relative}
     <ol class="steps">
       <li><b>Open the address</b>The AI builds the HTML, starts the live server and tells you the page is ready, with the address (<code>http://localhost:87xx/</code>) and the path of the HTML file. It then answers the "AI questions" one by one (your comments go first). You can also start it later by asking:
         <div class="say"><span>ライブで答えて (answer live)</span></div></li>
-      <li><b>Write comments</b>Each comment is saved to <code>comments/live.json</code> in the work folder as you write it, and reaches the AI. You do not need to press "書き出し" (export).</li>
+      <li><b>Write comments</b>Each comment is saved to <code>comments/live.json</code> in the work folder (the main copy) as you write it, and reaches the AI. You do not need to press "書き出し" (export).</li>
       <li><b>Read the answers</b>Answers appear on the page by themselves, with no reload. In agents that are not notified when a command ends, the AI may not be waiting; then say "ライブで" (live).</li>
       <li><b>Finish</b>When the AI rebuilds the HTML at a break, the answers and figures added live are all included (a "新しい版を読みこむ" (load the new version) button appears on the page). At the end the AI stops the server. Comments written after that stay in the browser and are saved the next time live mode starts.</li>
     </ol>
@@ -572,15 +586,29 @@ main{position:relative}
   </div>
 
   <div class="card">
-    <h2>Without live mode (the export flow)</h2>
-    <p>This is the flow when you open the HTML file directly, when the server cannot start, or when you ask for "not live".</p>
-    <ol class="steps">
-      <li><b>Export</b>Write comments on the page and press "書き出し" (export) in the list (<code>〇〇_コメント.json</code> appears in your Downloads folder).</li>
-      <li><b>Tell the AI</b>You do not need to paste the comments into the chat. The AI moves the export into the work folder, answers only the comments not yet answered and rebuilds the HTML.
-        <div class="say"><span>コメントの回答を再開して (resume answering comments)</span></div></li>
-      <li><b>Reload</b>Reload the page and press "今回の回答" (this round's answers) on the left to see only the new answers.</li>
-    </ol>
-    <p>Comments are saved in the browser. As long as the HTML name and the paper's short name stay the same, they stay attached after a rebuild.</p>
+    <h2>Opened as a file, or when live is not possible</h2>
+    <p>A page opened from the HTML file is read only. Comments and answers are shown, but when you try to write, it says "To write comments, ask the AI to 'open it live'". If the live session of that page is running, it moves to the live address by itself.</p>
+    <p>When the server cannot start, or when you ask for "not live", the AI makes the HTML "writable when opened as a file". Open the file, write your comments, and send "コメントの回答を再開して" (resume answering comments) in the chat.</p>
+    <table class="kv">
+      <thead><tr><th>Browser</th><th>What to do</th></tr></thead>
+      <tbody>
+        <tr><td>Chrome, Edge</td><td>The first time you save a comment, it says "In the window that opens next, choose 'paper-live-diagram-comments' and press 'Select Folder'". Press OK, and the window opens in your Downloads folder (the AI makes this folder in advance; if it is not there, for example on another PC, make it with "New folder" in the window under the same name and choose it). Other folders cannot be chosen. After that, comments are saved automatically, and answers appear on the open page. If the permission ends, the page says so; press "Allow".</td></tr>
+        <tr><td>Firefox, Safari</td><td>When you finish, press "書き出し" (export); it is saved in your Downloads folder. The answers appear when you reopen the HTML after the AI rebuilds it.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Where comments are kept</h2>
+    <table class="kv">
+      <thead><tr><th>Place</th><th>Role</th></tr></thead>
+      <tbody>
+        <tr><td>Main copy</td><td><code>comments/live.json</code> and <code>answers.json</code> in the work folder <code>_paper_work/</code>. The live page saves here.</td></tr>
+        <tr><td>Copy</td><td>Inside the HTML. It is for reading: comments go in a short while after the main copy changes, and answers when the AI rebuilds the HTML. If the output folder is synced with OneDrive or similar, you can read it on another PC or in another place.</td></tr>
+        <tr><td>Exchange folder</td><td><code>paper-live-diagram-comments</code> inside Downloads. Used only when live is not possible. It stays on this PC and is not synced.</td></tr>
+      </tbody>
+    </table>
+    <p>If the main copy is broken, restore it from an earlier version of the main copy (such as the OneDrive version history). It is not rebuilt from the copy or the exchange folder (the copy may lag behind, or be an old file on another PC, so newer comments could be lost).</p>
   </div>
 
   <div class="card">
@@ -606,15 +634,14 @@ main{position:relative}
 
   <div class="card faq">
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>書いたコメントが見えない</summary>
-      <div class="in"><p>コメントはブラウザに保存されます。書いたときと同じブラウザで開いてください。</p>
-        <p>ライブのページ（<code>http://localhost:…</code>）と、ファイルをじかに開いたページ（<code>file://</code>）は、ブラウザの中のコメントの置き場が別です。
-          前のページで書いたコメントを引きつぐには、先にそのページで「書き出し」を押してから、ライブを始めてもらいます。始めたあとに前のページで書いた分は、ライブのページの「読み込み」で足せます。</p></div></details>
+      <div class="in"><p>ライブのページで書いたコメントは作業フォルダ（正本）に保存され、HTML のファイルにも写しが入ります（少し間を置いて）。ライブの番地か、HTML のファイルを開き直してください。</p>
+        <p>前の版のページで書いて、ブラウザにだけ残っているコメントは、そのブラウザでファイルを開くと、上に件数と「書き出し」が出ます。書き出して「コメントの回答を再開して」と言えば、AI が拾います。</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>コメントを書いたのに、答えが来ない</summary>
       <div class="in"><p>コマンドの終わりに知らせが来ないエージェントでは、AI が待っていないことがあります。「ライブで」と言ってください。</p>
         <p>ページに「ライブが止まっています」と出ているときは、サーバーが止まっています（エージェントのセッションを閉じると止まることがあります）。「ライブで答えて」と頼めば、もう一度始まります。止まっているあいだに書いたコメントはブラウザに残り、始めたときに保存されます。</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>ライブにならない（「ポート … が使えません」など）</summary>
       <div class="in"><p>サンドボックスの中で動くエージェントでは、ポートを開けない・localhost につながらないことがあります。Codex なら、作業フォルダを「信頼する」にすると、<code>.codex/rules/</code> の決まりでライブのサーバーなどだけがサンドボックスの外で動きます。</p>
-        <p>それもできないときは、書き出しの流れになります（「<a href="#" data-goto="comments">コメントとライブ</a>」）。</p></div></details>
+        <p>それもできないときは、ファイルで開いても書ける形になります（「<a href="#" data-goto="comments">コメントとライブ</a>」）。</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>ページに「… が読めません」と出る</summary>
       <div class="in"><p>作業フォルダの <code>answers.json</code> か <code>comments/live.json</code> が、あるのに読めないときに出ます（クラウドの同期の途中など）。ページは、前に読めた答えを出したままにします。<code>live.json</code> が読めないあいだは、コメントを作業フォルダに保存せずにこのブラウザに残し、読めるようになったら、作業フォルダの分と重ねてから保存します。
         同期の途中なら、終わってからもう一度待ってもらいます。空のファイルで書き直さないでください（前の答えが全部消えます）。</p></div></details>
@@ -638,15 +665,14 @@ main{position:relative}
 
   <div class="card faq">
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>The comments I wrote are gone</summary>
-      <div class="in"><p>Comments are saved in the browser. Open the page in the same browser you wrote them in.</p>
-        <p>The live page (<code>http://localhost:…</code>) and the file opened directly (<code>file://</code>) keep comments in different places in the browser.
-          To carry over comments from the file page, press "書き出し" (export) there first, then have live mode started. Comments written on the file page after that can be added on the live page with "読み込み" (import).</p></div></details>
+      <div class="in"><p>Comments written on the live page are saved in the work folder (the main copy), and a copy goes into the HTML file too (after a short wait). Reopen the live address or the HTML file.</p>
+        <p>Comments written on an older version of the page that are only in your browser: open the file in that browser, and the count and "書き出し" (export) appear at the top. Export them and say "コメントの回答を再開して" (resume answering comments); the AI picks them up.</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>I wrote a comment, but no answer comes</summary>
       <div class="in"><p>In agents that are not notified when a command ends, the AI may not be waiting. Say "ライブで" (live).</p>
         <p>If the page says "ライブが止まっています" (live is stopped), the server has stopped (it may stop when the agent's session is closed). Ask "ライブで答えて" (answer live) to start it again. Comments written while it was stopped stay in the browser and are saved when it starts.</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>Live mode does not start ("port … cannot be used" and the like)</summary>
       <div class="in"><p>Agents that run in a sandbox may be unable to open a port or reach localhost. In Codex, mark the work folder as trusted; the rules in <code>.codex/rules/</code> then let only the live server and the like run outside the sandbox.</p>
-        <p>If that is not possible either, the export flow is used (see "<a href="#" data-goto="comments">Comments and live</a>").</p></div></details>
+        <p>If that is not possible either, the page is made writable as a file (see "<a href="#" data-goto="comments">Comments and live</a>").</p></div></details>
     <details class="fold"><summary><svg class="i"><use href="#i-chev"/></svg>The page says "Cannot read …" ("… が読めません" with Japanese labels)</summary>
       <div class="in"><p>This shows when <code>answers.json</code> or <code>comments/live.json</code> in the work folder exists but cannot be read (for example, in the middle of a cloud sync). The page keeps showing the answers it read before. While <code>live.json</code> cannot be read, your comments are not saved to the work folder but stay in the browser; once it can be read again, the page merges them with the saved ones before saving.
         If a sync is in progress, have the AI wait again after it finishes. Do not overwrite the file with an empty one (all earlier answers would be lost).</p></div></details>
