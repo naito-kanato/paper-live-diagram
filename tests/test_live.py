@@ -906,3 +906,46 @@ def test_card_words_and_print():
     assert "if(rf.closest('#peek')){peekGo(c,r?r.id:null);return}" in page
     assert re.search(r"@media print\{\s*[^}]*#peek[,{]", page)
     assert all(k in table for k in ("一覧で開く", "まだ答えていません", "閉じる（Esc）", "コメントと答え"))
+
+
+# カードの大きさと、つかんで動かす（template.html の PEEK の「つかんで動かす」。sensei-slides の tests/test_live.py と同じ確かめ）
+DRAG_STEPS = """const pk=document.getElementById('peek'),card=()=>!pk.hidden,B=()=>pk.getBoundingClientRect(),D=document.documentElement;
+  const mk=()=>document.querySelector('.chip[data-id="%(id)s"]'),PD=(t,type,x,y)=>t.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,clientX:x,clientY:y,pointerId:1,isPrimary:true,button:0}));
+  const drag=async(x0,y0,x1,y1)=>{PD(pk.querySelector('.pk-k'),'pointerdown',x0,y0);PD(document,'pointermove',(x0+x1)/2,(y0+y1)/2);PD(document,'pointermove',x1,y1);PD(document,'pointerup',x1,y1);await sleep(100)};
+  await sleep(300);if(document.body.classList.contains('list-open')){document.getElementById('cm-open').click();await sleep(400)}
+  document.getAnimations().forEach(a=>a.finish());await sleep(50);   /* 一覧を閉じる動きを終わらせる（画面なしのブラウザでは進まない） */
+  mk().scrollIntoView({block:'center',behavior:'instant'});await sleep(100);mk().click();await sleep(300);
+  let r=B();const k=pk.querySelector('.pk-k').getBoundingClientRect(),x0=k.left+10,y0=k.top+k.height/2;
+  const sr=document.querySelector('nav.side').getBoundingClientRect(),top=innerWidth<=860?sr.bottom:0,left=innerWidth>860?sr.right:0;
+  log.size=r.width<=Math.min(600,innerWidth)+1&&r.height<=innerHeight*.67+1;
+  log.where=[r.left,r.top,r.right,r.bottom,innerWidth,innerHeight,D.clientWidth,pk.className];
+  if(pk.classList.contains('sheet')){await drag(x0,y0,x0,y0-200);const q=B();log.sheet_fixed=card()&&Math.abs(q.top-r.top)<1}
+  else{log.wide=r.width>=560;
+    await drag(x0,y0,x0+200,y0-60);let q=B();log.moved=card()&&Math.abs(q.left-(r.left+200))<2&&q.top<r.top;
+    await drag(x0+190,y0-60,-2000,-2000);q=B();log.in_screen=card()&&q.left>=left&&q.top>=top&&q.right<=D.clientWidth+1&&q.bottom<=innerHeight+1;
+    await drag(q.left+20,q.top+10,q.left+120,q.top+90);r=B();
+    pk.querySelector('.ansbox a.rf').click();await sleep(300);q=B();log.ref_kept=card()&&Math.abs(q.left-r.left)<2&&Math.abs(q.top-r.top)<2;
+    document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));await sleep(100);
+    mk().click();await sleep(300);q=B();log.back_by_mark=card()&&[...mk().getClientRects()].some(m=>Math.abs(q.top-(m.bottom+8))<3||Math.abs(q.bottom-(m.top-8))<3)}"""
+
+
+@pytest.mark.parametrize("size", ["375,800", "1280,800"])
+def test_card_is_large_and_can_be_moved(copy_full, size):
+    """カードは幅 600px・高さ画面の2/3まで（広い画面では 560px 以上の幅）。上の欄をつかんでドラッグすると、ウィンドウのように動き、
+    画面の外・左の欄へは出ない。動かしているあいだは閉じない。カードの中の #番号で替わっても動かした位置のまま、別に印から開き直すと印のそばに出る。
+    スマホの幅（下から出るシート）は動かない。sensei-slides の原稿のページと同じ動き"""
+    sys.path.insert(0, str(SCRIPTS))
+    import livelib
+    work, html = copy_full["work"], copy_full["html"]
+    pre = json.loads((work / "comments" / ("%s_ai_precomments.json" % SHORT)).read_text(encoding="utf-8"))["comments"]
+    cid = pre[0]["id"]
+    pre[0]["replies"] = [{"id": "r1", "n": 1, "comment": "もう少し", "created": "2026-12-07T10:00:00Z"}]
+    write_json(work / "card.json", export(pre))
+    write_json(work / "answers.json", {cid: "答えの文です。#%d-1 も見てください。\n[式] a = \\frac{b}{c}" % pre[0]["n"]})
+    run("build_html.py", work, html, "--comments", work / "card.json")
+    livelib.set_page_mode(html, livelib.FILE_MODE)
+    log = run_page(html, DRAG_STEPS % {"id": cid}, size)
+    where = log.pop("where")   # 落ちたときに見る：カードの位置（左・上・右・下）・画面の幅と高さ・中の幅・カードの class
+    want = {"size": True, "sheet_fixed": True} if size.startswith("375") else \
+        {"size": True, "wide": True, "moved": True, "in_screen": True, "ref_kept": True, "back_by_mark": True}
+    assert log == want, (log, where)

@@ -408,14 +408,17 @@ body.list-drag main{transition:none}
 #lb .jsbig canvas{display:block;width:100%;height:auto;background:#fff;border-radius:6px}
 #lb .jsbig .jsctl{max-width:none;margin:10px 0 0;padding:8px 12px;border-radius:6px;background:var(--surface);color:var(--text);font-size:.86rem}
 #toast{position:fixed;z-index:60;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:var(--surface);border-radius:8px;padding:8px 16px;font-size:.8125rem;display:none;max-width:calc(100vw - 24px)}
-/* 一覧を閉じたまま印・番号の札を押したときのカード（コメントと AI の答え。JS の PEEK）。印のそばに出て、ページと一緒に流れる。
+/* 一覧を閉じたまま印・番号の札を押したときのカード（コメントと AI の答え。JS の PEEK）。印のそばに出て、ページと一緒に流れる。幅 600px・高さ画面の2/3まで。
    一覧の文字の大きさ（A− A＋）には付いていかない。スマホの幅（600px まで）は下から出るシート。一覧・左の欄・右上のボタンより下に重なる */
-#peek{position:absolute;z-index:34;width:min(420px,calc(100vw - 16px));max-height:min(70vh,560px);display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow);font-size:.875rem;line-height:1.65;overflow-wrap:anywhere}
+#peek{position:absolute;z-index:34;width:min(600px,calc(100vw - 16px));max-height:67vh;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow);font-size:.875rem;line-height:1.65;overflow-wrap:anywhere}
 #peek[hidden]{display:none}
 #peek.mid{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%)}
-#peek.sheet{position:fixed;left:0;right:0;bottom:0;width:auto;max-height:62vh;border-radius:12px 12px 0 0;border-bottom:0}
+#peek.sheet{position:fixed;left:0;right:0;bottom:0;width:auto;max-height:67vh;border-radius:12px 12px 0 0;border-bottom:0}
 #peek .pk-h{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;border-bottom:1px solid var(--border);font-size:.72rem;font-weight:700;color:var(--text-3)}
 #peek .pk-k{flex:1;min-width:0}
+/* つかんで動かせる上の欄（シートでは動かさない）：つかむカーソルと、うすい地の色だけ */
+#peek:not(.sheet) .pk-h{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;background:var(--bg);border-radius:10px 10px 0 0}
+#peek.drag .pk-h{cursor:grabbing}#peek.drag{box-shadow:0 12px 36px rgba(0,0,0,.24)}
 #peek .pk-h .btn{flex:none;padding:2px 10px;font-size:.75rem;font-weight:400}
 #peek .pk-x{flex:none;border:0;background:none;font-size:18px;line-height:1;padding:3px 8px;color:var(--text-3);cursor:pointer}
 #peek .pk-x:hover{color:var(--text)}
@@ -1133,10 +1136,11 @@ const SEED=%%SEED%%;   /* ページに入れたコメント（ライブの live.
      カードはページと一緒に流れる（印のそばにいる）。スマホの幅（600px まで）は、下から出る（印はシートの上に見える所へ送る）。
      閉じる：カードの外をタップ・クリック（押してすぐ離したときだけ。スクロール・長押し・文を選ぶでは閉じない）、Esc、×、同じ印をもう一度。
      一覧を開く・新しいコメントを書き始めると閉じる。ライブで答えが届くと、中身だけ描き直す（変わったときだけ。スクロールの位置は保つ）。
+     大きさは、幅 600px・高さ画面の2/3まで（中身が短ければ中身の高さ。印の上にも下にも入らないときは、印を画面の上の方へ送って下に出す）。上の欄（番号・場所の行）をつかむと、ウィンドウのように動かせる（下の「つかんで動かす」）。
      sensei-slides の原稿のページと同じ動き・同じ言葉 */
-  const PK={id:null,sub:null,at:0,html:''},PK_SHEET=matchMedia('(max-width:600px)');
+  const PK={id:null,sub:null,at:0,html:'',moved:false},PK_SHEET=matchMedia('(max-width:600px)');
   const peekEl=(()=>{const d=document.createElement('div');d.id='peek';d.hidden=true;d.setAttribute('role','dialog');d.setAttribute('aria-label','コメントと答え');
-    d.innerHTML='<div class="pk-h"><span class="pk-k"></span><button class="btn" data-a="pk-list" type="button" title="一覧でこのコメントを開きます（直す・コメントを足すは一覧で）">一覧で開く</button>'
+    d.innerHTML='<div class="pk-h" title="ここをつかんで動かせます"><span class="pk-k"></span><button class="btn" data-a="pk-list" type="button" title="一覧でこのコメントを開きます（直す・コメントを足すは一覧で）">一覧で開く</button>'
       +'<button class="pk-x" data-a="pk-x" type="button" title="閉じる（Esc）" aria-label="閉じる（Esc）">×</button></div><div class="pk-b"></div>';
     document.body.appendChild(d);return d})();
   /* 答えの欄：答えがあれば一覧と同じ中身（いつも開いた形。data-ak は一覧と同じなので、動かせる図のつまみの値も一覧と共有）。無ければ、AI が書いている印か「まだ答えていません」 */
@@ -1154,21 +1158,25 @@ const SEED=%%SEED%%;   /* ページに入れたコメント（ライブの live.
   /* el：押した印（無ければ画面の真ん中に出す）。pt：押した所（文の印が2行にまたがるとき、押した行のそばに出す） */
   function openPeek(id,rid,el,pt){const c=C.find(x=>x.id===id);if(!c)return;if(popOpen())closePop();
     const rs=el?[...el.getClientRects()]:[],r=el?(pt&&rs.find(q=>pt.x>=q.left-2&&pt.x<=q.right+2&&pt.y>=q.top-2&&pt.y<=q.bottom+2))||rs[0]||el.getBoundingClientRect():null;
-    PK.id=id;PK.sub=rid||null;PK.at=performance.now();PK.html='';select(id,false,rid||null);peekFill();placePeek(r,pt)}
+    PK.id=id;PK.sub=rid||null;PK.at=performance.now();PK.html='';PK.moved=false;select(id,false,rid||null);peekFill();placePeek(r,pt)}
   function placePeek(r,pt){const d=peekEl,sh=PK_SHEET.matches;d.hidden=false;d.classList.toggle('sheet',sh);d.classList.toggle('mid',!sh&&!r);d.style.maxHeight='';d.style.left=d.style.top='';
     if(sh){if(r&&r.bottom>innerHeight*.38)scrollBy(0,r.top-innerHeight*.18);return}   /* 下から出るシートに印が隠れないよう、印を上の方へ */
     if(!r)return;
     const sr=side.getBoundingClientRect(),hb=innerWidth<=860?Math.max(0,sr.bottom):0,lb=innerWidth>860?Math.max(0,sr.right):0;   /* 左の欄（狭い幅では上の欄）には重ねない */
-    const W=d.offsetWidth,H=d.offsetHeight,below=innerHeight-r.bottom-16,above=r.top-hb-16;let top;
+    const W=d.offsetWidth,H=d.offsetHeight;let below=innerHeight-r.bottom-16,above=r.top-hb-16,top;
+    if(H>below&&H>above){const y0=scrollY;scrollBy(0,r.top-hb-24);const dy=scrollY-y0;   /* 上にも下にも入らないときは、印を上の方へ送って、下に高さ（画面の2/3まで）をとる */
+      if(dy){r=new DOMRect(r.left,r.top-dy,r.width,r.height);below=innerHeight-r.bottom-16;above=r.top-hb-16}}
     if(H<=below||below>=above){if(H>below)d.style.maxHeight=Math.max(160,below)+'px';top=r.bottom+8}   /* 下に入らなければ、広いほうへ（入るだけの高さにして、中を送る） */
     else{if(H>above)d.style.maxHeight=above+'px';top=r.top-8-d.offsetHeight}
     const x=pt&&pt.x>=r.left-2&&pt.x<=r.right+2?pt.x:r.left;   /* 押した所のそば（押した所が分からなければ印の左端） */
-    d.style.left=Math.max(lb+8,Math.min(innerWidth-W-8,x-28))+scrollX+'px';d.style.top=Math.max(hb+8,top)+scrollY+'px'}
+    d.style.left=Math.max(lb+8,Math.min(document.documentElement.clientWidth-W-8,x-28))+scrollX+'px';d.style.top=Math.max(hb+8,top)+scrollY+'px'}
   function closePeek(){if(!PK.id)return;PK.id=PK.sub=null;PK.html='';peekEl.hidden=true;peekEl.querySelector('.pk-b').innerHTML='';$$('.chip.peek').forEach(p=>p.classList.remove('peek'))}
   /* カードの中の #12：そのコメントの印へ移って、そのカードを出す（#12-3 は、カードの中のその追加のコメントへ送る） */
   function peekGo(c,rid){if(c.kind==='text'&&c.lang!==root.dataset.lang&&tEl(c.block,c.lang)&&tEl(c.block,c.lang).dataset.l===c.lang)setLang(c.lang,false);
     const el=$$('mark.cm, .cm-rect:not(.tmp), .chip').find(x=>x.dataset.id===c.id&&!x.dataset.rid&&!x.closest('#list, #peek')&&x.getClientRects().length);
+    const keep=PK.moved&&!peekEl.classList.contains('sheet')?peekEl.getBoundingClientRect():null;   /* 動かしたカードは、その位置のまま中身だけ替える */
     if(el)el.scrollIntoView({block:'center'});openPeek(c.id,rid,el||null);
+    if(keep&&!peekEl.classList.contains('sheet')){peekEl.classList.remove('mid');peekEl.style.maxHeight='';peekAt(keep.left,keep.top);PK.moved=true}
     const rp=rid&&[...peekEl.querySelectorAll('.rp')].find(x=>x.dataset.rid===rid);
     if(rp){const box=peekEl.querySelector('.pk-b');box.scrollTop=rp.getBoundingClientRect().top-box.getBoundingClientRect().top+box.scrollTop-6;anim(rp)}}
   peekEl.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(!a)return;
@@ -1180,7 +1188,25 @@ const SEED=%%SEED%%;   /* ページに入れたコメント（ライブの live.
   document.addEventListener('pointerup',e=>{const d=pkT;pkT=null;if(!d||!PK.id||PK.at>d.t)return;
     if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>10||performance.now()-d.t>600)return;
     setTimeout(()=>{const s=getSelection();if(s&&!s.isCollapsed&&String(s).trim())return;if(PK.id&&PK.at<d.t)closePeek()},0)},true);
-  addEventListener('resize',()=>{if(PK.id&&PK_SHEET.matches!==peekEl.classList.contains('sheet'))closePeek()});
+  addEventListener('resize',()=>{if(!PK.id)return;if(PK_SHEET.matches!==peekEl.classList.contains('sheet')){closePeek();return}
+    if(!peekEl.classList.contains('sheet')&&!peekEl.classList.contains('mid')){const r=peekEl.getBoundingClientRect(),lb=innerWidth>860?Math.max(0,side.getBoundingClientRect().right):0;
+      peekEl.style.left=Math.max(lb+8,Math.min(document.documentElement.clientWidth-r.width-8,r.left))+scrollX+'px'}});
+  /* つかんで動かす：上の欄（番号・場所の行）をドラッグすると、ウィンドウのように動く（マウス・タッチ）。画面の外・左の欄（狭い幅では上の欄）へは出さない。
+     上の欄のボタン（一覧で開く・×）は今までどおり押せる。動かしているあいだは閉じない（押し始めがカードの中なので、外を押したことにならない）。
+     下から出るシート（スマホの幅）は動かさない。別の印を押して開き直すと、その印のそばに出し直す（動かした位置は覚えない：開いた印のそばに出るほうが、どれの答えかが分かる） */
+  function peekAt(x,y){   /* 右の端は、スクロールバーを除いた幅（clientWidth）で見る（innerWidth だとスクロールバーの下に入る） */
+    const d=peekEl,sr=side.getBoundingClientRect(),hb=innerWidth<=860?Math.max(0,sr.bottom):0,lb=innerWidth>860?Math.max(0,sr.right):0,room=innerHeight-hb-16;
+    if(d.offsetHeight>room)d.style.maxHeight=Math.max(120,room)+'px';   /* 画面が低いときは、入る高さにして中を送る */
+    const W=d.offsetWidth,H=d.offsetHeight;
+    d.style.left=Math.max(lb+8,Math.min(document.documentElement.clientWidth-W-8,x))+scrollX+'px';d.style.top=Math.max(hb+8,Math.min(innerHeight-H-8,y))+scrollY+'px'}
+  let pkD=null;
+  peekEl.querySelector('.pk-h').addEventListener('pointerdown',e=>{if(e.button||e.target.closest('button')||peekEl.classList.contains('sheet'))return;
+    const d=peekEl,r=d.getBoundingClientRect();d.classList.remove('mid');d.style.maxHeight='';peekAt(r.left,r.top);   /* 下に入らず低くしていた高さは、つかんだら元（画面の2/3まで）に戻す */
+    const q=d.getBoundingClientRect();pkD={id:e.pointerId,dx:e.clientX-q.left,dy:e.clientY-q.top};d.classList.add('drag');
+    try{e.currentTarget.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault()});
+  document.addEventListener('pointermove',e=>{if(!pkD||e.pointerId!==pkD.id)return;peekAt(e.clientX-pkD.dx,e.clientY-pkD.dy);PK.moved=true});
+  const pkEnd=e=>{if(!pkD||e.pointerId!==pkD.id)return;pkD=null;peekEl.classList.remove('drag')};
+  document.addEventListener('pointerup',pkEnd);document.addEventListener('pointercancel',pkEnd);
 
   /* 一覧・書き出し・読み込み */
   const list=$('#list');
