@@ -33,6 +33,7 @@ except Exception:
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import eta  # noqa: E402
 import livelib  # noqa: E402
 import next_step  # noqa: E402
 import precomments  # noqa: E402
@@ -141,6 +142,7 @@ def main(argv=None):
         print("渡す前の確認：直してから渡す（✘ %d）" % bad)
         return 1
     print("渡す前の確認：渡してよい")
+    eta.note(a.work, "done")     # 終わりの目安の記録：渡した（最初の1回だけ）。この作業フォルダが次の見積もりの記録に入る
     if st.get("html"):
         print("渡すもの：%sHTML のファイル %s" % ("番地 %s ・" % st["live"] if st.get("live") else "", st["html"]))
     return 0

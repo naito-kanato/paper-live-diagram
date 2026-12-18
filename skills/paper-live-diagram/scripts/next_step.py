@@ -30,6 +30,7 @@ except Exception:
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import eta  # noqa: E402
 import livelib  # noqa: E402
 import lang  # noqa: E402
 import precomments  # noqa: E402
@@ -295,6 +296,7 @@ def start(work, request, level, file_mode):
     (work / lang.SETTINGS).write_text(json.dumps(st, ensure_ascii=False, indent=1), encoding="utf-8")
     data = json.loads((work / "paper.json").read_text(encoding="utf-8"))
     p = lang.plan(work, data)
+    eta.note(work, "settings", mono=p["mono"])    # 終わりの目安の記録：見直しの始め（詳しさの答えを待つ時間は数えない）
     short = (data.get("meta") or {}).get("short") or livelib.doc_id(work)
     print("この設定で進めます（ユーザーに、依頼の言語で一度だけ伝えて、待たずに進む。変えたいと言われたら --start をもう一度）")
     print("  - 論文の言語：%s（%s から。違えば edits.json の meta.lang に書く）" % (lang.name(p["src"]), lang.lang_source(data)))
@@ -338,7 +340,8 @@ def main(argv=None):
         print("作業フォルダ：%s" % Path(a.work))
         for mark, text in rows:
             print("  %s %s" % (mark, text))
-    print("次：%s（読む：python %s/scripts/%s）" % (todo, S, read))
+    # 作る段（steps の節を読む手）のあいだは、終わりの目安（eta.py）を行の終わりに付ける。コメントへの答えは見積もらない
+    print("次：%s（読む：python %s/scripts/%s）%s" % (todo, S, read, eta.suffix(a.work) if read.startswith("guide.py steps") else ""))
     return 0
 
 

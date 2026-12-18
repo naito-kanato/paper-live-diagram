@@ -32,6 +32,7 @@ except Exception:
     pass
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import eta  # noqa: E402
 import lang  # noqa: E402
 import livelib  # noqa: E402
 from livelib import TRANSLATE  # noqa: E402
@@ -544,6 +545,7 @@ def main():
     outp = Path(a.out)
     outp.parent.mkdir(parents=True, exist_ok=True)
     outp.write_text(tpl, encoding="utf-8")
+    eta.mark_build(work, mono)     # 終わりの目安の記録：最初の1回が、訳（訳さなければ見直し）の終わり
     nai = sum(1 for c in seed if livelib.is_ai(c))
     if mono:
         print("書き出し: %s（%.1f MB・ブロック %d・図 %d・論文と依頼が同じ言語なので訳なし%s%s）" % (

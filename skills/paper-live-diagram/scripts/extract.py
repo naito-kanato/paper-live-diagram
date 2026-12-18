@@ -19,6 +19,7 @@
 edits.json の書き方は references/edits.md。
 """
 import argparse
+import atexit
 import collections
 import io
 import json
@@ -29,6 +30,7 @@ from pathlib import Path
 import fitz  # PyMuPDF
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import eta  # noqa: E402
 import glyphs  # noqa: E402
 import ocr as ocrmod  # noqa: E402
 
@@ -1071,6 +1073,10 @@ def main():
     work = Path(a.work)
     (work / "pages").mkdir(parents=True, exist_ok=True)
     (work / "figs").mkdir(parents=True, exist_ok=True)
+    run = {}
+    if not a.no_pages:   # 終わりの目安の記録（eta.py）：頁の画像を作る実行が取り出しの段。止まっても終わりの行は書く
+        eta.note(work, "extract", create=True, at="start")
+        atexit.register(lambda: eta.note(work, "extract", at="end", **run))
 
     ed_path = work / "edits.json"
     ed = None
@@ -1119,6 +1125,7 @@ def main():
         print("manual.json のブロック %d 個を使います（PDF からの文字の取り出しは使わない）" % len(mb))
     data["pdf"] = Path(a.pdf).name          # 名前だけ（手元の場所は残さない。使うのは名前の幹だけ）
     data["pages"] = len(doc)
+    run["pages"] = len(doc)
     # 数式の字形の化け（APS 型）：安全に直せるものは、edits.json を当てる前に直す（show.py や outline.md に出る文が、
     # replace を書く相手の文になる）。止めるなら edits.json に "glyph_fix": false
     glyph_on = not (ed is not None and ed.get("glyph_fix") is False)
