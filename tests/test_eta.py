@@ -92,7 +92,7 @@ def test_no_records_no_clock(tmp_path):
     """記録も、この回の終わった段も無い：時刻は出さず、いつ出るかだけを言う。記録の無い作業フォルダ（前の版・見本）は何も出さない"""
     w = now_work(tmp_path / "proj")
     s = eta.suffix(w, now=T0)
-    assert "見直しが終わると、終わりの時刻の目安が出ます" in s and "ごろ" not in s
+    assert "見直しが終わると、終わりの時刻の目安が出ます" in s and "記録がまだ無い" in s and "ごろ" not in s
     old = tmp_path / "old" / "_paper_work"
     old.mkdir(parents=True)
     assert eta.suffix(old, now=T0) == ""

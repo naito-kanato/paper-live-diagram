@@ -311,7 +311,7 @@ def suffix(work, now: float | None = None) -> str:
     except Exception:
         return ""
     if not pl:
-        return "（目安：%sが終わると、終わりの時刻の目安が出ます。%s）" % (NAMES[BASE], TELL)
+        return "（目安：渡し終えた記録がまだ無いので、%sが終わると、終わりの時刻の目安が出ます（記録は作業フォルダに残り、同じ置き場で次に作るときは最初から出ます）。%s）" % (NAMES[BASE], TELL)
     return "（目安：%s。%s）" % (times_text(pl, now), TELL)
 
 
