@@ -110,7 +110,6 @@
  "'　追加のコメント'+(r.of?'（'+ofHtml(r.of)+'の一部へ）':'')": "'　follow-up'+(r.of?' (on part of '+ofHtml(r.of)+')':'')",
  "このコメントや答えに、追加で質問・コメントする": "Ask a follow-up question or comment on this comment or answer",
  "＋ コメントを足す": "＋ Add a comment",
- "ライブ中：コメントは作業フォルダに自動で保存され、AI の答えは、このページにそのまま出ます（「書き出し」は押さなくてよい）。": "Live: comments are saved to the work folder automatically, and the AI’s answers appear on this page (no need to press “Export”).",
  "コメントはこのブラウザに自動で保存されます。書き終えたら上の「書き出し」を押して、AI に「コメントに答えて」と伝えてください。": "Comments are saved in this browser automatically. When you finish, press “Export” above and tell the AI “answer my comments”.",
  "'このコメント（#'+c.n+'）を'+((c.replies||[]).length?'、追加のコメントごと':'')+'消しますか？'": "'Delete this comment (#'+c.n+')'+((c.replies||[]).length?' with its follow-ups':'')+'?'",
  "'この追加のコメント（#'+c.n+'-'+r.n+'）を消しますか？'": "'Delete this follow-up (#'+c.n+'-'+r.n+')?'",

@@ -204,14 +204,15 @@ def build(work, holes_only=False):
 
 def merge(base, ai, answers):
     """base（書き出しの形）に、まだない事前のコメントを足す。番号は、いまのコメントと答えの記録のどれよりも大きく。
-    根の問いを先に、あとは本文の順に番号を振る"""
+    番号は本文の順（ページの一覧も本文の順に並ぶので、根の問いから振ると、前の段落の問いが小さい番号より上に出る）。
+    根を先に答える順は livelib の答える順が根の印で決める（番号には持たせない）"""
     cs = [dict(c) for c in (base or {}).get("comments") or []]
     have = {c.get("id") for c in cs}
     top = max([int(c.get("n") or 0) for c in cs] + [int(m.group(1)) for k in answers
                                                     for m in [re.match(r"#(\d+)", k)] if m] + [0])
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
     added, kept = [], []
-    for c in sorted(ai, key=lambda c: (not c.get("root"), c["_pos"])):
+    for c in sorted(ai, key=lambda c: c["_pos"]):
         if c["id"] in have:
             kept.append(c["id"])
             continue

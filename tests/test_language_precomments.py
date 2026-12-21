@@ -242,14 +242,15 @@ def test_precomments_put_in_like_user_comments(copy_full):
     d = json.loads((work / "comments" / ("%s_ai_precomments.json" % SHORT)).read_text(encoding="utf-8"))
     assert livelib.valid_export(d, SHORT)
     ai = [c for c in d["comments"] if livelib.is_ai(c)]
-    assert [c["id"] for c in ai] == ["ai-R1", "ai-H1", "ai-H2"] and [c["n"] for c in ai] == [1, 2, 3]
-    r1, h1, h2 = ai
+    # 番号は本文の順（根の問いでも先にしない。ページの一覧は本文の順に並ぶ。答える順は livelib が根の印で決める）
+    assert [c["id"] for c in ai] == ["ai-H1", "ai-R1", "ai-H2"] and [c["n"] for c in ai] == [1, 2, 3]
+    h1, r1, h2 = ai
     assert r1["root"] and r1["block"] == h1["block"] and r1["core"] and r1["holes"] == ["H1", "H2"]
     assert h1["kind"] == "text" and h1["lang"] == "ja" and h1["quote"] == "試しの訳"      # 訳の側の語句
     assert h2["kind"] == "block"
     page = copy_full["html"].read_text(encoding="utf-8")
     seed = json.loads(re.search(r"^const SEED=(.*);", page, re.M).group(1).replace("<\\/", "</"))
-    assert [c["id"] for c in seed] == ["ai-R1", "ai-H1", "ai-H2"]             # ファイルで開いても出る
+    assert [c["id"] for c in seed] == ["ai-H1", "ai-R1", "ai-H2"]             # ファイルで開いても出る
     assert "aiTag(c)" in page and "AI の問い（土台）" in page
 
 
@@ -296,7 +297,7 @@ def test_precomments_keep_user_comments_and_numbers(copy_built):
     fake_precomments(work)
     run("precomments.py", work)
     d = json.loads((work / "comments" / ("%s_ai_precomments.json" % SHORT)).read_text(encoding="utf-8"))
-    assert [(c["id"], c["n"]) for c in d["comments"]] == [("c7", 7), ("ai-R1", 10), ("ai-H1", 11), ("ai-H2", 12)]
+    assert [(c["id"], c["n"]) for c in d["comments"]] == [("c7", 7), ("ai-H1", 10), ("ai-R1", 11), ("ai-H2", 12)]
     assert "そのまま" in run("precomments.py", work).out           # 2回目は足さない
 
 
@@ -348,22 +349,23 @@ def test_user_comments_first_then_ai_one_by_one():
 def test_comments_read_follows_the_order(copy_full, tmp_path):
     work = copy_full["work"]
     r = run("comments_read.py", work, "--downloads", tmp_path)
-    assert "今回出すのは #1" in r.out and "根の問い" in r.out and "芯:" in r.out
-    assert "## #2" not in r.out and "## #3" not in r.out
-    write_json(work / "answers.json", {"#1": {"text": "根の答え。", "src": ["文献1"]}})
+    # 番号は本文の順で、根の問いは #2。答える順は根が先（番号の順ではない）
+    assert "今回出すのは #2" in r.out and "根の問い" in r.out and "芯:" in r.out
+    assert "## #1" not in r.out and "## #3" not in r.out
+    write_json(work / "answers.json", {"#2": {"text": "根の答え。", "src": ["文献1"]}})
     r = run("comments_read.py", work, "--downloads", tmp_path)
-    assert "今回出すのは #2" in r.out and "穴のメモ" in r.out
+    assert "今回出すのは #1" in r.out and "穴のメモ" in r.out
 
 
 def test_root_answers_need_sources(copy_full):
     work = copy_full["work"]
-    write_json(work / "answers_add.json", {"#1": "根の答え（出典なし）。"})
+    write_json(work / "answers_add.json", {"#2": "根の答え（出典なし）。"})
     r = run("answers_add.py", work, "--dry", check=False)
     assert r.returncode == 1 and "根の問いへの答えに出典（src）がない" in r.out
-    write_json(work / "answers_add.json", {"#1": {"text": "根の答え。", "src": "文献1"}})
+    write_json(work / "answers_add.json", {"#2": {"text": "根の答え。", "src": "文献1"}})
     assert "src は文字列の一覧にする" in run("answers_add.py", work, "--dry", check=False).out
-    write_json(work / "answers_add.json", {"#1": {"text": "根の答え。", "src": ["文献1", "https://example.org/a"]},
-                                           "#2": "穴の答え（出典なしでよい）。"})
+    write_json(work / "answers_add.json", {"#2": {"text": "根の答え。", "src": ["文献1", "https://example.org/a"]},
+                                           "#1": "穴の答え（出典なしでよい）。"})
     assert run("answers_add.py", work, "--dry").returncode == 0
 
 

@@ -1264,8 +1264,8 @@ const SEED=%%SEED%%;   /* ページに入れたコメント（ライブの live.
         +(ansOfR(c,r)?ansBox(r.id,ansOfR(c,r),NW[c.id]):'')+'</div>').join('')
       +'<div class="more"><button class="btn" data-a="reply" type="button" title="このコメントや答えに、追加で質問・コメントする">＋ コメントを足す</button></div>'
       +'</div>').join('')
-      +'<p class="note">'+(RO?RO_MSG:FSA?'コメントは、ダウンロードの中の '+DL_SUB+' に自動で保存されます。書き終えたら AI に「コメントに答えて」と伝えてください。':LIVE.on?'ライブ中：コメントは作業フォルダに自動で保存され、AI の答えは、このページにそのまま出ます（「書き出し」は押さなくてよい）。'
-        :'コメントはこのブラウザに自動で保存されます。書き終えたら上の「書き出し」を押して、AI に「コメントに答えて」と伝えてください。')+'</p>';
+      +(LIVE.on&&!RO&&!FSA?'':'<p class="note">'+(RO?RO_MSG:FSA?'コメントは、ダウンロードの中の '+DL_SUB+' に自動で保存されます。書き終えたら AI に「コメントに答えて」と伝えてください。'
+        :'コメントはこのブラウザに自動で保存されます。書き終えたら上の「書き出し」を押して、AI に「コメントに答えて」と伝えてください。')+'</p>');
     mountJs(box);
     /* 図の範囲へのコメントには、選んだ範囲の切り抜きを小さく見せる（図を、範囲がちょうど枠に収まる大きさと位置に置く） */
     box.querySelectorAll('.rgn').forEach(d=>{const c=C.find(x=>x.id===d.dataset.rgn),f=c&&document.getElementById(c.block),im=f&&f.querySelector('img');if(!im)return;
