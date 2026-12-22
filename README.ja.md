@@ -6,7 +6,7 @@
 
 ![論文の PDF と頼む一言から、AI が読む人の詳しさを1問だけボタンで聞いて設定を一度だけ伝え、PDF が原文と訳を切り替えられる図つきの HTML になって出てきて、そのページに AI の問い（土台の問いが先）が並び、「完成品ができました」と伝えてから問いに1件ずつ答え、読む人が文を選んで・図を囲んでコメントすると、動かせる図つきの答えが開いたページに出て、つまみを動かすまで（見本の論文で、動く絵）](docs/flow.gif)
 
-版 0.4.0（2026-12-22）。**[最新版をダウンロード](https://github.com/naito-kanato/paper-live-diagram/releases/latest/download/paper-live-diagram.zip)**（スキル入りの作業フォルダの一式）。変更の記録は [CHANGELOG.md](CHANGELOG.md)。
+版 0.4.0（2026-12-23）。**[最新版をダウンロード](https://github.com/naito-kanato/paper-live-diagram/releases/latest/download/paper-live-diagram.zip)**（スキル入りの作業フォルダの一式）。変更の記録は [CHANGELOG.md](CHANGELOG.md)。
 
 使い方の説明は **[how_to_use.html](how_to_use.html)** にあります（ダウンロードしてブラウザで開く。zip の一式にも入っています。右上で日本語と英語を切り替えます）。
 
