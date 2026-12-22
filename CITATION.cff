@@ -5,8 +5,8 @@ type: software
 authors:
   - family-names: Naito
     given-names: Kanato
-version: 0.3.0
-date-released: 2026-12-16
+version: 0.4.0
+date-released: 2026-12-22
 license: MIT
 repository-code: "https://github.com/naito-kanato/paper-live-diagram"
 abstract: >-
