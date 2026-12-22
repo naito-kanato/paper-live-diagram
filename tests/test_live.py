@@ -733,11 +733,14 @@ def run_page(html, body, size="1280,800"):
     if not exes:
         pytest.skip("Edge も Chrome も無い")
     import tempfile
-    with tempfile.TemporaryDirectory() as td:
-        r = subprocess.run([exes[0], "--headless=new", "--disable-gpu", "--window-size=" + size, "--no-first-run", "--user-data-dir=" + td,
-                            "--virtual-time-budget=8000", "--dump-dom", html.as_uri()], capture_output=True, timeout=120)
-    m = re.search(r'<pre id="T">(.*?)</pre>', r.stdout.decode("utf-8", "replace"))
-    if not m:
+    for exe in exes:   # Edge が何も返さない PC がある（起動してすぐ終わる）。次のブラウザで試す
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            r = subprocess.run([exe, "--headless=new", "--disable-gpu", "--window-size=" + size, "--no-first-run", "--user-data-dir=" + td,
+                                "--virtual-time-budget=8000", "--dump-dom", html.as_uri()], capture_output=True, timeout=120)
+        m = re.search(r'<pre id="T">(.*?)</pre>', r.stdout.decode("utf-8", "replace"))
+        if m:
+            break
+    else:
         pytest.skip("ブラウザが結果を返さなかった")
     return json.loads(m.group(1).replace("&quot;", '"'))
 
@@ -906,6 +909,62 @@ def test_card_words_and_print():
     assert "if(rf.closest('#peek')){peekGo(c,r?r.id:null);return}" in page
     assert re.search(r"@media print\{\s*[^}]*#peek[,{]", page)
     assert all(k in table for k in ("一覧で開く", "まだ答えていません", "閉じる（Esc）", "コメントと答え"))
+
+
+# カードを出したあとに中身が伸びる（答えの図があとから読みこまれる・ライブで答えが入る）とき。sensei-slides の tests/test_live.py と同じ確かめ
+GROW_STEPS = """const pk=document.getElementById('peek'),D=document.documentElement,mk=()=>document.querySelector('.chip[data-id="%(id)s"]');
+  await sleep(300);if(document.body.classList.contains('list-open')){document.getElementById('cm-open').click();await sleep(400)}
+  document.getAnimations().forEach(a=>a.finish());await sleep(50);
+  mk().scrollIntoView({block:'center'});await sleep(100);const y=mk().getBoundingClientRect();
+  mk().dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:y.left+3,clientY:y.top+3}));await sleep(200);
+  const h0=pk.offsetHeight,box=document.createElement('div');box.style.height='900px';pk.querySelector('.pk-b').appendChild(box);
+  await sleep(300);dispatchEvent(new Event('resize'));await sleep(50);   /* 画面なしのブラウザでは ResizeObserver が来ないことがあるので、窓の大きさの知らせでも置き直させる */
+  const r=pk.getBoundingClientRect();log.grew=pk.offsetHeight>=h0&&pk.querySelector('.pk-b').scrollHeight>900;
+  log.fits=r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=D.clientWidth;log.where=[r.left,r.top,r.right,r.bottom,innerWidth,innerHeight,h0];"""
+
+REPLY_STEPS = """const pk=document.getElementById('peek'),pop=document.getElementById('pop'),mk=()=>document.querySelector('.chip[data-id="%(id)s"]');
+  const tap2=t=>{const b=t.getBoundingClientRect(),o={bubbles:true,clientX:b.left+5,clientY:b.top+5,pointerId:1,isPrimary:true};t.dispatchEvent(new PointerEvent('pointerdown',o));t.dispatchEvent(new PointerEvent('pointerup',o))};
+  await sleep(300);if(document.body.classList.contains('list-open')){document.getElementById('cm-open').click();await sleep(400)}
+  mk().click();await sleep(200);pk.querySelector('[data-a=pk-add]').click();await sleep(200);log.both=isOpen()&&!pk.hidden;
+  const ta=pop.querySelector('textarea');tap2(ta);await sleep(100);log.kept=isOpen()&&!pk.hidden;
+  ta.value='カードから';pop.querySelector('[data-a=save]').click();await sleep(200);
+  log.added=!isOpen()&&!pk.hidden&&pk.querySelectorAll('.rp').length===2&&pk.innerText.includes('カードから')&&!document.body.classList.contains('list-open');
+  document.getElementById('cm-mode').click();const w=document.createTreeWalker(pk.querySelector('.ansbox .at'),NodeFilter.SHOW_TEXT),g=document.createRange();let t;while((t=w.nextNode())&&!t.nodeValue.includes('答えの文'));
+  g.setStart(t,0);g.setEnd(t,2);getSelection().removeAllRanges();getSelection().addRange(g);t.parentNode.dispatchEvent(new MouseEvent('mouseup',{bubbles:true}));await sleep(200);
+  log.part=isOpen()&&!pk.hidden&&pop.querySelector('.q').textContent==='答え';"""
+
+
+def card_page(copy_full):
+    """#1 に答えと、答えのない追加のコメントを付けたページ（ファイルで書ける形）。戻り値：(HTML, コメントの id)"""
+    sys.path.insert(0, str(SCRIPTS))
+    import livelib
+    work, html = copy_full["work"], copy_full["html"]
+    pre = json.loads((work / "comments" / ("%s_ai_precomments.json" % SHORT)).read_text(encoding="utf-8"))["comments"]
+    cid = pre[0]["id"]
+    pre[0]["replies"] = [{"id": "r1", "n": 1, "comment": "もう少し", "created": "2026-12-07T10:00:00Z"}]
+    write_json(work / "card.json", export(pre))
+    write_json(work / "answers.json", {cid: "答えの文です。"})
+    run("build_html.py", work, html, "--comments", work / "card.json")
+    livelib.set_page_mode(html, livelib.FILE_MODE)
+    return html, cid
+
+
+@pytest.mark.parametrize("size", ["1280,800", "1000,480"])
+def test_card_stays_in_the_window_when_its_content_grows(copy_full, size):
+    """カードは、出したあとに中身が伸びても（図の読みこみ・ライブの答え）画面からはみ出さない。前は、伸びる前の高さで置いたまま下へ伸びた"""
+    html, cid = card_page(copy_full)
+    log = run_page(html, GROW_STEPS % {"id": cid}, size)
+    where = log.pop("where")
+    assert log == {"grew": True, "fits": True}, (log, where)
+    assert "new ResizeObserver(()=>{if(PK.id" in (ASSETS / "template.html").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("size", ["375,800", "1280,800"])
+def test_follow_up_can_be_written_from_the_card(copy_full, size):
+    """一覧を開かずに、カードの「＋ コメントを足す」から追加のコメントを書ける。書くあいだも足したあとも、カードは出たまま。
+    コメントモードでカードの答えの文を選ぶと、その部分への追加のコメントになる（一覧と同じ）"""
+    html, cid = card_page(copy_full)
+    assert run_page(html, REPLY_STEPS % {"id": cid}, size) == {"both": True, "kept": True, "added": True, "part": True}
 
 
 # カードの大きさと、つかんで動かす（template.html の PEEK の「つかんで動かす」。sensei-slides の tests/test_live.py と同じ確かめ）
