@@ -1034,7 +1034,7 @@ const SEED=%%SEED%%;   /* ページに入れたコメント（ライブの live.
       openPop(rect.left,rect.bottom+8,{data:i.data,label:'新しいコメント・'+where(i.data),quote:i.data.quote,text:''});
       $$('mark.cm[data-id="_tmp"]').forEach(m=>{m.classList.add('on');m.removeAttribute('title')})},0)}
   document.addEventListener('mouseup',onSelect);document.addEventListener('touchend',onSelect);
-  /* 図をドラッグして、囲んだ範囲にコメント（押しただけなら、その場所に小さな枠）。範囲は図に対する 0〜1 の割合で覚える */
+  /* 図をドラッグして、囲んだ範囲にコメント（押しただけでは始めない。式だけは、押すと式全体へのコメント）。範囲は図に対する 0〜1 の割合で覚える */
   let drag=null;const clamp=v=>Math.max(0,Math.min(1,v));
   function dragRect(e){const d=drag,x1=clamp((e.clientX-d.b.left)/d.b.width),y1=clamp((e.clientY-d.b.top)/d.b.height);
     return [Math.min(d.x0,x1),Math.min(d.y0,y1),Math.abs(x1-d.x0),Math.abs(y1-d.y0)]}
@@ -1056,7 +1056,7 @@ const SEED=%%SEED%%;   /* ページに入れたコメント（ライブの live.
     /* 式は小さいので、押しただけなら式全体へのコメントにする（ドラッグしたときだけ、式の一部） */
     if(d.f&&d.f.classList.contains('eq')&&w*d.b.width<8&&h*d.b.height<8){d.tmp.parentNode.removeChild(d.tmp);const data={kind:'block',block:d.f.id,lang:root.dataset.lang};
       openPop(e.clientX+12,e.clientY+12,{data,label:'新しいコメント・'+where(data),quote:'',text:''});return}
-    if(w*d.b.width<8&&h*d.b.height<8){w=Math.min(1,48/d.b.width);h=Math.min(1,48/d.b.height);x=clamp(Math.min(d.x0-w/2,1-w));y=clamp(Math.min(d.y0-h/2,1-h))}
+    if(w*d.b.width<8&&h*d.b.height<8){d.tmp.remove();return}
     const rect=[x,y,w,h].map(v=>Math.round(v*1000)/1000);putRect(d.tmp,rect);
     if(d.ans){const o=d.ans,sn=o.cv&&window.PF?PF.snap(o.cv,960):null;
       openPop(e.clientX+12,e.clientY+12,{peek:o.peek,reply:Object.assign({cid:o.cid,from:o.from,quote:'',of:o.of,rect,fig:o.fig,akey:o.akey},sn?{snap:sn.url,snapwh:[sn.w,sn.h],knobs:sn.knobs}:{}),label:(C.find(x=>x.id===o.cid)?'#'+C.find(x=>x.id===o.cid).n+'-'+nextRn(C.find(x=>x.id===o.cid))+'　':'')+'追加のコメント・'+o.of+'の一部へ',quote:'',text:''});return}
@@ -1688,8 +1688,19 @@ const SEED=%%SEED%%;   /* ページに入れたコメント（ライブの live.
     im.src=url+'live/ping.png?work='+encodeURIComponent(DOC.work)+'&t='+Date.now()}
   if(RO){document.body.classList.add('ro');const d=$('#live-dot');d.hidden=false;d.textContent='読むだけ';d.title=RO_MSG}
   load();loadSeen();render();if(RO){legacyNote();liveProbe()}else liveStart();
-  /* 読み込み直したとき、前に開いていたコメントをまた開く。一覧はその項目へ送る。本文は、ブラウザが元の位置に戻すのに任せ、
-     はじめから開いたとき（いちばん上にいるとき）だけ、そのコメントの段落へ行く */
+  /* 読み込み直したとき（「新しい版を読みこむ」・F5）は、本文を見ていた位置から始める。ページを離れるときに、目印の段落（anchor）とその画面の中の高さを
+     このタブに覚え、同じ段落を同じ高さに置く。前はブラウザが戻す画素の位置に任せていたので、作り直しで上の長さが変わるとずれた。
+     並びは画像がそろうまで動くので、load のあとまで置き直す（そのあいだに自分で動かしたら触らない） */
+  const POSK=K+'pos';let posOK=false,posTouched=false;
+  const POS=(()=>{try{const n=performance.getEntriesByType('navigation')[0];return n&&/^(reload|back_forward)$/.test(n.type)?JSON.parse(sessionStorage.getItem(POSK)||'null'):null}catch(e){return null}})();
+  function savePos(){if(!posOK&&!posTouched)return;const a=scrollY<4?null:anchor();try{sessionStorage.setItem(POSK,JSON.stringify(a?{id:a.b.id,top:Math.round(a.top)}:{id:'',top:0}))}catch(e){}}
+  function restorePos(){if(!POS||posTouched)return;const b=POS.id&&document.getElementById(POS.id);if(b)scrollBy(0,b.getBoundingClientRect().top-POS.top);else if(!POS.id)scrollTo(0,0)}
+  ['wheel','touchstart','pointerdown','keydown'].forEach(t=>addEventListener(t,()=>{posTouched=true},{passive:true,capture:true}));
+  addEventListener('pagehide',savePos);addEventListener('beforeunload',savePos);
+  addEventListener('load',()=>{restorePos();setTimeout(restorePos,250);setTimeout(()=>{posOK=true},320)});
+  if(POS){try{history.scrollRestoration='manual'}catch(e){}restorePos()}
+  /* 読み込み直したとき、前に開いていたコメントをまた開く。一覧はその項目へ送る。
+     本文は、はじめから開いたとき（いちばん上にいるとき）だけ、そのコメントの段落へ行く */
   /* 一覧の「見ていた位置」も覚える：いちばん上に見えているコメントの id と、そこからのずれ（px）。
      選択を外していても、読み込み直したら同じコメントの所から始まる。答えが増えて長さが変わっても、コメントを目印にするのでずれない */
   const lbox=$('#list-items');let lposT=0,lposReady=false,lTouched=false;
@@ -1709,7 +1720,7 @@ const SEED=%%SEED%%;   /* ページに入れたコメント（ライブの live.
     place();
     /* 読みこみが終わって並びが落ち着いたら、もう一度合わせる（そのあいだに自分で動かしていたら、触らない） */
     addEventListener('load',()=>{const again=()=>{if(!lTouched)place()};again();setTimeout(again,250);
-      setTimeout(()=>{lposReady=true;if(c&&scrollY<4&&selId===c.id)jump(c)},320)})})();
+      setTimeout(()=>{lposReady=true;if(c&&!POS&&scrollY<4&&selId===c.id)jump(c)},320)})})();
 })();
 </script>
 </body>

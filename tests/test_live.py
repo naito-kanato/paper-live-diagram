@@ -967,6 +967,40 @@ def test_follow_up_can_be_written_from_the_card(copy_full, size):
     assert run_page(html, REPLY_STEPS % {"id": cid}, size) == {"both": True, "kept": True, "added": True, "part": True}
 
 
+# 読み込み直し。1回目：本文の途中まで送って読み込み直す。2回目：同じ段落が同じ高さにあるか
+RELOAD_STEPS = """const bs=[...document.querySelectorAll('article .blk')],b=bs[Math.floor(bs.length*.6)],top=()=>b.getBoundingClientRect().top;
+  if(!sessionStorage.getItem('ph')){await sleep(900);scrollBy({top:top()-120,behavior:'instant'});await sleep(100);sessionStorage.setItem('ph',top());location.reload();await sleep(1e7)}
+  await sleep(900);log.off=Math.abs(top()-sessionStorage.getItem('ph'))<=2;log.moved=scrollY>300;log.where=[top(),+sessionStorage.getItem('ph'),scrollY];"""
+
+
+@pytest.mark.parametrize("longer", [False, True])
+def test_reload_starts_where_the_reader_was(copy_full, longer):
+    """読み込み直すと、見ていた段落が同じ高さにある。作り直しで上が長くなっても、同じ段落から"""
+    html, _ = card_page(copy_full)
+    page = html.read_text(encoding="utf-8")
+    css = "<style>article{padding-bottom:1500px}</style>"
+    if longer:   # 2回目に開いたときだけ、本文の上が長い
+        css += "<script>if(sessionStorage.getItem('ph'))document.documentElement.insertAdjacentHTML('beforeend','<style>article{padding-top:700px!important}</style>')</script>"
+    html.write_text(page.replace("</head>", css + "</head>", 1), encoding="utf-8")
+    log = run_page(html, RELOAD_STEPS)
+    where = log.pop("where")
+    assert log == {"off": True, "moved": True}, (log, where)
+
+
+CLICK_STEPS = """const E=(t,k,x,y)=>t.dispatchEvent(new MouseEvent(k,{bubbles:true,cancelable:true,button:0,clientX:x,clientY:y})),wr=()=>isOpen();
+  await sleep(300);document.getElementById('cm-mode').click();const t=document.querySelector('article figure.blk img');t.style.minHeight='200px';t.scrollIntoView({block:'center',behavior:'instant'});await sleep(100);
+  const r=t.getBoundingClientRect(),x=r.left+r.width*.3,y=r.top+r.height*.3;
+  E(t,'mousedown',x,y);E(t,'mousemove',x+2,y+2);E(t,'mouseup',x+2,y+2);E(t,'click',x+2,y+2);await sleep(200);
+  log.click=wr()||!!document.querySelector('.cm-rect.tmp');
+  E(t,'mousedown',x,y);E(t,'mousemove',x+60,y+40);E(t,'mouseup',x+60,y+40);E(t,'click',x+60,y+40);await sleep(200);log.drag=wr()&&!!document.querySelector('.cm-rect.tmp');"""
+
+
+def test_click_alone_does_not_start_a_comment(copy_full):
+    """コメントモードで図をクリックしただけでは、コメントを始めない（枠も残さない）。ドラッグで囲んだときだけ始まる"""
+    html, _ = card_page(copy_full)
+    assert run_page(html, CLICK_STEPS) == {"click": False, "drag": True}
+
+
 # カードの大きさと、つかんで動かす（template.html の PEEK の「つかんで動かす」。sensei-slides の tests/test_live.py と同じ確かめ）
 DRAG_STEPS = """const pk=document.getElementById('peek'),card=()=>!pk.hidden,B=()=>pk.getBoundingClientRect(),D=document.documentElement;
   const mk=()=>document.querySelector('.chip[data-id="%(id)s"]'),PD=(t,type,x,y)=>t.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,clientX:x,clientY:y,pointerId:1,isPrimary:true,button:0}));
