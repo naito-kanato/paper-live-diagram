@@ -36,7 +36,7 @@ description: 論文に、ライブで図解が付くスキル。論文の PDF �
 
 | 段 | すること | コマンド | 読む節 |
 |---|---|---|---|
-| 1 | 取り出す・【質問】で詳しさを聞く → 設定を書いて「この設定で進めます」と伝える（待たない） | `extract.py 論文.pdf W` と `next_step.py W --start --request <依頼の言語>` → 答えで `--level <詳しさ>` を足してもう一度 | `steps 1`・`steps 設定`。文字の層がなければ `scan` |
+| 1 | 取り出す・【質問】で詳しさを聞く → 設定を書いて「この設定で進めます」と伝える（待たない） | （PDF の場所が分からなければ先に `find_pdf.py [名前の一部]`）`extract.py 論文.pdf W` と `next_step.py W --start --request <依頼の言語>` → 答えで `--level <詳しさ>` を足してもう一度 | `steps 1`・`steps 設定`。文字の層がなければ `scan` |
 | 2 | 見直して `edits.json` を書く（書誌・ライセンス・drop・段落・⚠式・⚠字形・図） | `show.py W b025`、書いたら `extract.py 論文.pdf W --no-pages` | `steps 2`・`edits` |
 | 2b | 通し読み（訳さない OCR の論文。頭から読み、不自然な所を画像で確かめて直す。残りは `doubts`） | `show.py W b010..b045` | `steps 2b`・`通し読みの担当` |
 | 3 | 訳す（論文と依頼の言語が違うときだけ。glossary → `<記号>.json`。長ければ分けて【並行して頼む】。原文のおかしな所は担当が印で返す） | — | `steps 3`・`language` |

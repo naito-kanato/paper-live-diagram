@@ -80,7 +80,7 @@ npx skills add naito-kanato/paper-live-diagram
 
 入るのは、このリポジトリの `skills/paper-live-diagram/`（スキルを使うときに要る物と LICENSE）だけです。説明の動画や画像・テスト・見本は入りません。
 
-Node.js が無いときは、上の「最新版をダウンロード」の zip（スキル入りの作業フォルダの一式）を解凍して、そのフォルダで AI エージェントを開きます。自分のフォルダに入れるときは、zip の中の `.agents/skills/paper-live-diagram/`（リポジトリの `skills/paper-live-diagram/` と同じ中身）を、使うエージェントがスキルを読む場所に、**`paper-live-diagram` という名前のまま**置きます（フォルダ名を変えると読み込まないツールがあります）。
+Node.js が無いときは、上の「最新版をダウンロード」の zip（スキル入りの作業フォルダの一式）を解凍して、`how_to_use.html` がすぐ見えるフォルダを AI エージェントで開きます（1つ上のフォルダを開くと、スキルが見つからず、AI がスキルなしで作ってしまいます）。自分のフォルダに入れるときは、zip の中の `.agents/skills/paper-live-diagram/`（リポジトリの `skills/paper-live-diagram/` と同じ中身）を、使うエージェントがスキルを読む場所に、**`paper-live-diagram` という名前のまま**置きます（フォルダ名を変えると読み込まないツールがあります）。
 
 | エージェント | 置く場所（作業フォルダの中） | 個人の場所 |
 |---|---|---|

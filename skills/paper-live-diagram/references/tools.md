@@ -16,6 +16,7 @@
 
 | ファイル | 役目 |
 |---|---|
+| `scripts/find_pdf.py` | 論文の PDF の場所が分からないときに、候補を決まった順（今開いているフォルダの直下 → 無ければダウンロードフォルダ）で探し、次の手を出す |
 | `scripts/extract.py` | PDF → 頁の画像・ブロック・図の切り抜き。`edits.json` を当てる。`outline.md` に直す所の印（⚠式・⚠字形・⚠OCR・？切れ目）。`--ocr` でスキャンを OCR で読む |
 | `scripts/ocr.py` | スキャンの OCR の部品（`extract.py`・`check.py` が使う）：どの OCR で読むか・見開きを左右に分ける・行を座標で並べる・日本語の字の間の空白を落とす・`W/ocr.json`・式と記号の疑いの印・帯の画像 `W/pages_hi/` |
 | `scripts/winocr.ps1` | Windows に入っている OCR（Windows.Media.Ocr）で頁の画像を読む（`ocr.py` が Windows PowerShell 5.1 から呼ぶ） |
