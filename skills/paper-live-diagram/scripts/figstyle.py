@@ -11,7 +11,7 @@
     ...
     save(f, "ans/example.png")
 
-見た目の決まり（一覧で縮んで出る大きさ・ラベルの数）は references/figures.md「見た目の決まり」。文字の下限は MIN_FONT（save が知らせる）。
+どんな図にするか（一覧で縮んで出る大きさなど）は references/figures.md「どんな図を付けるか」。文字の下限は MIN_FONT（save が知らせる）。
 """
 import sys
 

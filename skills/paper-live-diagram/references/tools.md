@@ -58,8 +58,8 @@
 | `references/scan.md` | スキャンの PDF（OCR で読む・印の所の直し方・OCR が使えないときの manual.json・式と図の描き直し） |
 | `references/edits.md` | `edits.json` の書き方 |
 | `references/answers.md` | コメントへの答え：拾う・読む・書く・取りこむ・伝える |
-| `references/answer-forms.md` | 答えの型（テンプレ）9つと、見出し・箇条・囲み・表・数式の記法。答えを書く前に読む |
-| `references/figures.md` | 答えの図：いつ描くか・模式図・動かせる図の選び方・見た目の決まり |
+| `references/answer-forms.md` | 答えの記法：見出し・箇条・表・出典・数式の書き方。答えを書く前に読む |
+| `references/figures.md` | 答えの図：どんな図を付けるか・作り方 |
 | `references/jsfig.md` | 動かせる図（JS）の書き方：つまみ・描く道具・確かめ方 |
 | `references/live.md` | ライブ：始める・コメントが来るたび・区切りと終わり方 |
 | `references/page.md` | ページの振る舞い（一覧・たたみ式・未読・絞り込み）。テンプレートを直すときに保つ形 |

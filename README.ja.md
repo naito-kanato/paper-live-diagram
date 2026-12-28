@@ -182,7 +182,7 @@ AI が HTML を「ファイルで開いても書ける形」にします。
 
 AI が最初に読む `SKILL.md` は、何を作るか・大事な考え方・流れの骨・どの手順書をいつ読むかだけにしてあります（80行ほど）。細かい決まり（訳し方・答えの書き方・図・ライブ・スキャンの PDF など）は `references/` に分け、AI は `guide.py <名前> <節>` で今要る節だけを読みます。`next_step.py` は作業フォルダのファイルから「どこまで済んで、次に何をするか（読む節つき）」を出し、`check_done.py` は渡す前に、設定・HTML が訳・答えより新しいか・訳の検査・AI の問い・答えの図・まだ答えていないコメント・ライブを1行ずつ（✔ ⚠ ✘）確かめます。会話が長くなって前半を忘れたときや、別のエージェントに引き継いだときも、同じ所から続けられます。
 
-原文の直しは `edits.json` に書き（`extract.py` が当てる）、訳語は `glossary.md` でそろえます。答えの型は `references/answer-forms.md` の9つ、模式図の色・線・文字は `scripts/figstyle.py`、動かせる図の確かめは `jsfig_check.py` です。言語の分かれの表は `references/language.md`。
+原文の直しは `edits.json` に書き（`extract.py` が当てる）、訳語は `glossary.md` でそろえます。答えの書き方は `references/answers.md`、記法は `references/answer-forms.md`、模式図の色・線・文字は `scripts/figstyle.py`、動かせる図の確かめは `jsfig_check.py` です。言語の分かれの表は `references/language.md`。
 
 ### ライブの中身
 
@@ -219,7 +219,7 @@ zip の一式（`.agents`・`.claude` の2組のスキルと `.codex/rules`・�
 | `assets/template.html` | ページのひな形（切り替え・コメント・一覧・ライブ） |
 | `assets/jsfig.js` | 動かせる図の描画部品 |
 | `assets/ans_figs_start.py` | 答えの図を描くスクリプトのひな形（作業フォルダに写して使う） |
-| `references/` | 細かい決まり：作る流れと訳し方（`steps.md`）・日本語の本文（`japanese.md`）・スキャンの PDF（`scan.md`）・`edits.json` の書き方（`edits.md`）・コメントへの答え（`answers.md`）・答えの型（`answer-forms.md`）・答えの図（`figures.md`・`jsfig.md`）・ライブ（`live.md`）・ページの振る舞い（`page.md`）・道具の一覧（`tools.md`）・エージェントごとの道具の対応表（`agents.md`） |
+| `references/` | 細かい決まり：作る流れと訳し方（`steps.md`）・日本語の本文（`japanese.md`）・スキャンの PDF（`scan.md`）・`edits.json` の書き方（`edits.md`）・コメントへの答え（`answers.md`）・答えの記法（`answer-forms.md`）・答えの図（`figures.md`・`jsfig.md`）・ライブ（`live.md`）・ページの振る舞い（`page.md`）・道具の一覧（`tools.md`）・エージェントごとの道具の対応表（`agents.md`） |
 | `assets/briefs/訳の担当.md` | 長い論文を分けて訳すときの、別のエージェントへの依頼文の雛形 |
 | `assets/codex/paper-live-diagram.rules` | Codex で、サンドボックスの外で要るコマンドだけを確認なしで動かす決まり |
 | `requirements.txt` | Python の部品の一覧 |

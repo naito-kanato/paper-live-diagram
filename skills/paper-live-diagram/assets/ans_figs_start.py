@@ -95,7 +95,7 @@ os.makedirs(OUT, exist_ok=True)
 
 def example():
     """#1 何を言う図かを1行で（この行は、あとで図を使い回すときの手がかりになる）"""
-    f, ax = blank(6.6, 3.6)          # 座標はインチ。文字の大きさ・ラベルの数は references/figures.md「見た目の決まり」
+    f, ax = blank(6.6, 3.6)          # 座標はインチ。どんな図にするかは references/figures.md
     ax.add_patch(Rectangle((0.6, 1.2), 2.2, 1.2, fc=COL.light, ec=COL.gray, lw=LW.thin))
     arrow(ax, (3.1, 1.8), (4.4, 1.8), color=COL.blue)
     label(ax, 5.3, 1.8, "ラベルは名詞で", color=COL.blue, fs=15)

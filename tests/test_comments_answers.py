@@ -104,16 +104,34 @@ def test_answers_add_rejects_bad(copy_built):
     assert not (work / "answers.json").exists()
 
 
-def test_answer_form_examples_pass(copy_built):
-    """references/answer-forms.md の例は、どれも answers_add.py を ✘・⚠ なしで通る"""
+def test_answer_notation_in_guide_passes(copy_built):
+    """references/answer-forms.md に「使える」と書いた印と数式は、どれも answers_add.py を ✘・⚠ なしで通る"""
     work = copy_built["work"]
     md = (SKILL / "references" / "answer-forms.md").read_text(encoding="utf-8")
-    ex = re.findall(r"```例\n(.*?)```", md, re.S)
-    assert len(ex) == 9
-    write_json(work / "answers_add.json", {"#%d" % (i + 1): t.strip() for i, t in enumerate(ex)})
+    marks = ["【見出し】", "〈小見出し〉", "[式] v = x", "文の中の $v$。", "・箇条", "　・2段目", "1. 番号", "| A | B |", "| 1 | 2 |",
+             "[要点] 要点", "[例] 例", "[注] 注", "**語**：説明"]
+    for m in ("`【見出し】`", "`〈小見出し〉`", "`[式] 式`", "`$式$`", "`・文`", "`1. 文`", "`[要点] 文`", "`[例] 文`", "`[注] 文`", "`**語**`", "`src`"):
+        assert m in md, m
+    maths = md[md.index("## 2. 数式の書き方"):md.index("JSON に書くとき")]
+    cmds = sorted(set(re.findall(r"\\([A-Za-z]+)", maths)) - {"left", "right"})
+    assert {"frac", "sqrt", "varphi", "mathrm", "text", "hat"} <= set(cmds), cmds
+    text = "\n".join(["1文目で答える。", ""] + marks + ["[式] \\%s{a}" % c for c in cmds] + ["[式] \\left( a \\right)"])
+    write_json(work / "answers_add.json", {"#1": text, "#2": "長い答え。" * 150})      # 長いだけでは ⚠ を出さない（形は書く人が決める）
     r = run("answers_add.py", work, "--dry", check=False)
-    assert r.returncode == 0, r.out
-    assert "✘ 0・⚠ 0" in r.out, r.out
+    assert r.returncode == 0 and "✘ 0・⚠ 0" in r.out, r.out
+
+
+def test_answer_rules_kept_short():
+    """答え方の決まりは短く保つ。使っていて出た声から来た決まりは、短くしても消さない。質問の種類ごとの型・例は置かない"""
+    ref = SKILL / "references"
+    ans = (ref / "answers.md").read_text(encoding="utf-8")
+    fig = (ref / "figures.md").read_text(encoding="utf-8")
+    how = ans[ans.index("### 書き方"):ans.index("### 訳の指摘")]
+    for s in ("長さは中身で決める", "つながった文", "組んで出す", "前の答えの言葉と記号をそのまま使う", "毎回書かない", "推し量って書かない"):
+        assert s in how, s
+    assert "直す前にユーザーに聞く" in ans and "### 事前のコメント" in ans
+    assert "短い答えにも付ける" in fig and "400px" in fig and "300px" in fig
+    assert "```例" not in (ref / "answer-forms.md").read_text(encoding="utf-8")
 
 
 def test_answers_add_stops_on_unreadable_answers(copy_built):
