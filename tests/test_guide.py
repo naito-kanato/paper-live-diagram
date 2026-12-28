@@ -85,9 +85,11 @@ def test_guide_cli():
     assert r.returncode != 0
     # 番号の見出しの無い手順書は、一覧に [1] [2] … と出し、その番号で引ける（前は番号では何も出なかった）
     r = run("guide.py", "figures")
-    assert "[1] いつ描くか" in r.out
+    assert "[1] どんな図を付けるか" in r.out and "[2] 作り方" in r.out
+    r = run("guide.py", "figures", "2")
+    assert r.out.startswith("## 作り方") and "## どんな図を付けるか" not in r.out
     r = run("guide.py", "figures", "1", "2")
-    assert r.out.startswith("## いつ描くか") and "## 模式図" in r.out and "## 動かせる図" not in r.out
+    assert r.out.startswith("## どんな図を付けるか") and "## 作り方" in r.out
     assert run("guide.py", "figures", "99", check=False).returncode == 1
 
 

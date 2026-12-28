@@ -16,6 +16,7 @@
 
 | ファイル | 役目 |
 |---|---|
+| `scripts/find_pdf.py` | 論文の PDF の場所が分からないときに、候補を決まった順（今開いているフォルダの直下 → 無ければダウンロードフォルダ）で探し、次の手を出す |
 | `scripts/extract.py` | PDF → 頁の画像・ブロック・図の切り抜き。`edits.json` を当てる。`outline.md` に直す所の印（⚠式・⚠字形・⚠OCR・？切れ目）。`--ocr` でスキャンを OCR で読む |
 | `scripts/ocr.py` | スキャンの OCR の部品（`extract.py`・`check.py` が使う）：どの OCR で読むか・見開きを左右に分ける・行を座標で並べる・日本語の字の間の空白を落とす・`W/ocr.json`・式と記号の疑いの印・帯の画像 `W/pages_hi/` |
 | `scripts/winocr.ps1` | Windows に入っている OCR（Windows.Media.Ocr）で頁の画像を読む（`ocr.py` が Windows PowerShell 5.1 から呼ぶ） |
@@ -57,8 +58,8 @@
 | `references/scan.md` | スキャンの PDF（OCR で読む・印の所の直し方・OCR が使えないときの manual.json・式と図の描き直し） |
 | `references/edits.md` | `edits.json` の書き方 |
 | `references/answers.md` | コメントへの答え：拾う・読む・書く・取りこむ・伝える |
-| `references/answer-forms.md` | 答えの型（テンプレ）9つと、見出し・箇条・囲み・表・数式の記法。答えを書く前に読む |
-| `references/figures.md` | 答えの図：いつ描くか・模式図・動かせる図の選び方・見た目の決まり |
+| `references/answer-forms.md` | 答えの記法：見出し・箇条・表・出典・数式の書き方。答えを書く前に読む |
+| `references/figures.md` | 答えの図：どんな図を付けるか・作り方 |
 | `references/jsfig.md` | 動かせる図（JS）の書き方：つまみ・描く道具・確かめ方 |
 | `references/live.md` | ライブ：始める・コメントが来るたび・区切りと終わり方 |
 | `references/page.md` | ページの振る舞い（一覧・たたみ式・未読・絞り込み）。テンプレートを直すときに保つ形 |

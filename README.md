@@ -1,6 +1,6 @@
 [English](README.md) | [日本語](README.ja.md)
 
-# paper-live-diagram
+# paper-live-diagram (a paper reader)
 
 **Live diagrams for the papers you read.** An agent skill (Codex, Claude Code, Antigravity, GitHub Copilot, Gemini CLI) that turns a paper PDF into one HTML page: the original text and a full translation paired paragraph by paragraph, the figures, and comments. If the paper and your request are in the same language, nothing is translated; otherwise the paper is translated into the language of your request. Comment on a sentence or drag over part of a figure, and the AI answers on the same page, with a schematic or an interactive diagram you can play with. The page is handed over live by default (an address (URL) plus the HTML file path): with the page open, your comment reaches the agent as you write it, and the answer appears without reloading.
 
@@ -49,7 +49,7 @@ npx skills add naito-kanato/paper-live-diagram
 
 It installs only `skills/paper-live-diagram/` of this repository (what the skill uses, plus the LICENSE); the videos and images, tests and examples are not installed.
 
-Without Node.js, unzip the download at the top (a work folder with the skill installed) and open that folder in your agent. To add the skill to a folder of your own, put `.agents/skills/paper-live-diagram/` from the zip (the same as `skills/paper-live-diagram/` in this repository) where your agent looks for skills, keeping the name `paper-live-diagram` (some tools skip a skill whose folder name differs from its `name`).
+Without Node.js, unzip the download at the top (a work folder with the skill installed) and, in your agent, open the folder where you can see `how_to_use.html` right away (if you open the folder above it, the agent does not find the skill and works without it). To add the skill to a folder of your own, put `.agents/skills/paper-live-diagram/` from the zip (the same as `skills/paper-live-diagram/` in this repository) where your agent looks for skills, keeping the name `paper-live-diagram` (some tools skip a skill whose folder name differs from its `name`).
 
 | Agent | Project | Personal |
 |---|---|---|

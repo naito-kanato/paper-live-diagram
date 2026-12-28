@@ -54,7 +54,6 @@ alpha beta gamma delta epsilon varepsilon zeta eta theta kappa lambda mu nu xi p
 Gamma Delta Theta Lambda Sigma Phi Psi Omega hbar infty partial ell
 propto approx simeq sim times cdot pm mp le leq ge geq ll gg neq ne to rightarrow leftarrow Rightarrow cdots ldots langle rangle equiv sum int prod mid lvert rvert odot
 sin cos tan exp log ln sinh cosh tanh max min lim arcsin arccos arctan""".split())
-FORM_MARK = re.compile(r"^(?:【.+】|〈.+〉|\s*・|\d{1,2}[.．]\s|[\[［](?:要点|例|注|式)[\]］]|\|.*\|$|\*\*[^*]+\*\*[：。])", re.M)
 
 
 # 英語で書いてしまいがちな行の頭の印 → 日本語の印（印の定義は template.html の ANSTAG と references/answer-forms.md 1）
@@ -193,9 +192,6 @@ def main():
                         bad.append("%s：ページが組めない式の命令 %s（references/answer-forms.md「数式の書き方」）" % (key, " ".join("\\" + u for u in unk)))
                 if not m and re.search(r"[₀-₉√]|[A-Za-zα-ωΔ]\s*[=∝≈]\s*[A-Za-zα-ωΔ0-9(]", re.sub(r"\$[^$\n]+\$", "", ln)):
                     warn.append("%s：式が文字で書いてある（[式] の行か $…$ で組んで出す）：%s" % (key, ln.strip()[:40]))
-        # 見た目：長い答えが、見出しも箇条もない文の並びになっていないか（references/answer-forms.md の型を選ぶ）
-        if isinstance(text, str) and len(text) >= 500 and not FORM_MARK.search(text):
-            warn.append("%s：%d 字の答えに、見出しも式の行もない（長い答えは、話の変わり目に見出しを1〜2個。references/answer-forms.md）" % (key, len(text)))
         if exp and key not in known:
             warn.append("%s：いちばん新しい書き出し（%s）に、このキーのコメントがない" % (key, exp_path.name))
     for m in warn:

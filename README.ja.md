@@ -1,6 +1,6 @@
 [English](README.md) | [日本語](README.ja.md)
 
-# paper-live-diagram
+# paper-live-diagram（論文リーダー）
 
 **論文に、ライブで図解が付く。** 論文の PDF を、原文と訳を段落ごとに対にした HTML 1ファイルにし、読みながら付けたコメントに、AI が模式図や動かせる図つきで答えるスキルです。論文と頼む言葉の言語が同じなら訳さず、違えば頼む言葉の言語に訳します。AI は HTML を**ライブ**で開ける形で渡します（既定）。ページを開いたまま、コメントを書くとすぐ AI に届き、答えがそのページに出ます（書き出しも再読み込みも要りません）。
 
@@ -80,7 +80,7 @@ npx skills add naito-kanato/paper-live-diagram
 
 入るのは、このリポジトリの `skills/paper-live-diagram/`（スキルを使うときに要る物と LICENSE）だけです。説明の動画や画像・テスト・見本は入りません。
 
-Node.js が無いときは、上の「最新版をダウンロード」の zip（スキル入りの作業フォルダの一式）を解凍して、そのフォルダで AI エージェントを開きます。自分のフォルダに入れるときは、zip の中の `.agents/skills/paper-live-diagram/`（リポジトリの `skills/paper-live-diagram/` と同じ中身）を、使うエージェントがスキルを読む場所に、**`paper-live-diagram` という名前のまま**置きます（フォルダ名を変えると読み込まないツールがあります）。
+Node.js が無いときは、上の「最新版をダウンロード」の zip（スキル入りの作業フォルダの一式）を解凍して、`how_to_use.html` がすぐ見えるフォルダを AI エージェントで開きます（1つ上のフォルダを開くと、スキルが見つからず、AI がスキルなしで作ってしまいます）。自分のフォルダに入れるときは、zip の中の `.agents/skills/paper-live-diagram/`（リポジトリの `skills/paper-live-diagram/` と同じ中身）を、使うエージェントがスキルを読む場所に、**`paper-live-diagram` という名前のまま**置きます（フォルダ名を変えると読み込まないツールがあります）。
 
 | エージェント | 置く場所（作業フォルダの中） | 個人の場所 |
 |---|---|---|
@@ -182,7 +182,7 @@ AI が HTML を「ファイルで開いても書ける形」にします。
 
 AI が最初に読む `SKILL.md` は、何を作るか・大事な考え方・流れの骨・どの手順書をいつ読むかだけにしてあります（80行ほど）。細かい決まり（訳し方・答えの書き方・図・ライブ・スキャンの PDF など）は `references/` に分け、AI は `guide.py <名前> <節>` で今要る節だけを読みます。`next_step.py` は作業フォルダのファイルから「どこまで済んで、次に何をするか（読む節つき）」を出し、`check_done.py` は渡す前に、設定・HTML が訳・答えより新しいか・訳の検査・AI の問い・答えの図・まだ答えていないコメント・ライブを1行ずつ（✔ ⚠ ✘）確かめます。会話が長くなって前半を忘れたときや、別のエージェントに引き継いだときも、同じ所から続けられます。
 
-原文の直しは `edits.json` に書き（`extract.py` が当てる）、訳語は `glossary.md` でそろえます。答えの型は `references/answer-forms.md` の9つ、模式図の色・線・文字は `scripts/figstyle.py`、動かせる図の確かめは `jsfig_check.py` です。言語の分かれの表は `references/language.md`。
+原文の直しは `edits.json` に書き（`extract.py` が当てる）、訳語は `glossary.md` でそろえます。答えの書き方は `references/answers.md`、記法は `references/answer-forms.md`、模式図の色・線・文字は `scripts/figstyle.py`、動かせる図の確かめは `jsfig_check.py` です。言語の分かれの表は `references/language.md`。
 
 ### ライブの中身
 
@@ -219,7 +219,7 @@ zip の一式（`.agents`・`.claude` の2組のスキルと `.codex/rules`・�
 | `assets/template.html` | ページのひな形（切り替え・コメント・一覧・ライブ） |
 | `assets/jsfig.js` | 動かせる図の描画部品 |
 | `assets/ans_figs_start.py` | 答えの図を描くスクリプトのひな形（作業フォルダに写して使う） |
-| `references/` | 細かい決まり：作る流れと訳し方（`steps.md`）・日本語の本文（`japanese.md`）・スキャンの PDF（`scan.md`）・`edits.json` の書き方（`edits.md`）・コメントへの答え（`answers.md`）・答えの型（`answer-forms.md`）・答えの図（`figures.md`・`jsfig.md`）・ライブ（`live.md`）・ページの振る舞い（`page.md`）・道具の一覧（`tools.md`）・エージェントごとの道具の対応表（`agents.md`） |
+| `references/` | 細かい決まり：作る流れと訳し方（`steps.md`）・日本語の本文（`japanese.md`）・スキャンの PDF（`scan.md`）・`edits.json` の書き方（`edits.md`）・コメントへの答え（`answers.md`）・答えの記法（`answer-forms.md`）・答えの図（`figures.md`・`jsfig.md`）・ライブ（`live.md`）・ページの振る舞い（`page.md`）・道具の一覧（`tools.md`）・エージェントごとの道具の対応表（`agents.md`） |
 | `assets/briefs/訳の担当.md` | 長い論文を分けて訳すときの、別のエージェントへの依頼文の雛形 |
 | `assets/codex/paper-live-diagram.rules` | Codex で、サンドボックスの外で要るコマンドだけを確認なしで動かす決まり |
 | `requirements.txt` | Python の部品の一覧 |
